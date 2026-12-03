@@ -147,10 +147,25 @@ Ou directement : `docker exec -it badge-db mysql -u root -p badge`.
 ### Initialisation : service `init`
 
 À chaque démarrage, `init` (image `tools`) pousse le schéma Prisma
-(`prisma db push --accept-data-loss`, **seul endroit** où il est synchronisé) puis crée le
-SUPER_ADMIN initial **si la base n'en contient aucun**, à partir de `SEED_SUPER_ADMIN_EMAIL` et
-`SEED_SUPER_ADMIN_PASSWORD` (6 caractères minimum). `app` attend sa fin. Après le premier login,
-changer le mot de passe puis retirer `SEED_SUPER_ADMIN_PASSWORD` de l'environnement GitHub.
+(`prisma db push --accept-data-loss`, **seul endroit** où il est synchronisé) puis lance le seed
+en mode `reference` (spec 42). `init` attend MySQL, RustFS et le service de rendu sains ; `app`
+attend sa fin.
+
+- **SUPER_ADMIN initial** créé **si la base n'en contient aucun**, à partir de
+  `SEED_SUPER_ADMIN_EMAIL` et `SEED_SUPER_ADMIN_PASSWORD` (6 caractères minimum). Après le premier
+  login, changer le mot de passe puis retirer `SEED_SUPER_ADMIN_PASSWORD` de l'environnement GitHub.
+- **Données de référence** — plans, motifs de rejet, gabarits d'impression, accessoires de la
+  boutique : chaque table n'est remplie **que si elle est vide**. Une table non vide n'est jamais
+  complétée ni modifiée : un élément supprimé ou renommé depuis l'interface ne revient pas, et un
+  élément de référence ajouté plus tard au code n'arrive pas tout seul (à reprendre dans la version
+  qui l'apporte, ou depuis l'interface).
+- **Templates de badge de référence** : installés par famille absente ; une famille présente n'est
+  jamais réinstallée.
+- **Réglages de la plateforme** : ligne créée si absente ; le SMTP est pris dans `PLATFORM_SMTP_*`
+  **seulement s'il n'est pas encore configuré**. Ensuite il se règle dans `/platform/settings` :
+  modifier `PLATFORM_SMTP_*` dans GitHub ne le change plus.
+
+Ne jamais lancer le seed `minimal` en prod : il réécrit le SMTP depuis l'environnement.
 
 ### Préprod rechargée à chaque déploiement
 
