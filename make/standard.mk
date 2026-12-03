@@ -31,9 +31,11 @@ coverage-diff: test-db ## Vitest cible + couverture des fichiers modifies (BASE=
 		echo "coverage-diff : aucun test a lancer pour ce diff."; \
 	else \
 		cov=""; for f in $$(get couverture); do cov="$$cov --coverage.include=$$f"; done; \
-		[ -z "$$cov" ] || cov="--coverage $$cov"; \
+		if [ -n "$$cov" ]; then cov="--coverage $$cov"; else cov="--passWithNoTests"; fi; \
+		src="$$(get sources)"; \
+		if [ -z "$$src" ]; then echo "coverage-diff : aucun fichier source a relier a des tests."; exit 0; fi; \
 		$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) -e S3_BUCKET=$(S3_TEST_BUCKET) app \
-			yarn vitest related --run --passWithNoTests $$cov $$(get sources); \
+			yarn vitest related --run $$cov $$src; \
 	fi
 
 # d'après : Makefile, cible `test-e2e` (meme commande Playwright) ; scripts/ci/selection-tests.sh (spec 44)

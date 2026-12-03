@@ -62,7 +62,11 @@ jobs:
           else
             args+=(--complet)
           fi
-          scripts/ci/selection-tests.sh "${args[@]}" "$base" | tee -a "$GITHUB_OUTPUT"
+          # Fichier intermediaire, pas de pipe : un echec du script doit faire echouer l'etape
+          # (sans pipefail, `| tee` masquerait son code de sortie et laisserait tout sauter au vert).
+          scripts/ci/selection-tests.sh "${args[@]}" "$base" > "$RUNNER_TEMP/selection.out"
+          cat "$RUNNER_TEMP/selection.out"
+          cat "$RUNNER_TEMP/selection.out" >> "$GITHUB_OUTPUT"
 
   lint:
     needs: selection
@@ -169,9 +173,16 @@ jobs:
             if [ -n "$COUVERTURE" ]; then
               args+=(--coverage)
               for f in $COUVERTURE; do args+=("--coverage.include=$f"); done
+            else
+              # Aucun fichier a couvrir : des tests lies absents ne sont pas une erreur.
+              args+=(--passWithNoTests)
             fi
-            # shellcheck disable=SC2086
-            yarn vitest related --run --passWithNoTests "${args[@]}" $SOURCES
+            if [ -z "$SOURCES" ]; then
+              echo "Aucun fichier source a relier a des tests : Vitest saute."
+            else
+              # shellcheck disable=SC2086
+              yarn vitest related --run "${args[@]}" $SOURCES
+            fi
           fi
 
   e2e:
@@ -288,9 +299,15 @@ jobs:
     steps:
       - env:
           SELECTION: ${{ needs.selection.result }}
+          COMPLET: ${{ needs.selection.outputs.complet }}
           RESULTATS: ${{ needs.lint.result }} ${{ needs.typecheck.result }} ${{ needs.unit-integration.result }} ${{ needs.e2e.result }}
         run: |
           [ "$SELECTION" = success ] || { echo "::error::la selection des tests a echoue ($SELECTION)"; exit 1; }
+          # Sorties vides ou invalides = selection cassee, meme si le job est vert.
+          case "$COMPLET" in
+            true|false) ;;
+            *) echo "::error::sortie de selection invalide (complet='$COMPLET')"; exit 1 ;;
+          esac
           for r in $RESULTATS; do
             case "$r" in
               success|skipped) ;;
