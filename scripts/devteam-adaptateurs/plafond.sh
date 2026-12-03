@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Adaptateur d'exemple devteam : plafond fixe d'environnements d'agent simultanés, en plus du budget mémoire.
-# Copier dans scripts/devteam-adaptateurs/. Ressource : plafond:<nombre maximal> (ex. plafond:3). Aucune variable écrite.
+# Adaptateur devteam de Badge : plafond fixe d'environnements d'agent simultanés, en plus du budget mémoire.
+# Ressource : plafond:<nombre maximal> (ex. plafond:4). Aucune variable écrite.
 set -euo pipefail
 
 action="${1:-}" plafond="${3:-}"

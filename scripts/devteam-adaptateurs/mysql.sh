@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Adaptateur d'exemple devteam : une base MySQL ou MariaDB par lot dans le service de la stack principale.
-# Copier dans scripts/devteam-adaptateurs/ et ajuster. Ressource : mysql:<nom de base> (ex. mysql:monprojet_{lot}).
+# Adaptateur devteam de Badge : une base MySQL par lot dans le service mysql de la stack principale.
+# Ressource : mysql:<nom de base> (ex. mysql:badge_{lot}) ; les tirets du lot deviennent des soulignés.
 # Variables lues : DEVTEAM_PROJET_PRINCIPAL, DEVTEAM_MYSQL_SERVICE (défaut mysql). Le mot de passe root est celui du
 # conteneur (variable MYSQL_ROOT_PASSWORD de son environnement), jamais écrit ici.
 set -euo pipefail
@@ -11,6 +11,8 @@ SERVICE="${DEVTEAM_MYSQL_SERVICE:-mysql}"
 
 case "$action" in variables | creer | liberer) ;; *) echo "Usage : $0 variables|creer|liberer <lot> <nom de base>" >&2; exit 2 ;; esac
 [[ "$nom" =~ ^[a-z0-9_]{1,64}$ ]] || { echo "mysql : nom de base invalide « $nom » (a-z, 0-9, _ ; 64 caractères au plus)" >&2; exit 1; }
+
+[[ "$nom" != "badge" && "$nom" != *_test ]] || { echo "mysql : nom de base réservé « $nom » (base de dev ou base de test)" >&2; exit 1; }
 
 conteneur() {
   local c

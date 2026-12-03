@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Adaptateur d'exemple devteam : un port hôte par lot dans une plage. Copier dans scripts/devteam-adaptateurs/ et
-# ajuster. Ressource : port:<min>-<max> (ex. port:4100-4109). Variable écrite : AGENT_PORT (à publier sur 127.0.0.1 dans
-# compose.agent.yml). Variables lues : DEVTEAM_ENVS_ACTIFS et DEVTEAM_ENV_LOT (fournies par le moteur).
+# Adaptateur devteam de Badge : un port hôte par lot dans une plage.
+# Ressource : port:<min>-<max> (ex. port:3790-3799). Variable écrite : AGENT_PORT (publiée sur 127.0.0.1 dans
+# docker-compose.agent.yml). Variables lues : DEVTEAM_ENVS_ACTIFS et DEVTEAM_ENV_LOT (fournies par le moteur).
 set -euo pipefail
 
 action="${1:-}" lot="${2:-}" plage="${3:-}"
