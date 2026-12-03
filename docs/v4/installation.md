@@ -248,6 +248,11 @@ Voir `docs/v4/features/templates-badges.md` pour le format du manifeste.
 
 ## Stacks d'agents
 
+> **En cours de remplacement** : `scripts/agent-stack.sh` a ete retire au profit de
+> l'environnement d'agent du plugin devteam (`make agent-up` / `agent-down` / `agent-status`,
+> en cours d'installation, voir `/devteam:conformite`). Les elements ci-dessous propres a Badge
+> sont conserves pour lui.
+
 Pour paralleliser le travail de sous-agents, chacun dispose d'un worktree et d'une **stack
 legere** : `app`, `worker` et `agent-mailpit` lui sont propres ; MySQL, RustFS et le renderer
 sont ceux de la stack principale, qui doit tourner (`make dev`). Surcouche :
@@ -256,9 +261,6 @@ lu par le `Makefile` (`DEV_COMPOSE`, `DB_NAME`, `DB_HOST`, `S3_TEST_BUCKET`).
 
 | Commande | Description |
 |----------|-------------|
-| `scripts/agent-stack.sh up <lot> <branche-base>` | Cree `../badge-wt-<lot>` sur `feat/commandes-impression-<lot>`, demarre la stack `badge-ag-<lot>` (port 3790-3799, `127.0.0.1`), applique le schema et seede `badge_<lot>`, prepare `badge_<lot>_test` |
-| `scripts/agent-stack.sh status` | Stacks d'agents, ports, worktrees |
-| `scripts/agent-stack.sh down <lot>` | Arrete la stack et supprime ses volumes ; garde worktree, branche, bases et buckets |
 | `make db-drop-agent LOT=<lot>` | Supprime les bases `badge_<lot>` et `badge_<lot>_test` (destructif, apres fusion) |
 
 Dans le worktree, toutes les commandes `make` visent la stack de l'agent (base `badge_<lot>`,

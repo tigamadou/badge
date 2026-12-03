@@ -34,8 +34,8 @@ PREPROD_COMPOSE=docker compose -f docker-compose.preprod.yml
 # exister avant tout `up`. Idempotent.
 NET=badge_web
 
-# Stack de dev. Dans le worktree d'un agent, `.agent.env` (ecrit par
-# scripts/agent-stack.sh) surcharge DEV_COMPOSE, DB_HOST et DB_NAME.
+# Stack de dev. Dans le worktree d'un agent, `.agent.env` (ecrit par l'environnement
+# d'agent) surcharge DEV_COMPOSE, DB_HOST et DB_NAME.
 -include .agent.env
 DEV_COMPOSE ?= docker compose -f docker-compose.dev.yml
 # Base de test : toujours `<base de dev>_test`, jamais la base de dev (garde-fou

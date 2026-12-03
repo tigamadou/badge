@@ -112,8 +112,8 @@ inconnu ou sans clé est retiré seul. Le résumé de la liste Documentation est
 ## Consigne aux agents
 
 La règle (quand mettre à jour, comment, format, rédaction) est dans la section « Documentation des pages » de
-[`CLAUDE.md`](../../../CLAUDE.md) (que `AGENTS.md` reprend, c'est un lien symbolique) ; le skill `chantier` et
-son modèle d'orchestration l'appliquent à chaque lot.
+[`CLAUDE.md`](../../../CLAUDE.md) (que `AGENTS.md` reprend, c'est un lien symbolique) ; les missions du plugin devteam
+l'appliquent à chaque lot.
 
 ## Non-objectifs
 
