@@ -34,7 +34,7 @@ Statut : 🔄 en cours · Prochaine tâche : 5
 - [x] **Tâche 4** Garde-fou de test par lot (`src/test-guard.ts`)
 - [x] **Tâche 5** Mesure du budget et chiffres dans `devteam.agent.conf`
 - [ ] **Tâche 6** Documentation (installation, fichier projet)
-- [ ] **Tâche 7** Vérification de bout en bout et nouveau diagnostic
+- [x] **Tâche 7** Vérification de bout en bout et nouveau diagnostic
 
 > Reprise : (vide)
 
