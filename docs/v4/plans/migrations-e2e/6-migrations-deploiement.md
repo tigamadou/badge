@@ -1,7 +1,7 @@
 # Migrations : déploiement (services `init`, rechargement de démo, guide) — Plan d'implémentation
 
 > **Pour les agents d'exécution** : exécuter tâche par tâche, tests d'abord. Les étapes utilisent la syntaxe à cases
-> `- [ ]`.
+> `- [x]`.
 
 **Objectif** : en préproduction et en production, remplacer `prisma db push --accept-data-loss` (service `init`) par le
 point d'entrée de migration du lot `migrations-socle`, et `db push --force-reset --accept-data-loss` (service
@@ -48,18 +48,18 @@ elle fait autorité). Plan de la mission `migrations-e2e`, lot `migrations-deplo
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé
 
-- [ ] **Tâche 1** Vérifier le contrat du socle et l'image outils · `feature/migrations-e2e-migrations-deploiement`
-  - [ ] Confronter les hypothèses d'« Interfaces » au plan et au script du socle
-  - [ ] Vérifier que `scripts/db/` entre dans l'image `tools` et s'exécute sous `sh` Alpine (Dockerfile inchangé si oui)
-- [ ] **Tâche 2** Services `init` (production et préproduction)
-  - [ ] Test de non-régression par `docker compose config` (échoue d'abord)
-  - [ ] Remplacer la commande des deux `init` et leurs commentaires
-- [ ] **Tâche 3** Service `seed-demo` (`migrate reset --force --skip-seed`)
-- [ ] **Tâche 4** `DEPLOYMENT.md`
-- [ ] **Tâche 5** Démonstration locale de la bascule sur base jetable
-- [ ] **Tâche 6** Vérification du lot
+- [x] **Tâche 1** Vérifier le contrat du socle et l'image outils · `feature/migrations-e2e-migrations-deploiement`
+  - [x] Confronter les hypothèses d'« Interfaces » au plan et au script du socle
+  - [x] Vérifier que `scripts/db/` entre dans l'image `tools` et s'exécute sous `sh` Alpine (Dockerfile inchangé si oui)
+- [x] **Tâche 2** Services `init` (production et préproduction)
+  - [x] Test de non-régression par `docker compose config` (échoue d'abord)
+  - [x] Remplacer la commande des deux `init` et leurs commentaires
+- [x] **Tâche 3** Service `seed-demo` (`migrate reset --force --skip-seed`)
+- [x] **Tâche 4** `DEPLOYMENT.md`
+- [x] **Tâche 5** Démonstration locale de la bascule sur base jetable
+- [x] **Tâche 6** Vérification du lot
 
 > Reprise : (vide)
 
@@ -136,17 +136,17 @@ nouveau, la preuve passe par `docker compose config` et la démonstration locale
 - Produit : confirmation écrite (rapport) de ces points, ou liste des écarts et adaptation des tâches 2 et 3 au nom et
   aux arguments réels.
 
-- [ ] **Étape 1** : lire le plan du socle et `scripts/db/` ; noter tout écart avec les hypothèses (nom, arguments,
+- [x] **Étape 1** : lire le plan du socle et `scripts/db/` ; noter tout écart avec les hypothèses (nom, arguments,
   `DATABASE_URL`, codes, shell). Un écart bloquant (script en `bash`, besoin du client `mysql`) : **s'arrêter**,
   signaler dans l'issue (le socle doit corriger), ne pas contourner dans ce lot.
-- [ ] **Étape 2** : vérifier que `scripts/db/` n'est pas exclu de l'image : `scripts/db` absent de `.dockerignore` (seuls
+- [x] **Étape 2** : vérifier que `scripts/db/` n'est pas exclu de l'image : `scripts/db` absent de `.dockerignore` (seuls
   `*.md`, `.git`, etc. y sont) et `Dockerfile` stage `builder` en `COPY . .` : `docker build --target builder` n'est pas
   nécessaire ; contrôle par `git ls-files scripts/db` et lecture de `.dockerignore`.
-- [ ] **Étape 3** : vérifier la syntaxe sous le shell de l'image :
+- [x] **Étape 3** : vérifier la syntaxe sous le shell de l'image :
   `docker run --rm -v "$PWD/scripts/db:/s:ro" node:22-alpine sh -n /s/migrer.sh` (code 0 attendu ; adapter le nom de
   fichier au contrat réel). Échec ou dépendance à un fichier absent de l'image → modifier le `Dockerfile` (seul cas où
   il est touché) et le justifier dans le rapport.
-- [ ] **Étape 4** : cocher l'Avancement ; commit d'une ligne seulement si le `Dockerfile` a changé.
+- [x] **Étape 4** : cocher l'Avancement ; commit d'une ligne seulement si le `Dockerfile` a changé.
 
 ---
 
@@ -164,15 +164,15 @@ nouveau, la preuve passe par `docker compose config` et la démonstration locale
   Les commentaires de tête ne disent plus « seul endroit où tourne `prisma db push` » mais « seul endroit où le schéma
   est appliqué (`scripts/db/migrer.sh` : `migrate deploy`, bascule automatique d'une base existante) ».
 
-- [ ] **Étape 1 (test d'abord)** : lancer et constater l'échec :
+- [x] **Étape 1 (test d'abord)** : lancer et constater l'échec :
   `grep -nE "db push|accept-data-loss|force-reset" docker-compose.yml docker-compose.preprod.yml` doit encore
   trouver les occurrences (état de départ) ; puis écrire le contrôle cible qui doit être vide après correction, et
   `docker compose -f docker-compose.yml config --quiet` (et idem pour `-f docker-compose.preprod.yml`) : sort 0 ou
   signale une variable manquante (les fichiers `.env.production`/`.env.preprod` locaux suffisent ; si une
   interpolation échoue, utiliser `--no-interpolate` plutôt que de créer un `.env`).
-- [ ] **Étape 2** : remplacer la `command` et les commentaires des deux services `init`. Ne rien changer d'autre
+- [x] **Étape 2** : remplacer la `command` et les commentaires des deux services `init`. Ne rien changer d'autre
   (`depends_on`, image, réseaux).
-- [ ] **Étape 3** : `docker compose -f docker-compose.yml config` et `-f docker-compose.preprod.yml config` : sortie 0 ;
+- [x] **Étape 3** : `docker compose -f docker-compose.yml config` et `-f docker-compose.preprod.yml config` : sortie 0 ;
   lire la section `init` rendue : la commande attendue y figure. `grep -nE "db push|accept-data-loss"` sur les deux
   fichiers : une occurrence restante est la seule du `seed-demo` (traitée tâche 3). Cocher l'Avancement ; commit
   d'une ligne (`chore(deploy): init applique les migrations versionnees`).
@@ -191,11 +191,11 @@ nouveau, la preuve passe par `docker compose config` et la démonstration locale
   Commentaire de tête adapté (« base remise à zéro par `migrate reset`, migrations réappliquées, puis seed minimal et
   seed de démo ») ; rester explicite sur le caractère destructif et préprod seulement.
 
-- [ ] **Étape 1 (test d'abord)** : constater que `grep -n "force-reset" docker-compose.preprod.yml` trouve la ligne
+- [x] **Étape 1 (test d'abord)** : constater que `grep -n "force-reset" docker-compose.preprod.yml` trouve la ligne
   avant correction.
-- [ ] **Étape 2** : remplacer la ligne de commande ; **conserver** `--skip-seed` (sinon `migrate reset` lancerait le
+- [x] **Étape 2** : remplacer la ligne de commande ; **conserver** `--skip-seed` (sinon `migrate reset` lancerait le
   seed de `package.json`, puis `prisma/seed.ts` le relancerait).
-- [ ] **Étape 3** : `docker compose -f docker-compose.preprod.yml config` : sortie 0 ; `grep -nE "db push|accept-data-loss|force-reset" docker-compose.yml docker-compose.preprod.yml` : **aucune ligne**. Cocher l'Avancement ;
+- [x] **Étape 3** : `docker compose -f docker-compose.preprod.yml config` : sortie 0 ; `grep -nE "db push|accept-data-loss|force-reset" docker-compose.yml docker-compose.preprod.yml` : **aucune ligne**. Cocher l'Avancement ;
   commit d'une ligne (`chore(deploy): seed-demo remet a zero par migrate reset`).
 
 ---
@@ -239,11 +239,11 @@ Contenu à écrire :
 - Remplacer dans « En bref » / « Ce que fait un déploiement » toute mention de synchronisation par `db push`.
 - Rappel : jamais `db push`, `--accept-data-loss`, `--force-reset` sur une base à données.
 
-- [ ] **Étape 1 (test d'abord)** : `grep -nE "db push|accept-data-loss|force-reset" DEPLOYMENT.md` : liste des
+- [x] **Étape 1 (test d'abord)** : `grep -nE "db push|accept-data-loss|force-reset" DEPLOYMENT.md` : liste des
   occurrences à traiter (état de départ).
-- [ ] **Étape 2** : rédiger les modifications ; ne rien inventer sur le script : reprendre ses messages et son nom
+- [x] **Étape 2** : rédiger les modifications ; ne rien inventer sur le script : reprendre ses messages et son nom
   réels (tâche 1).
-- [ ] **Étape 3** : même `grep` : plus d'occurrence hors phrase d'interdiction explicite ; vérifier que les liens et
+- [x] **Étape 3** : même `grep` : plus d'occurrence hors phrase d'interdiction explicite ; vérifier que les liens et
   ancres existantes restent valides ; cocher l'Avancement ; commit d'une ligne (`docs(deploy): bascule vers les
   migrations versionnees`).
 
@@ -261,22 +261,22 @@ Pré-requis : MySQL de dev en marche. `DEV` désigne la commande de compose du `
 docker-compose.dev.yml`, avec `-p badge-ag-<lot>` et `-f docker-compose.agent.yml` dans un worktree d'agent). Base
 jetable `badge_bascule_tmp` ; **jamais** `badge` ni `badge_test`.
 
-- [ ] **Étape 1** : créer la base : `DEV exec mysql mysql -uroot -ppassword -e "CREATE DATABASE badge_bascule_tmp"`.
-- [ ] **Étape 2** : la peupler **comme aujourd'hui** par `db push` :
+- [x] **Étape 1** : créer la base : `DEV exec mysql mysql -uroot -ppassword -e "CREATE DATABASE badge_bascule_tmp"`.
+- [x] **Étape 2** : la peupler **comme aujourd'hui** par `db push` :
   `DEV exec -e DATABASE_URL=mysql://root:password@mysql:3306/badge_bascule_tmp app npx prisma db push --skip-generate`
   (seul `db push` permis, base jetable vide), puis insérer des lignes (ex. `INSERT INTO Plan (id, name, updatedAt)
   VALUES ('t1','plan-a',NOW()),('t2','plan-b',NOW())` ; adapter aux colonnes obligatoires) et compter
   (`SELECT COUNT(*)`).
-- [ ] **Étape 3 (bascule)** : lancer le script dans le conteneur avec la même `DATABASE_URL` :
+- [x] **Étape 3 (bascule)** : lancer le script dans le conteneur avec la même `DATABASE_URL` :
   `DEV exec -e DATABASE_URL=… app sh scripts/db/migrer.sh` : sortie 0 ; `_prisma_migrations` contient la migration de
   base ; les comptes de lignes sont identiques.
-- [ ] **Étape 4 (idempotence)** : relancer : sortie 0, aucun changement (message « déjà à jour » du contrat).
-- [ ] **Étape 5 (refus)** : sur une seconde base jetable `badge_bascule_tmp2` créée par `db push`, ajouter une colonne
+- [x] **Étape 4 (idempotence)** : relancer : sortie 0, aucun changement (message « déjà à jour » du contrat).
+- [x] **Étape 5 (refus)** : sur une seconde base jetable `badge_bascule_tmp2` créée par `db push`, ajouter une colonne
   à la main (`ALTER TABLE Plan ADD COLUMN x INT`), lancer le script : code non nul, message de divergence, **rien
   marqué** (`_prisma_migrations` absente). Facultatif si le socle le démontre déjà dans ses tests.
-- [ ] **Étape 6 (reset de démo)** : sur `badge_bascule_tmp`, `DEV exec -e DATABASE_URL=… app npx prisma migrate reset
+- [x] **Étape 6 (reset de démo)** : sur `badge_bascule_tmp`, `DEV exec -e DATABASE_URL=… app npx prisma migrate reset
   --force --skip-seed` : base recréée, vide, `_prisma_migrations` renseignée, aucun seed lancé.
-- [ ] **Étape 7** : nettoyer (`DROP DATABASE` des deux bases jetables) et noter dans le rapport les commandes et leurs
+- [x] **Étape 7** : nettoyer (`DROP DATABASE` des deux bases jetables) et noter dans le rapport les commandes et leurs
   résultats. Si MySQL de dev ou le client indisponible : le dire, ne pas improviser sur une autre base.
 
 ---
@@ -285,13 +285,13 @@ jetable `badge_bascule_tmp` ; **jamais** `badge` ni `badge_test`.
 
 **Fichiers :** aucun nouveau (corrections éventuelles dans les fichiers du lot).
 
-- [ ] `grep -nE "db push|accept-data-loss|force-reset" docker-compose.yml docker-compose.preprod.yml` : aucune ligne.
-- [ ] `docker compose -f docker-compose.yml config --quiet` et `docker compose -f docker-compose.preprod.yml config --quiet` : sortie 0.
-- [ ] `make lint` et `make typecheck` verts (aucun code modifié : doit rester vert ; `docs-check` inclus).
-- [ ] Tests ciblés : sans objet (aucun code ; démonstration de la tâche 5). `make coverage-diff BASE=feature/migrations-e2e` : sortie « rien à lancer » ou verte.
-- [ ] `make check-generated` : vert ; `make migrations-check` : vert, ou « sans objet » si le lot `migrations-dev` n'est pas encore dans la base.
-- [ ] e2e : sans objet (aucun changement d'application).
-- [ ] Périmètre : `make devteam-perimetre LOT=migrations-deploiement PLAN=docs/v4/plans/migrations-e2e/6-migrations-deploiement.md BASE=origin/feature/migrations-e2e` ;
+- [x] `grep -nE "db push|accept-data-loss|force-reset" docker-compose.yml docker-compose.preprod.yml` : aucune ligne.
+- [x] `docker compose -f docker-compose.yml config --quiet` et `docker compose -f docker-compose.preprod.yml config --quiet` : sortie 0.
+- [x] `make lint` et `make typecheck` verts (aucun code modifié : doit rester vert ; `docs-check` inclus).
+- [x] Tests ciblés : sans objet (aucun code ; démonstration de la tâche 5). `make coverage-diff BASE=feature/migrations-e2e` : sortie « rien à lancer » ou verte.
+- [x] `make check-generated` : vert ; `make migrations-check` : vert, ou « sans objet » si le lot `migrations-dev` n'est pas encore dans la base.
+- [x] e2e : sans objet (aucun changement d'application).
+- [x] Périmètre : `make devteam-perimetre LOT=migrations-deploiement PLAN=docs/v4/plans/migrations-e2e/6-migrations-deploiement.md BASE=origin/feature/migrations-e2e` ;
   attendu : « Périmètre OK » (une ligne `HORS PÉRIMÈTRE` est corrigée ou signalée, jamais le plan modifié pour la faire disparaître).
-- [ ] Rapport final : `Statut: DONE|PARTIAL|BLOCKED`, tâches, commits, commandes et résultats (dont la démonstration de
+- [x] Rapport final : `Statut: DONE|PARTIAL|BLOCKED`, tâches, commits, commandes et résultats (dont la démonstration de
   bascule), points à signaler (dont : préprod ne valide pas la bascule ; droits `DROP DATABASE` du compte préprod).
