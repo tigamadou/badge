@@ -1,13 +1,19 @@
 name: CI
 
-# Declenche sur chaque push vers `development` et sur toute pull request.
+# Declenche sur chaque push vers `development`, sur toute pull request et a la demande.
+# Un job `selection` decide d'abord quoi lancer (scripts/ci/selection-tests.sh, spec 44), puis
 # 4 jobs paralleles bloquants : lint, typecheck, unit-integration (vraie MySQL), e2e (stack complete),
 # agreges par le job `ci-ok`, seul check requis en protection de branche (devteam).
+# Tout lancer : push sur development, PR vers main, lancement manuel, label `ci:complet`, ou fichier
+# transversal modifie. Les autres PR sont ciblees sur les fichiers qu'elles modifient.
 on:
   push:
     branches: [development]
   # Toute PR, quelle que soit sa cible (dont les PR de lot vers feature/<slug>).
+  # labeled/unlabeled : poser ou retirer le label `ci:complet` relance la CI.
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch:
 
 # Annule les runs precedents encore en cours sur la meme ref (economie de minutes CI).
 concurrency:
@@ -26,7 +32,41 @@ env:
   RECAPTCHA_SECRET_KEY: 6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe
 
 jobs:
+  # Decide ce que lancent les autres jobs. Le script lit le diff contre la branche cible ; les
+  # declencheurs qu'un diff ne montre pas (push, PR vers main, label, lancement manuel) passent --complet.
+  selection:
+    runs-on: ubuntu-latest
+    outputs:
+      complet: ${{ steps.sel.outputs.complet }}
+      lint: ${{ steps.sel.outputs.lint }}
+      vitest: ${{ steps.sel.outputs.vitest }}
+      couverture: ${{ steps.sel.outputs.couverture }}
+      sources: ${{ steps.sel.outputs.sources }}
+      e2e: ${{ steps.sel.outputs.e2e }}
+    steps:
+      # Historique complet : le diff est calcule contre origin/<branche cible>.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: sel
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          LABEL_COMPLET: ${{ contains(github.event.pull_request.labels.*.name, 'ci:complet') }}
+        run: |
+          args=()
+          base=HEAD
+          if [ "$EVENT_NAME" = pull_request ]; then
+            base="origin/$BASE_REF"
+            { [ "$BASE_REF" = main ] || [ "$LABEL_COMPLET" = true ]; } && args+=(--complet)
+          else
+            args+=(--complet)
+          fi
+          scripts/ci/selection-tests.sh "${args[@]}" "$base" | tee -a "$GITHUB_OUTPUT"
+
   lint:
+    needs: selection
+    if: needs.selection.outputs.lint == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +83,8 @@ jobs:
       - run: yarn lint
 
   typecheck:
+    needs: selection
+    if: needs.selection.outputs.lint == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +100,8 @@ jobs:
       - run: yarn tsc --noEmit
 
   unit-integration:
+    needs: selection
+    if: needs.selection.outputs.vitest == 'true'
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -107,10 +151,32 @@ jobs:
       # Cree le schema sur la MySQL de service (les tests d'integration font leur propre seed
       # via deleteMany + create ; pas besoin de db-seed global).
       - run: yarn prisma db push --skip-generate
-      # Seuils coverage 100% (vitest.config.ts) = gate : un trou fait echouer le job.
-      - run: yarn vitest run --coverage
+      # Complet : seuils coverage 100% (vitest.config.ts) = gate, un trou fait echouer le job.
+      # Cible : seulement les tests lies aux fichiers modifies ; la couverture (memes seuils) est
+      # mesuree sur les seuls fichiers modifies de src/lib et src/app/api. `set -f` : les noms de
+      # route contiennent des crochets que le shell prendrait pour des motifs.
+      - name: Vitest
+        env:
+          COMPLET: ${{ needs.selection.outputs.complet }}
+          SOURCES: ${{ needs.selection.outputs.sources }}
+          COUVERTURE: ${{ needs.selection.outputs.couverture }}
+        run: |
+          set -f
+          if [ "$COMPLET" = true ]; then
+            yarn vitest run --coverage
+          else
+            args=()
+            if [ -n "$COUVERTURE" ]; then
+              args+=(--coverage)
+              for f in $COUVERTURE; do args+=("--coverage.include=$f"); done
+            fi
+            # shellcheck disable=SC2086
+            yarn vitest related --run --passWithNoTests "${args[@]}" $SOURCES
+          fi
 
   e2e:
+    needs: selection
+    if: needs.selection.outputs.e2e != 'none'
     # Epingle : ubuntu-latest pointe sur 26.04, que Playwright 1.60 ne sait pas equiper (chromium).
     runs-on: ubuntu-24.04
     services:
@@ -192,7 +258,18 @@ jobs:
       # Worker d'emails : sans lui, les e2e qui lisent Mailpit n'obtiennent jamais leur email.
       - run: yarn build:worker && (JOB_POLL_INTERVAL_MS=500 node build/worker.cjs &)
       - run: npx wait-on http://localhost:3000 --timeout 120000
-      - run: yarn playwright test
+      # Complet, ou seulement les specs/dossiers choisis par la selection (filtres Playwright).
+      - name: Playwright
+        env:
+          E2E: ${{ needs.selection.outputs.e2e }}
+        run: |
+          set -f
+          if [ "$E2E" = complet ]; then
+            yarn playwright test
+          else
+            # shellcheck disable=SC2086
+            yarn playwright test $E2E
+          fi
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -200,14 +277,23 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
-  # Check requis unique (protection de branche, devteam) : vert seulement si les quatre
-  # jobs ont reussi. Ne relance rien, il lit leur resultat (quelques secondes).
+  # Check requis unique (protection de branche, devteam) : vert seulement si la selection a
+  # reussi et si aucun job n'a echoue ni ete annule. Un job saute par la selection compte comme
+  # reussi ; une selection cassee ne doit pas tout faire sauter au vert, d'ou son test a part.
+  # Ne relance rien, il lit leur resultat (quelques secondes).
   ci-ok:
     if: always()
-    needs: [lint, typecheck, unit-integration, e2e]
+    needs: [selection, lint, typecheck, unit-integration, e2e]
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          [ "${{ needs.lint.result }}" = success ] && [ "${{ needs.typecheck.result }}" = success ] \
-            && [ "${{ needs.unit-integration.result }}" = success ] && [ "${{ needs.e2e.result }}" = success ] \
-            || { echo "::error::au moins un job a echoue ou a ete annule"; exit 1; }
+      - env:
+          SELECTION: ${{ needs.selection.result }}
+          RESULTATS: ${{ needs.lint.result }} ${{ needs.typecheck.result }} ${{ needs.unit-integration.result }} ${{ needs.e2e.result }}
+        run: |
+          [ "$SELECTION" = success ] || { echo "::error::la selection des tests a echoue ($SELECTION)"; exit 1; }
+          for r in $RESULTATS; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "::error::au moins un job a echoue ou a ete annule ($r)"; exit 1 ;;
+            esac
+          done
