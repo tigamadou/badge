@@ -28,7 +28,7 @@ function run(
 ) {
   const out = path.join(dir, `.env.${env}`);
   const res = spawnSync("node", [SCRIPT, env, out, manifest], {
-    env: { PATH: process.env.PATH, SECRETS_JSON: JSON.stringify(secrets), VARS_JSON: JSON.stringify(vars) },
+    env: { NODE_ENV: "test", PATH: process.env.PATH, SECRETS_JSON: JSON.stringify(secrets), VARS_JSON: JSON.stringify(vars) },
     encoding: "utf8",
   });
   const content = existsSync(out) ? readFileSync(out, "utf8") : null;
@@ -148,7 +148,7 @@ describe("build-env.mjs", () => {
 
   it("refuse un JSON de secrets invalide sans l'afficher", () => {
     const res = spawnSync("node", [SCRIPT, "prod", path.join(dir, "out"), writeManifest(SMALL)], {
-      env: { PATH: process.env.PATH, SECRETS_JSON: "{pas-du-json-XYZ", VARS_JSON: "{}" },
+      env: { NODE_ENV: "test", PATH: process.env.PATH, SECRETS_JSON: "{pas-du-json-XYZ", VARS_JSON: "{}" },
       encoding: "utf8",
     });
     expect(res.status).toBe(1);

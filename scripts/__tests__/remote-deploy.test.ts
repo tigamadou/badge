@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -86,7 +87,7 @@ function run(env: string, opts: Opts = {}, args?: string[]) {
     : null;
   const res = spawnSync("sh", ["-s", ...(args ?? [env, opts.tag ?? "v9.9.9"])], {
     input: readFileSync(SCRIPT),
-    env: { HOME: home, PATH: `${bin}:${process.env.PATH}` },
+    env: { NODE_ENV: "test", HOME: home, PATH: `${bin}:${process.env.PATH}` },
     encoding: "utf8",
   });
   const lines = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
@@ -160,6 +161,10 @@ describe("remote-deploy.sh", () => {
     for (let i = 0; i < 9; i++) {
       const f = path.join(backups, `pre-deploy-old${i}-20260101-00000${i}.sql.gz`);
       writeFileSync(f, "x");
+      // Anciennes sauvegardes datees d'il y a quelques jours : l'ordre de `ls -t` ne depend
+      // pas de la precision des horodatages du systeme de fichiers.
+      const past = new Date(Date.now() - (10 - i) * 86_400_000);
+      utimesSync(f, past, past);
     }
     const r = run("prod", { dbRunning: true, prevTag: "v1.0.0" });
     expect(r.status).toBe(0);
@@ -257,7 +262,7 @@ describe("remote-deploy.sh", () => {
     rmSync(path.join(dir("prod"), "Caddyfile.new"));
     const res = spawnSync("sh", ["-s", "prod", "v9.9.9"], {
       input: readFileSync(SCRIPT),
-      env: { HOME: home, PATH: `${bin}:${process.env.PATH}` },
+      env: { NODE_ENV: "test", HOME: home, PATH: `${bin}:${process.env.PATH}` },
       encoding: "utf8",
     });
     expect(res.status).toBe(1);

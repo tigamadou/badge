@@ -196,7 +196,7 @@ services:
 
   # Rechargement de la preprod avec la demo : DESTRUCTIF, preprod seulement. Remet la base
   # a zero (schema recree), puis seed minimal et seed de demo (qui vide lui-meme le prefixe
-  # de stockage `demo/`). Lance par deploy.sh (ENV=preprod, app et worker arretes) ou par
+  # de stockage `demo/`). Lance par scripts/deploy/remote-deploy.sh (ENV=preprod, app et worker arretes) ou par
   # `make preprod-reload-demo`. Le seed minimal reecrit le SMTP de PlatformSettings sur
   # PLATFORM_SMTP_* (.env.preprod) ou, a defaut, mailpit:1025.
   seed-demo:
