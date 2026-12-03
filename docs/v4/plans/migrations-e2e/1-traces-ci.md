@@ -30,14 +30,14 @@
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 3
+Statut : ✅ terminé
 
 - [x] **Tâche 1** Reporter et traces de `playwright.config.ts` · `feature/migrations-e2e-traces-ci`
   - [x] Reporter CI : `github` + `html` (`outputFolder: "playwright-report"`, `open: "never"`)
   - [x] Trace CI conservée pour les tentatives en échec, local inchangé
 - [x] **Tâche 2** Archivage dans le job `e2e` de `ci.yml`
   - [x] Étape d'upload de `test-results/` et `playwright-report/` après l'étape Playwright
-- [ ] **Tâche 3** Vérification du lot
+- [x] **Tâche 3** Vérification du lot
 
 > Reprise : (vide)
 
