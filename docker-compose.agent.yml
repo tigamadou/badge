@@ -28,6 +28,14 @@ services:
       PLATFORM_SMTP_HOST: agent-mailpit
       NEXTAUTH_URL: http://localhost:${AGENT_PORT}
       MAILPIT_URL: http://agent-mailpit:8025
+    # La base du lot est creee vide par l'adaptateur mysql : le schema est pousse avant le serveur de dev,
+    # et la sonde HTTP ne passe qu'une fois le serveur lance (donc le schema en place).
+    command: ["sh", "-c", "yarn install && yarn prisma generate && npx prisma db push --skip-generate && yarn dev"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 5s
+      retries: 120
     depends_on: !reset {}
 
   worker:
@@ -44,7 +52,9 @@ services:
       S3_ENDPOINT: http://host.docker.internal:9000
       S3_BUCKET: badge-${AGENT_LOT}
       PLATFORM_SMTP_HOST: agent-mailpit
-    depends_on: !reset {}
+    depends_on: !override
+      app:
+        condition: service_healthy
 
   agent-mailpit:
     image: axllent/mailpit
