@@ -53,10 +53,17 @@ services:
   app:
     container_name: badge-app-preprod
     # Image construite et publiee sur GHCR par GitHub Actions (.github/workflows/deploy.yml).
-    # BADGE_TAG est fixe par deploy.sh (sha du commit deploye) ; defaut : tag d'environnement.
+    # BADGE_TAG est fixe par scripts/deploy/remote-deploy.sh (tag deploye) ; defaut : tag d'environnement.
+    # Spec 41 : plus de port publie, Caddy joint l'app par le reseau `badge_web`.
     image: ${BADGE_IMAGE:-ghcr.io/tigamadou/badge}:${BADGE_TAG:-preprod}
-    ports:
-      - "3500:3000"
+    healthcheck:
+      # Spec 41 : sain seulement si /api/health repond 200 (base joignable). `node`
+      # est deja dans l'image : aucune dependance ajoutee.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     env_file:
       - .env.preprod
     environment:
@@ -99,6 +106,8 @@ services:
         condition: service_healthy
       renderer:
         condition: service_healthy
+      app:
+        condition: service_healthy
     # Laisse le temps de finir les envois en cours (SEND_TIMEOUT_MS = 2 min au pire).
     stop_grace_period: 150s
     restart: unless-stopped
@@ -106,8 +115,10 @@ services:
   phpmyadmin:
     container_name: badge-pma-preprod
     image: phpmyadmin:5
+    # Spec 41 : plus de route publique. Acces par tunnel SSH uniquement :
+    #   ssh -L 8081:127.0.0.1:8081 badge   puis http://localhost:8081
     ports:
-      - "8081:80"
+      - "127.0.0.1:8081:80"
     environment:
       PMA_HOST: mysql
       PMA_PORT: 3306
@@ -129,8 +140,7 @@ services:
       MYSQL_DATABASE: badge
     volumes:
       - mysql_data_preprod:/var/lib/mysql
-    ports:
-      - "33061:3306"
+    # Spec 41 : aucun port publie (Docker contourne ufw).
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 5s
@@ -138,9 +148,8 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # Stockage objet S3-compatible (cf. v4 Task 5.1). Contrairement a la prod,
-  # les ports sont publies pour faciliter le debug de la preprod.
-  # Console servie par le Caddy de prod sur preprod.s3.badge.bj.
+  # Stockage objet S3-compatible (cf. v4 Task 5.1). Aucun port publie (spec 41) :
+  # console servie par le Caddy de prod sur preprod.s3.badge.bj.
   rustfs:
     container_name: badge-rustfs-preprod
     # RustFS remplace MinIO (plus distribue), cf. docker-compose.yml.
@@ -150,9 +159,6 @@ services:
       - .env.preprod
     environment:
       RUSTFS_CONSOLE_ENABLE: "true"
-    ports:
-      - "9002:9000"
-      - "10001:9001"
     volumes:
       - rustfs_data_preprod:/data
     networks:

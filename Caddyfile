@@ -2,6 +2,8 @@
 # Sert la production ET la preproduction, cette derniere etant jointe via le
 # reseau partage `badge_web` (cf. docker-compose.preprod.yml).
 #
+# phpMyAdmin n'est plus servi (spec 41) : acces par tunnel SSH uniquement.
+#
 # Les upstreams utilisent les `container_name`, pas les noms de service : sur le
 # reseau partage, les deux stacks exposent toutes deux les alias `app`,
 # `phpmyadmin` et `rustfs`, ce qui rendrait la resolution DNS ambigue.
@@ -11,10 +13,6 @@
 # ============================================================
 badge.bj {
 	reverse_proxy badge-app:3000
-}
-
-pma.badge.bj {
-	reverse_proxy badge-pma:80
 }
 
 # Console d'administration RustFS. Seule la console (9001) est exposee ;
@@ -37,10 +35,6 @@ s3.badge.bj {
 # ============================================================
 preprod.badge.bj {
 	reverse_proxy badge-app-preprod:3000
-}
-
-preprod.pma.badge.bj {
-	reverse_proxy badge-pma-preprod:80
 }
 
 preprod.s3.badge.bj {
