@@ -42,11 +42,17 @@ Toutes les commandes de build, test, lint et génération passent par des cibles
 ## cibles
 
 Toutes lancées depuis le worktree : `make test-cible T=<chemins>`, `make coverage-diff BASE=<branche>`, `make lint`,
-`make typecheck`, `make generate`, `make check-generated`, `make migrations-check`, `make e2e-fixtures`, `make e2e`.
+`make typecheck`, `make generate`, `make check-generated`, `make migrations-check`, `make e2e-fixtures`, `make e2e`,
+`make e2e-cible BASE=<branche>`.
 
 - `test-cible` : `make test FILE="<chemins>"`.
-- `coverage-diff` : `make test-coverage` ; `BASE` est ignorée, la porte de couverture globale à 100 %
-  (`vitest.config.ts`) couvre forcément le diff.
+- `coverage-diff` : `scripts/ci/selection-tests.sh <BASE>` (sur l'hôte : git seulement) décide ; fichier transversal
+  modifié : `make test-coverage` (suite et couverture globales) ; sinon `yarn vitest related --run <fichiers modifiés>`
+  dans le conteneur `app`, avec couverture à 100 % sur les seuls fichiers modifiés de `src/lib/**` et `src/app/api/**` ;
+  rien à lancer (docs seules) : sortie sans test. `BASE` obligatoire. Même sélection que la CI (spec 44).
+- `e2e-cible` : e2e choisis par le même script : `make test-e2e` complet, ou seulement les specs et dossiers
+  sélectionnés (`FILE="<chemins>"`), ou rien. À lancer en plus de `coverage-diff` quand le diff touche des pages ; le jeton
+  e2e du budget s'applique.
 - `generate` : `make docs-stamp PAGES="<docs touchées>"` ; `PAGES` obligatoire, **jamais `all`** (cela
   tamponnerait des docs obsolètes sans relecture).
 - `check-generated` : `make docs-check`.
@@ -68,8 +74,10 @@ Toutes lancées depuis le worktree : `make test-cible T=<chemins>`, `make covera
 
 - Check requis : `ci-ok`
 - Déclenché sur toute PR. `gh` authentifié (`gh auth status`).
-- Job agrégateur `ci-ok` de `.github/workflows/ci.yml`, qui dépend de `lint`, `typecheck`, `unit-integration` et
-  `e2e`. Runners hébergés par GitHub.
+- Job agrégateur `ci-ok` de `.github/workflows/ci.yml`, qui dépend de `selection`, `lint`, `typecheck`,
+  `unit-integration` et `e2e` (un job sauté par la sélection compte comme réussi). Runners hébergés par GitHub.
+- Une PR de lot est **ciblée** (`scripts/ci/selection-tests.sh`) ; push sur `development`, PR vers `main`, label
+  `ci:complet` ou fichier transversal : CI complète.
 
 ## budget
 

@@ -2,7 +2,7 @@
 # Chaque cible renvoie a une commande du Makefile racine ; `lint` et `typecheck` y sont
 # deja definies et ne sont pas redefinies ici. Voir .claude/devteam.projet.md, section « cibles ».
 
-.PHONY: help test-cible coverage-diff generate check-generated migrations-check e2e-fixtures e2e
+.PHONY: help test-cible coverage-diff e2e-cible generate check-generated migrations-check e2e-fixtures e2e
 
 # d'après : réponse du développeur (le Makefile racine n'a pas de cible help)
 help: ## Liste les cibles documentees
@@ -13,9 +13,37 @@ test-cible: ## Tests Vitest cibles (T="<chemins>")
 	@test -n "$(T)" || { echo "Usage : make test-cible T=\"<chemins>\""; exit 1; }
 	@$(MAKE) --no-print-directory test FILE="$(T)"
 
-# d'après : Makefile, cible `test-coverage` ; BASE ignoree (porte globale a 100 %, vitest.config.ts)
-coverage-diff: ## Couverture (porte globale 100 %, BASE ignoree)
-	@$(MAKE) --no-print-directory test-coverage
+# d'après : Makefile, cible `test-coverage` ; scripts/ci/selection-tests.sh (spec 44)
+# Sur l'hote : git seulement (le script). Complet (fichier transversal) : suite et couverture globales.
+# Sinon : `vitest related` sur les fichiers modifies, couverture sur ceux de src/lib et src/app/api.
+coverage-diff: ## Vitest cible + couverture des fichiers modifies (BASE=<branche>)
+	@test -n "$(BASE)" || { echo "Usage : make coverage-diff BASE=<branche>"; exit 1; }
+	@sel=$$(scripts/ci/selection-tests.sh "$(BASE)") || exit 1; \
+	get() { printf '%s\n' "$$sel" | sed -n "s/^$$1=//p"; }; \
+	if [ "$$(get complet)" = true ]; then \
+		echo "coverage-diff : fichier transversal modifie, suite complete."; \
+		$(MAKE) --no-print-directory test-coverage; \
+	elif [ "$$(get vitest)" != true ]; then \
+		echo "coverage-diff : aucun test a lancer pour ce diff."; \
+	else \
+		cov=""; for f in $$(get couverture); do cov="$$cov --coverage.include=$$f"; done; \
+		[ -z "$$cov" ] || cov="--coverage $$cov"; \
+		$(MAKE) --no-print-directory test-db; \
+		set -f; \
+		$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) -e S3_BUCKET=$(S3_TEST_BUCKET) app \
+			yarn vitest related --run --passWithNoTests $$cov $$(get sources); \
+	fi
+
+# d'après : Makefile, cible `test-e2e` ; scripts/ci/selection-tests.sh (spec 44)
+e2e-cible: ## e2e choisis par le diff (BASE=<branche>) : complet, specs ciblees ou rien
+	@test -n "$(BASE)" || { echo "Usage : make e2e-cible BASE=<branche>"; exit 1; }
+	@sel=$$(scripts/ci/selection-tests.sh "$(BASE)") || exit 1; \
+	e2e=$$(printf '%s\n' "$$sel" | sed -n 's/^e2e=//p'); \
+	case "$$e2e" in \
+		none) echo "e2e-cible : aucun e2e a lancer pour ce diff." ;; \
+		complet) $(MAKE) --no-print-directory test-e2e FILE="" ;; \
+		*) $(MAKE) --no-print-directory test-e2e FILE="$$e2e" ;; \
+	esac
 
 # d'après : Makefile, cible `docs-stamp` (reecrit les manifestes *.generated.ts) ; réponse du développeur
 generate: ## Retamponne les docs indiquees et reecrit les manifestes (PAGES="<docs>", jamais all)

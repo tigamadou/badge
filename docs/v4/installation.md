@@ -326,13 +326,36 @@ un fichier versionné. Trois emplacements :
 
 ## Integration continue (GitHub Actions)
 
-Le workflow `.github/workflows/ci.yml` s'execute sur chaque **push** et **pull request**
-vers `development`. Quatre jobs paralleles bloquants :
+Le workflow `.github/workflows/ci.yml` s'execute sur chaque **push** vers `development`, sur toute **pull
+request** et a la demande (`workflow_dispatch`). Un job **selection** ouvre le workflow : il lit les fichiers
+modifies par rapport a la branche cible (`scripts/ci/selection-tests.sh`, spec 44) et decide ce que lancent les
+quatre jobs paralleles bloquants :
 
 1. **lint** — `yarn lint` (ESLint, 0 erreur ; warnings au niveau baseline toleres).
 2. **typecheck** — `yarn tsc --noEmit`.
-3. **unit-integration** — service MySQL 8, `prisma db push`, `yarn vitest run --coverage` (les seuils 100% font gate). Le service de rendu y est remplace par un faux exporteur (`src/test-setup.ts`) : aucune image Chromium.
-4. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`), `prisma db seed`, build Next + `yarn start`, `yarn playwright test` (rapport uploade en artefact si echec).
+3. **unit-integration** — service MySQL 8, `prisma db push`, Vitest (les seuils 100% font gate). Le service de rendu y est remplace par un faux exporteur (`src/test-setup.ts`) : aucune image Chromium.
+4. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`), `prisma db seed`, build Next + `yarn start`, Playwright (rapport uploade en artefact si echec).
+
+### Passage complet ou cible
+
+- **Complet** (`yarn vitest run --coverage`, `yarn playwright test`) : push sur `development` (apres fusion), PR
+  vers `main`, lancement manuel, PR portant le label **`ci:complet`**, ou PR qui touche un fichier transversal
+  (`prisma/schema.prisma`, `prisma/seed/**`, `package.json`, `yarn.lock`, configs Vitest/Playwright/TypeScript/Next,
+  `src/test-setup.ts`, `src/test/**`, `e2e/helpers/**`, `e2e/fixtures/**`, `.github/workflows/**`, `Dockerfile*`,
+  `docker-compose*.yml`, `docker/**`, ou une page hors de la table du script). Poser ou retirer le label relance la CI.
+- **Cible** (les autres PR, vers `development` ou `feature/<slug>`) : `yarn vitest related --run <fichiers modifies>`,
+  avec couverture a 100 % mesuree sur les seuls fichiers modifies de `src/lib/**` et `src/app/api/**` ; e2e limite aux
+  dossiers de la zone touchee (`e2e/event/`, `e2e/org/`, `e2e/platform/`, `e2e/public/`, plus `e2e/transverse/` des
+  qu'une page change), a la spec `page-docs` pour une doc de page, aux specs modifiees pour un changement d'e2e, et
+  complet si `src/components/**`, le layout, le middleware ou `globals.css` changent. Une PR de documentation seule
+  ne lance rien (lint, Vitest et e2e sautes).
+- Un job saute par la selection compte comme reussi ; le job agregateur **`ci-ok`** echoue si `selection` ou un
+  autre job echoue ou est annule.
+
+En local, la meme logique est exposee par `make coverage-diff BASE=<branche>` (Vitest cible + couverture des fichiers
+modifies) et `make e2e-cible BASE=<branche>` (e2e choisis par le diff). Une nouvelle zone de pages hors table passe
+la CI en complet : ajouter sa ligne dans `scripts/ci/selection-tests.sh` (et son cas dans
+`scripts/__tests__/selection-tests.test.ts`).
 
 > Le job **e2e** reste rouge tant que la couverture E2E (Phase 3 du plan
 > `v4-02`) n'est pas verte. Ne l'ajouter aux checks **requis** qu'une fois la
@@ -344,7 +367,7 @@ Regles sur `development` et `main` (**Settings > Branches**, ou `gh api` par l'a
 
 - **Require a pull request before merging** (interdit le push direct).
 - **Require status checks to pass before merging** avec un seul check requis : `ci-ok`, le job
-  agregateur de `ci.yml` qui n'est vert que si `lint`, `typecheck`, `unit-integration` et `e2e` le sont.
+  agregateur de `ci.yml` qui n'est vert que si `selection` a reussi et si `lint`, `typecheck`, `unit-integration` et `e2e` ont reussi ou ete sautes par la selection.
 - **Require branches to be up to date before merging**.
 
 > Le workflow ne peut pas activer ces regles lui-meme : c'est une operation de l'administrateur du depot.
