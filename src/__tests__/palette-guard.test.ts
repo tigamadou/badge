@@ -29,6 +29,8 @@ const ALLOWED_PATHS: string[] = [
   "src/components/staff/print/LayoutEditor.tsx",
   // Styleguide : couleur de catégorie d'exemple (donnée saisie par l'utilisateur, non migrée)
   "src/app/styleguide/page.tsx",
+  // Données de référence (spec 42) : couleurs proposées pour les accessoires du catalogue
+  "src/lib/reference-data.ts",
 ];
 
 export function findViolations(text: string): string[] {

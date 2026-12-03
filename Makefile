@@ -168,10 +168,11 @@ prod-down:
 prod-logs:
 	docker compose logs -f
 
-# Pas de seed de donnees en production : `make db-seed` est reserve au
+# Pas de seed `minimal` ni de demo en production : `make db-seed` est reserve au
 # developpement. Le service compose `init` (lance a chaque `up`, donc par
-# scripts/deploy/remote-deploy.sh) pousse le schema puis cree le SUPER_ADMIN initial
-# (SEED_SUPER_ADMIN_*) si la base n'en contient aucun.
+# scripts/deploy/remote-deploy.sh) pousse le schema puis lance le seed `reference`
+# (spec 42) : SUPER_ADMIN initial (SEED_SUPER_ADMIN_*) si absent, donnees de reference
+# seulement dans les tables vides, jamais modifiees.
 prod-db-push:
 	docker compose up init
 
