@@ -32,7 +32,7 @@ Statut : 🔄 en cours · Prochaine tâche : 5
 - [x] **Tâche 2** Kit, ensemble `agent` (`kit.sh appliquer`)
 - [x] **Tâche 3** Surcouche Compose et dérivation dans le Makefile
 - [x] **Tâche 4** Garde-fou de test par lot (`src/test-guard.ts`)
-- [ ] **Tâche 5** Mesure du budget et chiffres dans `devteam.agent.conf`
+- [x] **Tâche 5** Mesure du budget et chiffres dans `devteam.agent.conf`
 - [ ] **Tâche 6** Documentation (installation, fichier projet)
 - [ ] **Tâche 7** Vérification de bout en bout et nouveau diagnostic
 
@@ -119,11 +119,11 @@ couverture 100 % sur `src/lib/**` et `src/app/api/**`. Toutes les commandes pass
 
 ### Tâche 5 : mesure du budget
 
-- [ ] Stack principale seule : `docker stats --no-stream` en régime établi, puis pendant `make test-coverage` ; pic
+- [x] Stack principale seule : `docker stats --no-stream` en régime établi, puis pendant `make test-coverage` ; pic
   arrondi → `DEVTEAM_STACK_MO`.
-- [ ] Environnement `essai` seul : régime établi, puis pendant `make typecheck`, `make test-coverage` et `make e2e`
+- [x] Environnement `essai` seul : régime établi, puis pendant `make typecheck`, `make test-coverage` et `make e2e`
   lancés dans son worktree ; pic arrondi → `DEVTEAM_COUT_MO_complet`.
-- [ ] `make agent-status` affiche un budget cohérent (au moins 4 agents si la mesure le permet ; sinon ajuster
+- [x] `make agent-status` affiche un budget cohérent (au moins 4 agents si la mesure le permet ; sinon ajuster
   `plafond:` et le noter dans la spec).
 
 ### Tâche 6 : documentation
