@@ -46,7 +46,7 @@ objets sous `demo/` du stockage) puis les recree, sans `make db-reset`.
 
 ### Préprod : démo rechargée
 
-À chaque déploiement en préprod (`BADGE_ENV=preprod`), `deploy.sh` remet la base à zéro puis
+À chaque déploiement en préprod (`BADGE_ENV=preprod`), le déploiement (`scripts/deploy/remote-deploy.sh`) remet la base à zéro puis
 la remplit (seed minimal + seed de démo) via le service compose `seed-demo`. Sur le serveur, la
 même opération se lance avec `make preprod-reload-demo` (confirmation `yes`). Comptes :
 `*@demo.local` et `admin2@badge.local`, mot de passe commun `123456` (liste dans

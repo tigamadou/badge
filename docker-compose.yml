@@ -18,7 +18,6 @@ services:
       - web
     depends_on:
       - app
-      - phpmyadmin
     restart: unless-stopped
 
   # Initialisation ponctuelle, relancee a chaque `up` : synchronise le schema
@@ -59,10 +58,18 @@ services:
   app:
     container_name: badge-app
     # Image construite et publiee sur GHCR par GitHub Actions (.github/workflows/deploy.yml).
-    # BADGE_TAG est fixe par deploy.sh (sha du commit deploye) ; defaut : tag d'environnement.
+    # BADGE_TAG est fixe par scripts/deploy/remote-deploy.sh (tag deploye) ; defaut : tag d'environnement.
     image: ${BADGE_IMAGE:-ghcr.io/tigamadou/badge}:${BADGE_TAG:-prod}
     expose:
       - "3000"
+    healthcheck:
+      # Spec 41 : sain seulement si /api/health repond 200 (base joignable). `node`
+      # est deja dans l'image : aucune dependance ajoutee.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     env_file:
       - .env.production
     environment:
@@ -104,6 +111,8 @@ services:
         condition: service_healthy
       renderer:
         condition: service_healthy
+      app:
+        condition: service_healthy
     # Laisse le temps de finir les envois en cours (SEND_TIMEOUT_MS = 2 min au pire).
     stop_grace_period: 150s
     restart: unless-stopped
@@ -111,8 +120,10 @@ services:
   phpmyadmin:
     container_name: badge-pma
     image: phpmyadmin:5
-    expose:
-      - "80"
+    # Spec 41 : plus de route publique. Acces par tunnel SSH uniquement :
+    #   ssh -L 8080:127.0.0.1:8080 badge   puis http://localhost:8080
+    ports:
+      - "127.0.0.1:8080:80"
     environment:
       PMA_HOST: mysql
       PMA_PORT: 3306
@@ -131,8 +142,8 @@ services:
       MYSQL_DATABASE: badge
     volumes:
       - mysql_data:/var/lib/mysql
-    ports:
-      - "3306:3306"
+    # Spec 41 : aucun port publie (Docker contourne ufw). Acces : phpMyAdmin par
+    # tunnel SSH, ou `docker exec -it badge-db mysql`.
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 5s

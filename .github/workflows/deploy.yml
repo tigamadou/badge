@@ -1,9 +1,26 @@
 name: Build & Deploy Badge
 
-# Release publiee -> prod ; pre-release -> preprod.
+# Spec 41 — deploiement entierement pilote par GitHub Actions.
+# - Release publiee -> prod (le tag doit viser un commit de `main`) ; pre-release -> preprod.
+# - workflow_dispatch -> redeploie un tag d'image deja publie (variable modifiee, retour
+#   arriere manuel), sans rebuild.
+# Les valeurs de configuration vivent dans les environnements GitHub `prod` et `preprod`
+# (liste : deploy/env.manifest). Le fichier d'environnement est construit a chaque
+# deploiement ; aucun fichier n'est ecrit a la main sur le serveur.
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement cible
+        type: choice
+        options: [preprod, prod]
+        required: true
+      tag:
+        description: Tag deja publie a redeployer (ex. v3.3.0)
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -13,28 +30,49 @@ env:
   IMAGE: ghcr.io/tigamadou/badge
 
 jobs:
-  # Calcule l'environnement cible et le tag d'image a partir de la release.
+  # Environnement cible, tag et necessite d'un build ; refuse une prod hors de `main`.
   resolve:
     runs-on: ubuntu-latest
     outputs:
       target: ${{ steps.resolve.outputs.target }}
       tag: ${{ steps.resolve.outputs.tag }}
+      build: ${{ steps.resolve.outputs.build }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: resolve
         env:
+          EVENT: ${{ github.event_name }}
           PRERELEASE: ${{ github.event.release.prerelease }}
-          TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_ENV: ${{ inputs.environment }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          # Le tag part dans une commande SSH et un tag Docker : on refuse tout caractere exotique.
-          echo "$TAG" | grep -Eq '^[A-Za-z0-9._-]+$' || { echo "::error::tag de release invalide : $TAG"; exit 1; }
-          if [ "$PRERELEASE" = "true" ]; then target=preprod; else target=prod; fi
-          echo "target=$target" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "release" ]; then
+            tag="$RELEASE_TAG"; build=true
+            if [ "$PRERELEASE" = "true" ]; then target=preprod; else target=prod; fi
+          else
+            tag="$INPUT_TAG"; build=false; target="$INPUT_ENV"
+          fi
+          # Le tag part dans des commandes SSH et un tag Docker : aucun caractere exotique.
+          echo "$tag" | grep -Eq '^[A-Za-z0-9._-]+$' || { echo "::error::tag invalide : $tag"; exit 1; }
+          case "$target" in prod|preprod) ;; *) echo "::error::environnement invalide : $target"; exit 1;; esac
+          commit=$(git rev-list -n 1 "refs/tags/$tag" 2>/dev/null) || { echo "::error::tag git $tag introuvable"; exit 1; }
+          if [ "$target" = "prod" ] && ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::une release de prod doit viser un commit de main ($tag n'en fait pas partie)"
+            exit 1
+          fi
+          {
+            echo "target=$target"
+            echo "tag=$tag"
+            echo "build=$build"
+          } >> "$GITHUB_OUTPUT"
 
-  # Publie sur GHCR les deux images attendues par docker-compose : `app` (stage runner)
-  # et `tools` (stage builder), taggees avec la release et l'environnement.
+  # Release : publie sur GHCR les images `app` (stage runner) et `tools` (stage builder).
   build-and-push:
     needs: resolve
+    if: needs.resolve.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,37 +111,131 @@ jobs:
             ${{ env.IMAGE }}-tools:${{ needs.resolve.outputs.target }}
           cache-from: type=gha
 
+  # Redeploiement manuel : les images du tag doivent deja exister.
+  check-image:
+    needs: resolve
+    if: needs.resolve.outputs.build == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          for image in "$IMAGE:$TAG" "$IMAGE-tools:$TAG"; do
+            docker manifest inspect "$image" > /dev/null || { echo "::error::image absente de GHCR : $image"; exit 1; }
+          done
+
   deploy:
-    needs: [resolve, build-and-push]
+    needs: [resolve, build-and-push, check-image]
+    if: >-
+      !cancelled() && needs.resolve.result == 'success' &&
+      (needs.build-and-push.result == 'success' || needs.check-image.result == 'success')
     runs-on: ubuntu-latest
     environment: ${{ needs.resolve.outputs.target }}
+    # Jamais deux deploiements simultanes sur un meme environnement ; jamais d'annulation
+    # d'un deploiement en cours.
+    concurrency:
+      group: deploy-${{ needs.resolve.outputs.target }}
+      cancel-in-progress: false
+    env:
+      TARGET: ${{ needs.resolve.outputs.target }}
+      TAG: ${{ needs.resolve.outputs.tag }}
     steps:
-      # Les fichiers de deploiement vivent sur le VPS : on les renvoie a chaque deploiement
-      # depuis le tag de la release, pour qu'ils correspondent toujours a l'image deployee.
-      # Le Caddyfile (proxy partage prod/preprod) n'est volontairement pas copie.
+      # Fichiers de deploiement du tag deploye : un redeploiement d'un ancien tag reprend
+      # son propre compose et sa propre sequence.
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ needs.resolve.outputs.tag }}
           sparse-checkout: |
-            deploy.sh
+            deploy/
+            scripts/deploy/
             docker-compose.yml
             docker-compose.preprod.yml
+            Caddyfile
           sparse-checkout-cone-mode: false
 
-      - name: Copie des fichiers de deploiement
-        uses: appleboy/scp-action@v1.0.0
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: deploy
-          key: ${{ secrets.SSH_KEY }}
-          fingerprint: ${{ secrets.VPS_FINGERPRINT }}
-          source: deploy.sh,docker-compose.yml,docker-compose.preprod.yml
-          target: ${{ needs.resolve.outputs.target }}/badge
+      - name: Fichiers de l'environnement
+        id: files
+        run: |
+          [ -f scripts/deploy/remote-deploy.sh ] || { echo "::error::$TAG est anterieur au deploiement par GitHub Actions (spec 41)"; exit 1; }
+          if [ "$TARGET" = "prod" ]; then
+            compose=docker-compose.yml; envfile=.env.production; project=badge
+          else
+            compose=docker-compose.preprod.yml; envfile=.env.preprod; project=badge-preprod
+          fi
+          {
+            echo "compose=$compose"
+            echo "envfile=$envfile"
+            echo "project=$project"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.2.5
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: deploy
-          key: ${{ secrets.SSH_KEY }}
-          fingerprint: ${{ secrets.VPS_FINGERPRINT }}
-          script: cd ~/${{ needs.resolve.outputs.target }}/badge && sh deploy.sh ${{ needs.resolve.outputs.target }} ${{ needs.resolve.outputs.tag }}
+      # Seule etape qui recoit les secrets en bloc : aucune action tierce, script versionne
+      # qui n'affiche jamais une valeur.
+      - name: Construire le fichier d'environnement
+        env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          VARS_JSON: ${{ toJSON(vars) }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/upload"
+          node scripts/deploy/build-env.mjs "$TARGET" "$RUNNER_TEMP/upload/${{ steps.files.outputs.envfile }}.new"
+
+      - name: Preparer SSH (empreinte du serveur verifiee)
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 15 "$VPS_HOST" > "$RUNNER_TEMP/scanned" 2>/dev/null || true
+          : > ~/.ssh/known_hosts
+          while read -r line; do
+            printf '%s\n' "$line" > "$RUNNER_TEMP/one"
+            fp=$(ssh-keygen -lf "$RUNNER_TEMP/one" 2>/dev/null | awk '{print $2}')
+            [ "$fp" = "$VPS_FINGERPRINT" ] && printf '%s\n' "$line" >> ~/.ssh/known_hosts
+          done < "$RUNNER_TEMP/scanned"
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::aucune cle du serveur ne correspond a VPS_FINGERPRINT"; exit 1; }
+          cat > ~/.ssh/config <<CONFIG
+          Host vps
+            HostName $VPS_HOST
+            User deploy
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ServerAliveInterval 30
+          CONFIG
+
+      # Fichiers deposes en `.new` : rien de ce qui tourne n'est touche avant la bascule.
+      - name: Copier les fichiers sur le serveur
+        run: |
+          cp "${{ steps.files.outputs.compose }}" "$RUNNER_TEMP/upload/${{ steps.files.outputs.compose }}.new"
+          if [ "$TARGET" = "prod" ]; then cp Caddyfile "$RUNNER_TEMP/upload/Caddyfile.new"; fi
+          scp -p "$RUNNER_TEMP"/upload/* "$RUNNER_TEMP"/upload/.env* "vps:$TARGET/badge/"
+
+      - name: Deployer
+        run: ssh vps "sh -s $TARGET $TAG" < scripts/deploy/remote-deploy.sh
+
+      - name: Tests de fumee
+        run: |
+          ssh vps "cd ~/$TARGET/badge && BADGE_TAG=$TAG docker compose -p ${{ steps.files.outputs.project }} -f ${{ steps.files.outputs.compose }} run --rm tools yarn tsx scripts/smoke-tests.ts"
+
+      - name: Resume
+        if: always()
+        run: |
+          {
+            echo "### Deploiement $TAG en $TARGET"
+            echo '```'
+            ssh vps "cd ~/$TARGET/badge && docker compose -p ${{ steps.files.outputs.project }} -f ${{ steps.files.outputs.compose }} ps" 2>&1 || echo "etat indisponible"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Nettoyage du runner
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/upload" "$RUNNER_TEMP/scanned" "$RUNNER_TEMP/one" ~/.ssh/id_deploy

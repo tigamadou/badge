@@ -26,23 +26,15 @@ describe("dataChecks", () => {
 
   const allOk = (results: { ok: boolean }[]) => results.every((r) => r.ok);
 
-  it("prod : une organisation en base fait echouer", async () => {
-    await makeOrg();
-    const results = await dataChecks(prisma, "prod");
-    expect(results.some((r) => !r.ok)).toBe(true);
-  });
-
-  it("prod : un evenement en base fait echouer", async () => {
+  it("prod : des organisations et des evenements en base ne font pas echouer", async () => {
     const org = await makeOrg();
     await makeEvent(org.id);
     const results = await dataChecks(prisma, "prod");
-    expect(results.filter((r) => !r.ok).length).toBeGreaterThan(0);
+    expect(allOk(results)).toBe(true);
   });
 
-  it("prod : base vide, tout est ok", async () => {
-    const results = await dataChecks(prisma, "prod");
-    expect(results.length).toBeGreaterThan(0);
-    expect(allOk(results)).toBe(true);
+  it("prod : aucun controle dependant des donnees", async () => {
+    expect(await dataChecks(prisma, "prod")).toEqual([]);
   });
 
   it("preprod : sans organisation de demo, echec", async () => {

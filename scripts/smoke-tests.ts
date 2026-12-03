@@ -48,22 +48,14 @@ export async function platformChecks(prisma: PrismaClient): Promise<CheckResult[
   return results;
 }
 
-/** Controles de donnees dependants de l'environnement (prod : base vide ; dev/preprod : demo chargee). */
+/**
+ * Controles de donnees dependants de l'environnement : demo chargee en dev/preprod. Aucun en
+ * prod (spec 41) : la base y contient des donnees clientes, seuls les controles independants
+ * des donnees s'appliquent.
+ */
 export async function dataChecks(prisma: PrismaClient, env: BadgeEnv): Promise<CheckResult[]> {
   const results: CheckResult[] = [];
-
-  if (env === "prod") {
-    await record(results, "Aucune organisation en base", async () => {
-      const count = await prisma.organization.count();
-      assert(count === 0, `Attendu 0 Organization, trouve ${count}`);
-    });
-
-    await record(results, "Aucun event en base", async () => {
-      const count = await prisma.event.count();
-      assert(count === 0, `Attendu 0 Event, trouve ${count}`);
-    });
-    return results;
-  }
+  if (env === "prod") return results;
 
   await record(results, "Au moins une organisation de demo", async () => {
     const count = await prisma.organization.count({

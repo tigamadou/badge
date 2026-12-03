@@ -170,7 +170,7 @@ prod-logs:
 
 # Pas de seed de donnees en production : `make db-seed` est reserve au
 # developpement. Le service compose `init` (lance a chaque `up`, donc par
-# deploy.sh) pousse le schema puis cree le SUPER_ADMIN initial
+# scripts/deploy/remote-deploy.sh) pousse le schema puis cree le SUPER_ADMIN initial
 # (SEED_SUPER_ADMIN_*) si la base n'en contient aucun.
 prod-db-push:
 	docker compose up init
@@ -208,7 +208,7 @@ preprod-db-reset:
 	docker exec badge-app-preprod prisma db push --force-reset
 	@echo "Preprod database reset (schema vide, aucun seed)."
 
-# Reset + seed minimal + seed de demo (meme service que deploy.sh en preprod).
+# Reset + seed minimal + seed de demo (meme service que le deploiement en preprod).
 # Destructif : toute donnee saisie a la main en preprod est perdue.
 preprod-reload-demo:
 	@echo "WARNING: This will ERASE all PREPROD data (not production) and reload the demo."
@@ -363,14 +363,16 @@ dev-https-untrust:
 #  Reset & deploiement v2 (procedure dediee)
 # ============================================================
 
-# Backup integral (dump SQL + tar uploads) avant tout reset destructif.
+# Backup integral (dump SQL + tar uploads + tar RustFS) avant tout reset destructif.
 backup-prod:
 	@mkdir -p $(BACKUP_DIR)
 	@echo "Dump MySQL en cours..."
 	docker exec badge-db sh -c 'mysqldump -u root -p"$$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers badge' > $(BACKUP_DIR)/badge-$(TS).sql
 	@echo "Archive des uploads en cours..."
 	docker run --rm -v badge_uploads_data:/data -v $(PWD)/$(BACKUP_DIR):/backup alpine tar -czf /backup/uploads-$(TS).tar.gz -C /data .
-	@echo "Backup termine: $(BACKUP_DIR)/badge-$(TS).sql + $(BACKUP_DIR)/uploads-$(TS).tar.gz"
+	@echo "Archive du stockage S3 (RustFS) en cours..."
+	docker run --rm -v badge_rustfs_data:/data:ro -v $(PWD)/$(BACKUP_DIR):/backup alpine tar -czf /backup/rustfs-$(TS).tar.gz -C /data .
+	@echo "Backup termine: $(BACKUP_DIR)/badge-$(TS).sql + uploads-$(TS).tar.gz + rustfs-$(TS).tar.gz"
 
 # Vide le volume uploads en production.
 migrate-uploads-clear:
@@ -383,7 +385,7 @@ migrate-uploads-clear:
 smoke-tests:
 	docker compose run --rm tools yarn tsx scripts/smoke-tests.ts
 
-# Attend la demo chargee (deploy.sh ou `make preprod-reload-demo`).
+# Attend la demo chargee (deploiement ou `make preprod-reload-demo`).
 smoke-tests-preprod:
 	$(PREPROD_COMPOSE) run --rm tools yarn tsx scripts/smoke-tests.ts
 
