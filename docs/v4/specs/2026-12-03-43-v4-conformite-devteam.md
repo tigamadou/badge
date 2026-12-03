@@ -60,11 +60,14 @@ base de test d'un autre agent ni `badge_test`. Le changement est testé (Vitest,
 ### Point 7 : budget machine
 
 Docker dispose de 20 Go (10 CPU). Méthode de mesure : la stack principale seule, en régime établi puis pendant
-`make test-coverage` ; puis un environnement `complet` seul, en régime établi puis pendant ses commandes les plus
-lourdes (`make typecheck`, `make test-coverage`, `make e2e`) ; valeur retenue = pic observé arrondi à la centaine de
-Mo supérieure. Les chiffres (`DEVTEAM_STACK_MO`, `DEVTEAM_COUT_MO_complet`, `DEVTEAM_MARGE_MO` ≈ 2 Go) vont dans
-`devteam.agent.conf`, jamais ailleurs. Plafond de 4 agents (adaptateur `plafond`), jeton e2e : 1. Estimation de départ
-(à confirmer par la mesure) : environ 3 Go par agent en charge.
+`make test-coverage` et un e2e ; puis un environnement `complet` seul, en régime établi puis pendant ses commandes les
+plus lourdes (`make typecheck`, `make test-coverage`, `make e2e`) ; valeur retenue = pic observé arrondi à la centaine
+de Mo supérieure. Le serveur de dev gonfle fortement pendant un e2e complet, bien au-delà de son pic hors e2e. Comme
+un seul e2e tourne à la fois (jeton e2e : 1), ce surcoût n'est pas compté dans chaque agent : le coût d'un agent est
+son pic hors e2e (`DEVTEAM_COUT_MO_complet`), et le surcoût de l'e2e unique est réservé une seule fois dans la marge
+(`DEVTEAM_MARGE_MO` = marge machine + pic d'un agent en e2e − son coût hors e2e). `DEVTEAM_STACK_MO` est le pic de la
+stack principale. Le nombre d'agents est le quotient entier du budget restant par le coût d'un agent ; plafond de
+4 agents (adaptateur `plafond`). Les chiffres vivent dans `devteam.agent.conf`, jamais ailleurs.
 
 ## 3. Hors périmètre
 
