@@ -34,9 +34,15 @@ PREPROD_COMPOSE=docker compose -f docker-compose.preprod.yml
 # exister avant tout `up`. Idempotent.
 NET=badge_web
 
-# Stack de dev. Dans le worktree d'un agent, `.agent.env` (ecrit par
-# scripts/agent-stack.sh) surcharge DEV_COMPOSE, DB_HOST et DB_NAME.
+# Stack de dev. Dans le worktree d'un agent, `.agent.env` (ecrit par le moteur devteam,
+# `make agent-up`) fournit AGENT_LOT, DB_NAME et AGENT_PORT ; la stack de l'agent
+# (projet Compose, hote MySQL, bucket de test) en est derivee ici.
 -include .agent.env
+ifdef AGENT_LOT
+DEV_COMPOSE ?= docker compose -p badge-ag-$(AGENT_LOT) -f docker-compose.dev.yml -f docker-compose.agent.yml
+DB_HOST ?= host.docker.internal:33060
+S3_TEST_BUCKET ?= badge-$(AGENT_LOT)-test
+endif
 DEV_COMPOSE ?= docker compose -f docker-compose.dev.yml
 # Base de test : toujours `<base de dev>_test`, jamais la base de dev (garde-fou
 # dans src/test-setup.ts). Le serveur MySQL est celui de la stack de dev.
@@ -605,7 +611,16 @@ logs-prod:
 	$(SSH) $(SERVER) "docker logs -f --tail 200 badge-app"
 
 # Supprime les bases d'une stack d'agent (destructif, apres fusion de son lot).
-# Usage : make db-drop-agent LOT=2a
+# Usage : make db-drop-agent LOT=2a  (ou 2a-b : les tirets du lot deviennent _ dans le nom de base)
+# Refuse comme l'adaptateur mysql les lots dont la base serait reservee (badge, ou nom en _test).
 db-drop-agent:
-	@echo "$(LOT)" | grep -Eq '^[a-z0-9]+$$' || { echo "LOT=<lot> requis (minuscules et chiffres)"; exit 1; }
-	docker compose -f docker-compose.dev.yml exec mysql mysql -uroot -ppassword -e "DROP DATABASE IF EXISTS badge_$(LOT); DROP DATABASE IF EXISTS badge_$(LOT)_test;"
+	@echo "$(LOT)" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$$' || { echo "LOT=<lot> requis (minuscules, chiffres, tirets entre segments)"; exit 1; }
+	@case "badge_$(subst -,_,$(LOT))" in *_test|badge) echo "LOT=$(LOT) refuse : nom de base reserve"; exit 1;; esac
+	docker compose -f docker-compose.dev.yml exec mysql mysql -uroot -ppassword -e "DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT)); DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT))_test;"
+
+# Kit et cibles standard devteam (voir .claude/devteam.projet.md).
+-include make/devteam.mk
+-include make/standard.mk
+ifneq ($(wildcard devteam.agent.conf),)
+-include make/devteam-agent.mk
+endif

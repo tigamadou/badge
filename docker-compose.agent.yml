@@ -1,5 +1,7 @@
-# Surcouche d'une stack d'agent (scripts/agent-stack.sh), appliquee par-dessus
-# docker-compose.dev.yml avec un nom de projet propre (`-p badge-<lot>`).
+# Surcouche d'une stack d'agent (moteur devteam : scripts/devteam/agent-env/agent-env.sh, `make agent-up`),
+# appliquee par-dessus docker-compose.dev.yml avec un nom de projet propre (`-p badge-ag-<lot>`).
+# `.env` (non versionne) est celui du depot principal (AGENT_ENV_FILE, adaptateur envfile) ; `environment` l'emporte.
+# Les variables DB_NAME, AGENT_PORT et AGENT_LOT viennent de `.agent.env` (adaptateurs mysql et port).
 # Seuls app, worker et agent-mailpit tournent pour l'agent ; MySQL, RustFS et le
 # renderer sont ceux de la stack principale, qui doit etre demarree :
 # - MySQL et RustFS par leurs ports publies sur l'hote (host.docker.internal) ;
@@ -11,31 +13,49 @@ services:
     image: badge-app:latest
     build: !reset null
     pull_policy: never
+    env_file:
+      - path: ${AGENT_ENV_FILE}
+        required: false
     ports: !override
-      - "127.0.0.1:${AGENT_APP_PORT}:3000"
+      - "127.0.0.1:${AGENT_PORT}:3000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      DATABASE_URL: mysql://root:password@host.docker.internal:33060/badge_${AGENT_LOT}
+      AGENT_LOT: ${AGENT_LOT}
+      DATABASE_URL: mysql://root:password@host.docker.internal:33060/${DB_NAME}
       S3_ENDPOINT: http://host.docker.internal:9000
       S3_BUCKET: badge-${AGENT_LOT}
       PLATFORM_SMTP_HOST: agent-mailpit
-      NEXTAUTH_URL: http://localhost:${AGENT_APP_PORT}
+      NEXTAUTH_URL: http://localhost:${AGENT_PORT}
       MAILPIT_URL: http://agent-mailpit:8025
+    # La base du lot est creee vide par l'adaptateur mysql : le schema est pousse avant le serveur de dev,
+    # et la sonde HTTP ne passe qu'une fois le serveur lance (donc le schema en place).
+    command: ["sh", "-c", "yarn install && yarn prisma generate && npx prisma db push --skip-generate && yarn dev"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 5s
+      retries: 120
     depends_on: !reset {}
 
   worker:
     image: badge-worker:latest
     build: !reset null
     pull_policy: never
+    env_file:
+      - path: ${AGENT_ENV_FILE}
+        required: false
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      DATABASE_URL: mysql://root:password@host.docker.internal:33060/badge_${AGENT_LOT}
+      DATABASE_URL: mysql://root:password@host.docker.internal:33060/${DB_NAME}
       S3_ENDPOINT: http://host.docker.internal:9000
       S3_BUCKET: badge-${AGENT_LOT}
       PLATFORM_SMTP_HOST: agent-mailpit
-    depends_on: !reset {}
+      NEXTAUTH_URL: http://localhost:${AGENT_PORT}
+    depends_on: !override
+      app:
+        condition: service_healthy
 
   agent-mailpit:
     image: axllent/mailpit

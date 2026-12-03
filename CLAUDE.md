@@ -172,12 +172,11 @@ la tâche.
 
 ## Chantiers (features multi-zones)
 
-Tout chantier non trivial (plusieurs zones du code ou plus d'une session) suit le skill projet
-**`chantier`** (`.claude/skills/chantier/SKILL.md`) : une fois la spec validée, découpage en socle,
-lots parallèles à fichiers exclusifs (3 au maximum) et fusion ; plans rédigés en parallèle par des
-sous-agents ; puis, après accord de l'utilisateur, une tâche planifiée d'orchestration
-(`.claude/skills/chantier/orchestrator-template.md`) qui fait tourner chaque lot dans son propre
-environnement d'agent (`scripts/agent-stack.sh`), en respectant les règles de test ci-dessus.
+Tout chantier non trivial (plusieurs zones du code ou plus d'une session) passe par le plugin
+**devteam** : `/devteam:demarrer` à partir d'une spec validée (graphe de lots à fichiers exclusifs,
+plans rédigés en parallèle, tâche planifiée d'orchestration, un environnement d'agent par lot), en
+respectant les règles de test ci-dessus. Les valeurs propres à Badge sont dans
+`.claude/devteam.projet.md`. Installation en cours : `/devteam:conformite` dit ce qui manque encore.
 
 ---
 
@@ -220,7 +219,6 @@ Commandes principales :
 | `make init` | Initialisation d'un poste neuf : prérequis, `NPM_TOKEN`, build, schéma, seed, HTTPS local |
 | `make lint` / `make typecheck` / `make test` | Vérifications avant commit |
 | `make test-db` | Crée et met au schéma la base de test (`badge_test`) ; appelé par `make test` |
-| `scripts/agent-stack.sh up\|down\|status` | Stack légère d'un sous-agent (worktree, app, worker, Mailpit) ; voir `docs/v4/installation.md` |
 | `make dev` / `make dev-down` / `make logs` | Cycle dev local |
 | `make dev-https` / `make dev-https-check` | HTTPS local : `/etc/hosts` + confiance CA Caddy (idempotent) |
 | `make db-push` / `make db-seed` / `make db-studio` | Schéma Prisma + seed + Prisma Studio |
