@@ -67,6 +67,12 @@ test.describe("Platform — Rôles", () => {
     await expect(toast(page, /rôle archivé/i)).toBeVisible();
     await expect(row.getByText("Archivé")).toBeVisible();
 
+    // Le toast (en bas à droite) recouvre « Restaurer » sur la dernière ligne, et sonner
+    // suspend sa disparition tant que la souris le survole (elle est restée sur « Archiver ») :
+    // on l'écarte et on attend que le toast parte, comme le ferait un utilisateur.
+    await page.mouse.move(0, 0);
+    await expect(toast(page, /rôle archivé/i)).toBeHidden();
+
     await row.getByRole("button", { name: /^restaurer$/i }).click();
     await expect(toast(page, /rôle restauré/i)).toBeVisible();
     expect((await getDb().role.findUniqueOrThrow({ where: { id: created.id } })).archived).toBe(false);
