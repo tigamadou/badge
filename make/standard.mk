@@ -16,34 +16,38 @@ test-cible: ## Tests Vitest cibles (T="<chemins>")
 # d'après : Makefile, cible `test-coverage` ; scripts/ci/selection-tests.sh (spec 44)
 # Sur l'hote : git seulement (le script). Complet (fichier transversal) : suite et couverture globales.
 # Sinon : `vitest related` sur les fichiers modifies, couverture sur ceux de src/lib et src/app/api.
-coverage-diff: ## Vitest cible + couverture des fichiers modifies (BASE=<branche>)
+# Pas de sous-make dans ces recettes : le diagnostic devteam les lance en `make -n`, qui executerait
+# toute recette citant $(MAKE) (donc le script sur une base factice). `set -f` : les chemins de
+# routes contiennent des crochets que le shell prendrait pour des motifs.
+coverage-diff: test-db ## Vitest cible + couverture des fichiers modifies (BASE=<branche>)
 	@test -n "$(BASE)" || { echo "Usage : make coverage-diff BASE=<branche>"; exit 1; }
-	@sel=$$(scripts/ci/selection-tests.sh "$(BASE)") || exit 1; \
+	@set -f; sel=$$(scripts/ci/selection-tests.sh "$(BASE)") || exit 1; \
 	get() { printf '%s\n' "$$sel" | sed -n "s/^$$1=//p"; }; \
 	if [ "$$(get complet)" = true ]; then \
 		echo "coverage-diff : fichier transversal modifie, suite complete."; \
-		$(MAKE) --no-print-directory test-coverage; \
+		$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) -e S3_BUCKET=$(S3_TEST_BUCKET) app \
+			yarn vitest run --coverage; \
 	elif [ "$$(get vitest)" != true ]; then \
 		echo "coverage-diff : aucun test a lancer pour ce diff."; \
 	else \
 		cov=""; for f in $$(get couverture); do cov="$$cov --coverage.include=$$f"; done; \
 		[ -z "$$cov" ] || cov="--coverage $$cov"; \
-		$(MAKE) --no-print-directory test-db; \
-		set -f; \
 		$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) -e S3_BUCKET=$(S3_TEST_BUCKET) app \
 			yarn vitest related --run --passWithNoTests $$cov $$(get sources); \
 	fi
 
-# d'après : Makefile, cible `test-e2e` ; scripts/ci/selection-tests.sh (spec 44)
+# d'après : Makefile, cible `test-e2e` (meme commande Playwright) ; scripts/ci/selection-tests.sh (spec 44)
 e2e-cible: ## e2e choisis par le diff (BASE=<branche>) : complet, specs ciblees ou rien
 	@test -n "$(BASE)" || { echo "Usage : make e2e-cible BASE=<branche>"; exit 1; }
-	@sel=$$(scripts/ci/selection-tests.sh "$(BASE)") || exit 1; \
+	@set -f; sel=$$(scripts/ci/selection-tests.sh "$(BASE)") || exit 1; \
 	e2e=$$(printf '%s\n' "$$sel" | sed -n 's/^e2e=//p'); \
 	case "$$e2e" in \
 		none) echo "e2e-cible : aucun e2e a lancer pour ce diff." ;; \
-		complet) $(MAKE) --no-print-directory test-e2e FILE="" ;; \
-		*) $(MAKE) --no-print-directory test-e2e FILE="$$e2e" ;; \
-	esac
+		complet) files=""; run=1 ;; \
+		*) files="$$e2e"; run=1 ;; \
+	esac; \
+	[ -z "$$run" ] || $(DEV_COMPOSE) exec -e PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium-browser app \
+		yarn playwright test $$files
 
 # d'après : Makefile, cible `docs-stamp` (reecrit les manifestes *.generated.ts) ; réponse du développeur
 generate: ## Retamponne les docs indiquees et reecrit les manifestes (PAGES="<docs>", jamais all)
