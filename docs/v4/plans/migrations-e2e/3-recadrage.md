@@ -44,17 +44,17 @@ elle fait autorité). Plan de la mission `migrations-e2e`, lot 3 sur 7.
 
 Statut : ⬜ à faire · Prochaine tâche : 1
 
-- [ ] **Tâche 1** Diagnostic : reproduction à froid avec trace, puis trace CI · `feature/migrations-e2e-recadrage`
-  - [ ] Reproduire en local à froid (app redémarrée, pas de compilation préalable) avec trace
-  - [ ] Récupérer et lire la trace CI de `images-badge.spec.ts:90`
-  - [ ] Consigner la cause et la branche retenue (A ou B) dans `> Reprise :`
-- [ ] **Tâche 2** Correctif selon la branche retenue
-  - [ ] Branche A (défaut de l'app) : test qui reproduit, puis correctif
-  - [ ] Branche B (attente du test) : attente d'un état observable
-- [ ] **Tâche 3** Documentation de la page Paramètres (si l'UI ou le comportement visible change)
+- [x] **Tâche 1** Diagnostic : reproduction à froid avec trace, puis trace CI · `feature/migrations-e2e-recadrage`
+  - [x] Reproduire en local à froid (app redémarrée, pas de compilation préalable) avec trace
+  - [x] Récupérer et lire la trace CI de `images-badge.spec.ts:90`
+  - [x] Consigner la cause et la branche retenue (A ou B) dans `> Reprise :`
+- [x] **Tâche 2** Correctif selon la branche retenue
+  - [-] Branche A (défaut de l'app) : test qui reproduit, puis correctif (abandonnée : l app est correcte, le clic est perdu côté test)
+  - [x] Branche B (attente du test) : attente d'un état observable
+- [-] **Tâche 3** Documentation de la page Paramètres (si l'UI ou le comportement visible change) (sans objet : branche B, UI inchangée)
 - [ ] **Tâche 4** Vérification du lot
 
-> Reprise : (vide)
+> Reprise : cause (trace CI du run 47196269569, essai 1) : « Enregistrer » est actif sous la fenêtre de cadrage ; Playwright valide « visible, actif, stable » (t=269411) alors que la fenêtre est encore ouverte, puis la fenêtre se ferme et le formulaire passe en envoi (POST upload à t=269415, bouton inactif) avant le test de cible du clic (t=269421) : le clic tombe sur un bouton inactif, aucun PATCH de l évènement n est émis, le logo reste 1:1. L app est correcte (aucun clic utilisateur possible sous le calque). Branche B : confirmCrop attend la fermeture du dialogue ; la spec attend la fin de l envoi puis « Enregistrer » actif.
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
