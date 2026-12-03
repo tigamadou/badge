@@ -258,9 +258,9 @@ du kit, jamais modifies a la main) ; les valeurs de Badge sont dans `devteam.age
 | Commande | Description |
 |----------|-------------|
 | `make agent-up LOT=<lot> PROFIL=complet BASE=<branche>` | Cree le worktree `../badge-wt-<lot>` sur la branche `<BASE>-<lot>`, reserve les ressources du lot et demarre le projet Compose `badge-ag-<lot>` (idempotent). Refuse (code 75, « pas de place ») si le budget machine est atteint : reessayer plus tard |
-| `make agent-down LOT=<lot>` | Arrete les conteneurs de l'agent et libere ses ports. Conserve le worktree, la branche, les bases et le fichier `.agent.env` |
+| `make agent-down LOT=<lot>` | Supprime les conteneurs de l'agent et leurs volumes anonymes (`compose down -v`) et libere ses ports. Conserve le worktree, la branche, les bases et le fichier `.agent.env` |
 | `make agent-status` | Lots actifs, budget memoire total, utilise et libre |
-| `make db-drop-agent LOT=<lot>` | Supprime les bases `badge_<lot>` et `badge_<lot>_test` (destructif, apres fusion du lot ; `<lot>` en minuscules et chiffres) |
+| `make db-drop-agent LOT=<lot>` | Supprime les bases `badge_<lot>` et `badge_<lot>_test` (destructif, apres fusion du lot ; `<lot>` en minuscules, chiffres et tirets, les tirets devenant `_` dans le nom de base) |
 
 **Configuration.** `devteam.agent.conf` (racine) liste les profils et leurs services, les
 fichiers Compose (`docker-compose.dev.yml` + `docker-compose.agent.yml`), les services de la
@@ -276,7 +276,7 @@ son surcout est reserve une fois dans la marge, pas par agent.
 |------------|-------|
 | `mysql:badge_{lot}` | Cree la base `badge_<lot>` (les tirets du lot deviennent `_`) ; refuse `badge` et tout nom en `_test` |
 | `port:3790-3799` | Reserve un port libre de la plage pour l'app de l'agent, publie sur `127.0.0.1` |
-| `plafond:4` | Nombre maximal d'environnements d'agent simultanes |
+| `plafond:<n>` (valeur dans `devteam.agent.conf`) | Nombre maximal d'environnements d'agent simultanes |
 | `envfile:.env` | `app` et `worker` de l'agent lisent le `.env` du depot principal (le worktree n'a pas le sien) |
 
 Les adaptateurs ecrivent le fichier `.agent.env` du worktree (non versionne), lu par le
@@ -302,8 +302,9 @@ conserves, seuls les conteneurs sont recrees.
 
 **Nettoyage d'un lot termine** (manuel, apres fusion, avec accord) : `make agent-down`, puis
 `make db-drop-agent LOT=<lot>` (bases), `git worktree remove ../badge-wt-<lot>` et
-`git branch -d <BASE>-<lot>`. Les buckets RustFS `badge-<lot>` et `badge-<lot>-test` ne sont pas
-supprimes automatiquement.
+`git branch -d <BASE>-<lot>`. Les buckets RustFS `badge-<lot>` et `badge-<lot>-test` ne sont supprimes
+par aucune cible : a retirer depuis la console RustFS. `make db-drop-agent` accepte les lots a tiret
+(`2a-b` supprime `badge_2a_b` et `badge_2a_b_test`).
 
 ## Jeton du registre
 

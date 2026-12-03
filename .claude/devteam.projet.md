@@ -21,7 +21,7 @@ Toutes les commandes de build, test, lint et génération passent par des cibles
   sain ; `app` et `worker` lisent le `.env` du dépôt principal (adaptateur `envfile`).
 - `agent-down` arrête les conteneurs et garde worktree, branche et bases ; après un changement de
   `docker-compose.agent.yml`, `agent-down` puis `agent-up` pour recréer les conteneurs. Nettoyage manuel d'un lot
-  fusionné : `make db-drop-agent LOT=<lot>`, `git worktree remove`, `git branch -d`.
+  fusionné (destructif, à faire une fois le lot fusionné) : `make db-drop-agent LOT=<lot>`, `git worktree remove`, `git branch -d`.
 - Worktree d'intégration `../badge-wt-integration` sur `feature/<slug>`.
 - Profil `complet` : app, worker et Mailpit propres à l'agent ; MySQL, RustFS et le renderer sont ceux de la stack
   principale (partagés).

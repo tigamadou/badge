@@ -52,6 +52,7 @@ services:
       S3_ENDPOINT: http://host.docker.internal:9000
       S3_BUCKET: badge-${AGENT_LOT}
       PLATFORM_SMTP_HOST: agent-mailpit
+      NEXTAUTH_URL: http://localhost:${AGENT_PORT}
     depends_on: !override
       app:
         condition: service_healthy

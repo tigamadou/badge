@@ -611,10 +611,12 @@ logs-prod:
 	$(SSH) $(SERVER) "docker logs -f --tail 200 badge-app"
 
 # Supprime les bases d'une stack d'agent (destructif, apres fusion de son lot).
-# Usage : make db-drop-agent LOT=2a
+# Usage : make db-drop-agent LOT=2a  (ou 2a-b : les tirets du lot deviennent _ dans le nom de base)
+# Refuse comme l'adaptateur mysql les lots dont la base serait reservee (badge, ou nom en _test).
 db-drop-agent:
-	@echo "$(LOT)" | grep -Eq '^[a-z0-9]+$$' || { echo "LOT=<lot> requis (minuscules et chiffres)"; exit 1; }
-	docker compose -f docker-compose.dev.yml exec mysql mysql -uroot -ppassword -e "DROP DATABASE IF EXISTS badge_$(LOT); DROP DATABASE IF EXISTS badge_$(LOT)_test;"
+	@echo "$(LOT)" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$$' || { echo "LOT=<lot> requis (minuscules, chiffres, tirets entre segments)"; exit 1; }
+	@case "badge_$(subst -,_,$(LOT))" in *_test|badge) echo "LOT=$(LOT) refuse : nom de base reserve"; exit 1;; esac
+	docker compose -f docker-compose.dev.yml exec mysql mysql -uroot -ppassword -e "DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT)); DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT))_test;"
 
 # Kit et cibles standard devteam (voir .claude/devteam.projet.md).
 -include make/devteam.mk
