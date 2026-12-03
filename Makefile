@@ -7,7 +7,7 @@
         preprod-db-reset preprod-reload-demo \
         backup-prod rollback-prod migrate-uploads-clear smoke-tests smoke-tests-preprod \
         test test-db test-unit test-coverage test-all ci test-e2e test-e2e-ui lint docs-check docs-stamp typecheck build logs \
-        db-migrate shadow-db migration db-push db-seed db-studio db-generate db-reset migrate-roles \
+        db-migrate shadow-db migration adaptateur-mysql-check db-push db-seed db-studio db-generate db-reset migrate-roles \
         validate-badge-templates migrate-badge-template-refs migrate-installed-templates migrate-installed-templates-preprod migrate-installed-templates-prod \
         validate-badge-templates-preprod validate-badge-templates-prod \
         verify-engine verify-engine-preprod verify-engine-prod export-engine-corpus export-engine-corpus-prod \
@@ -596,6 +596,15 @@ migration: shadow-db
 	if [ $$rc -eq 3 ]; then echo "migration : aucun changement de schema a migrer"; exit 1; fi; \
 	[ $$rc -eq 0 ] || { echo "migration : echec du diff"; exit 1; }; \
 	echo "Migration ecrite : $$d/migration.sql (a relire, a completer si donnees a migrer), puis make db-migrate."
+
+# Verifie les noms refuses par l'adaptateur devteam mysql (le controle de nom precede tout appel docker).
+adaptateur-mysql-check:
+	@for n in badge badge_x_test badge_x_shadow badge_shadow; do \
+		DEVTEAM_PROJET_PRINCIPAL=x scripts/devteam-adaptateurs/mysql.sh variables x $$n >/dev/null 2>&1 \
+		&& { echo "adaptateur mysql : $$n aurait du etre refuse"; exit 1; } || true; done
+	@DEVTEAM_PROJET_PRINCIPAL=x scripts/devteam-adaptateurs/mysql.sh variables x badge_x >/dev/null \
+		|| { echo "adaptateur mysql : badge_x aurait du etre accepte"; exit 1; }
+	@echo "adaptateur mysql : refus et acceptation conformes"
 
 # Nom historique conserve pour les appels documentes (`init`, `ci`) : meme effet que db-migrate.
 db-push: db-migrate
