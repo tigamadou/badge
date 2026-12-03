@@ -7,7 +7,7 @@
         preprod-db-reset preprod-reload-demo \
         backup-prod rollback-prod migrate-uploads-clear smoke-tests smoke-tests-preprod \
         test test-db test-unit test-coverage test-all ci test-e2e test-e2e-ui lint docs-check docs-stamp typecheck build logs \
-        db-push db-seed db-studio db-generate db-reset migrate-roles \
+        db-migrate db-push db-seed db-studio db-generate db-reset migrate-roles \
         validate-badge-templates migrate-badge-template-refs migrate-installed-templates migrate-installed-templates-preprod migrate-installed-templates-prod \
         validate-badge-templates-preprod validate-badge-templates-prod \
         verify-engine verify-engine-preprod verify-engine-prod export-engine-corpus export-engine-corpus-prod \
@@ -128,7 +128,7 @@ init-env:
 	fi
 
 # Le CMD du conteneur app refait `yarn install` + `prisma generate` avant `next dev` :
-# attendre qu'il reponde evite de lancer `db push` pendant que node_modules bouge.
+# attendre qu'il reponde evite de lancer la migration pendant que node_modules bouge.
 init-wait:
 	@echo "Attente du demarrage de l'app (premier lancement : plusieurs minutes)..."
 	@i=0; \
@@ -418,11 +418,18 @@ rollback-prod:
 # (TEST_DATABASE_URL), jamais sur la base de dev : le worker peut rester demarre.
 FILE ?=
 
-# Base de test : creee au besoin par `prisma db push` et mise au schema, comme en CI
-# (pas de seed : la suite prepare ses propres donnees).
+# Base de test : creee au besoin et mise au niveau des migrations par `migrate deploy`, comme en CI
+# (pas de seed : la suite prepare ses propres donnees). Une base creee par l'ancien `db push`
+# (etat `sans-historique`) est recreee par `migrate reset` ; toute autre erreur echoue sans reset.
 test-db:
 	@case "$(TEST_DATABASE_URL)" in *_test) ;; *) echo "TEST_DATABASE_URL doit viser une base en _test"; exit 1;; esac
-	$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) app npx prisma db push --skip-generate --accept-data-loss
+	@etat=$$($(DEV_COMPOSE) exec -T -e DATABASE_URL=$(TEST_DATABASE_URL) app sh scripts/db/migrer.sh --etat 2>/dev/null) || etat=vide; \
+	if [ "$$etat" = "sans-historique" ]; then \
+		echo "test-db : base de test creee par db push, recreation via migrate reset"; \
+		$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) app npx prisma migrate reset --force --skip-seed; \
+	else \
+		$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) app npx prisma migrate deploy; \
+	fi
 
 test: test-db
 	$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) -e S3_BUCKET=$(S3_TEST_BUCKET) app yarn vitest run $(FILE)
@@ -556,11 +563,14 @@ logs:
 # « Property 'x' does not exist on type 'PrismaClient' » alors que `make typecheck` passe.
 # La generation hote est silencieuse et non bloquante : elle echoue sans casser la cible
 # si les node_modules de l'hote sont absents (installation 100% conteneur).
-db-push:
-	$(DEV_COMPOSE) exec app npx prisma db push
+db-migrate:
+	$(DEV_COMPOSE) exec app sh scripts/db/migrer.sh
 	@# Le worker a son propre node_modules, donc son propre client Prisma.
 	@$(DEV_COMPOSE) restart worker >/dev/null 2>&1 || true
 	@./node_modules/.bin/prisma generate >/dev/null 2>&1 && echo "Client Prisma regenere aussi sur l'hote (types IDE)." || true
+
+# Nom historique conserve pour les appels documentes (`init`, `ci`) : meme effet que db-migrate.
+db-push: db-migrate
 
 # Renseigne roleId depuis les colonnes d'enum (staff, membres d'org et d'evenement).
 # Idempotent ; ARGS=--dry-run pour previsualiser. Dev uniquement dans ce chantier.
