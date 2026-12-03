@@ -34,7 +34,7 @@ function selection(fichiers: string[], args: string[] = [], supprimes: string[] 
   for (const f of fichiers) ecrire(f, `${Math.random()}\n`);
   for (const f of supprimes) rmSync(path.join(repo, f));
   git("add", "-A");
-  git("commit", "-q", "-m", "changement");
+  git("commit", "-q", "--allow-empty", "-m", "changement");
   const r = spawnSync("bash", [SCRIPT, ...args, "base"], { cwd: repo, encoding: "utf8" });
   if (r.status !== 0) throw new Error(`script : ${r.stderr}`);
   const out: Record<string, string> = {};
