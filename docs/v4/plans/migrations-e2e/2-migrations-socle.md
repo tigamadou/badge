@@ -113,19 +113,19 @@ Aucune réinitialisation, aucun `--accept-data-loss`, aucun `--force-reset` dans
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · terminé
 
-- [ ] **Tâche 1** Migration de base et `migration_lock.toml` · `feature/migrations-e2e-migrations-socle`
-  - [ ] Générer `migration.sql` depuis `schema.prisma`
-  - [ ] Écrire `migration_lock.toml`
-  - [ ] Vérifier base vide → schéma identique
-- [ ] **Tâche 2** Utilitaire `etat-base.mjs` et tests de l'état
-  - [ ] Tests `vide` / `sans-historique` / `migree`
-  - [ ] Implémentation
-- [ ] **Tâche 3** Script `migrer.sh` et tests de comportement
-  - [ ] Tests (base vide, sans historique avec données, migrée, divergence, migrations en trop, erreurs de configuration)
-  - [ ] Implémentation
-- [ ] **Tâche 4** Vérification du lot
+- [x] **Tâche 1** Migration de base et `migration_lock.toml` · `feature/migrations-e2e-migrations-socle`
+  - [x] Générer `migration.sql` depuis `schema.prisma`
+  - [x] Écrire `migration_lock.toml`
+  - [x] Vérifier base vide → schéma identique
+- [x] **Tâche 2** Utilitaire `etat-base.mjs` et tests de l'état
+  - [x] Tests `vide` / `sans-historique` / `migree`
+  - [x] Implémentation
+- [x] **Tâche 3** Script `migrer.sh` et tests de comportement
+  - [x] Tests (base vide, sans historique avec données, migrée, divergence, migrations en trop, erreurs de configuration)
+  - [x] Implémentation
+- [x] **Tâche 4** Vérification du lot
 
 > Reprise : (vide)
 
