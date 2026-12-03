@@ -181,7 +181,7 @@ prod-logs:
 
 # Pas de seed `minimal` ni de demo en production : `make db-seed` est reserve au
 # developpement. Le service compose `init` (lance a chaque `up`, donc par
-# scripts/deploy/remote-deploy.sh) pousse le schema puis lance le seed `reference`
+# scripts/deploy/remote-deploy.sh) applique les migrations puis lance le seed `reference`
 # (spec 42) : SUPER_ADMIN initial (SEED_SUPER_ADMIN_*) si absent, donnees de reference
 # seulement dans les tables vides, jamais modifiees.
 prod-db-push:
@@ -191,7 +191,7 @@ prod-db-push:
 prod-db-reset:
 	@echo "WARNING: This will ERASE all production data!"
 	@read -p "Type 'yes' to confirm: " confirm && [ "$$confirm" = "yes" ] || (echo "Cancelled." && exit 1)
-	docker exec badge-app prisma db push --force-reset
+	docker exec badge-app prisma migrate reset --force --skip-seed
 	@echo "Production database reset (schema vide, aucun seed)."
 
 # ============================================================
@@ -217,7 +217,7 @@ preprod-db-push:
 preprod-db-reset:
 	@echo "WARNING: This will ERASE all PREPROD data (not production)."
 	@read -p "Type 'yes' to confirm: " confirm && [ "$$confirm" = "yes" ] || (echo "Cancelled." && exit 1)
-	docker exec badge-app-preprod prisma db push --force-reset
+	docker exec badge-app-preprod prisma migrate reset --force --skip-seed
 	@echo "Preprod database reset (schema vide, aucun seed)."
 
 # Reset + seed minimal + seed de demo (meme service que le deploiement en preprod).
@@ -625,7 +625,7 @@ db-generate:
 	@./node_modules/.bin/prisma generate >/dev/null 2>&1 && echo "Client Prisma regenere aussi sur l'hote (types IDE)." || true
 
 db-reset:
-	$(DEV_COMPOSE) exec app npx prisma db push --force-reset
+	$(DEV_COMPOSE) exec app npx prisma migrate reset --force --skip-seed
 	$(DEV_COMPOSE) exec app npx prisma db seed
 
 # ============================================================
@@ -650,11 +650,11 @@ logs-prod:
 
 # Supprime les bases d'une stack d'agent (destructif, apres fusion de son lot).
 # Usage : make db-drop-agent LOT=2a  (ou 2a-b : les tirets du lot deviennent _ dans le nom de base)
-# Refuse comme l'adaptateur mysql les lots dont la base serait reservee (badge, ou nom en _test).
+# Refuse comme l'adaptateur mysql les lots dont la base serait reservee (badge, nom en _test ou _shadow).
 db-drop-agent:
 	@echo "$(LOT)" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$$' || { echo "LOT=<lot> requis (minuscules, chiffres, tirets entre segments)"; exit 1; }
-	@case "badge_$(subst -,_,$(LOT))" in *_test|badge) echo "LOT=$(LOT) refuse : nom de base reserve"; exit 1;; esac
-	docker compose -f docker-compose.dev.yml exec mysql mysql -uroot -ppassword -e "DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT)); DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT))_test;"
+	@case "badge_$(subst -,_,$(LOT))" in *_test|*_shadow|badge) echo "LOT=$(LOT) refuse : nom de base reserve"; exit 1;; esac
+	docker compose -f docker-compose.dev.yml exec mysql mysql -uroot -ppassword -e "DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT)); DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT))_test; DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT))_shadow;"
 
 # Kit et cibles standard devteam (voir .claude/devteam.projet.md).
 -include make/devteam.mk
