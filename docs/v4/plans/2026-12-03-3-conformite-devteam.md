@@ -26,10 +26,10 @@ mission devteam (le contrat n'est pas encore rempli).
 
 ## Avancement
 
-Statut : 🔄 en cours · Prochaine tâche : 2
+Statut : 🔄 en cours · Prochaine tâche : 3
 
 - [x] **Tâche 1** Configuration et adaptateurs (`devteam.agent.conf`, `scripts/devteam-adaptateurs/`)
-- [ ] **Tâche 2** Kit, ensemble `agent` (`kit.sh appliquer`)
+- [x] **Tâche 2** Kit, ensemble `agent` (`kit.sh appliquer`)
 - [ ] **Tâche 3** Surcouche Compose et dérivation dans le Makefile
 - [ ] **Tâche 4** Garde-fou de test par lot (`src/test-guard.ts`)
 - [ ] **Tâche 5** Mesure du budget et chiffres dans `devteam.agent.conf`
