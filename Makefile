@@ -7,7 +7,7 @@
         preprod-db-reset preprod-reload-demo \
         backup-prod rollback-prod migrate-uploads-clear smoke-tests smoke-tests-preprod \
         test test-db test-unit test-coverage test-all ci test-e2e test-e2e-ui lint docs-check docs-stamp typecheck build logs \
-        db-migrate db-push db-seed db-studio db-generate db-reset migrate-roles \
+        db-migrate shadow-db migration db-push db-seed db-studio db-generate db-reset migrate-roles \
         validate-badge-templates migrate-badge-template-refs migrate-installed-templates migrate-installed-templates-preprod migrate-installed-templates-prod \
         validate-badge-templates-preprod validate-badge-templates-prod \
         verify-engine verify-engine-preprod verify-engine-prod export-engine-corpus export-engine-corpus-prod \
@@ -49,6 +49,11 @@ DEV_COMPOSE ?= docker compose -f docker-compose.dev.yml
 DB_HOST ?= mysql:3306
 DB_NAME ?= badge
 TEST_DATABASE_URL ?= mysql://root:password@$(DB_HOST)/$(DB_NAME)_test
+# Base fantome des migrations (`make migration`, `make migrations-check`) : `<base>_shadow`,
+# distincte de la base de dev et de la base de test ; creee a la demande par `make shadow-db`.
+SHADOW_DATABASE_URL ?= mysql://root:password@$(DB_HOST)/$(DB_NAME)_shadow
+# Connexion de service pour creer la base fantome (`db execute` refuse la base systeme `mysql`) : la base de dev.
+ADMIN_DATABASE_URL ?= mysql://root:password@$(DB_HOST)/$(DB_NAME)
 # Bucket de test : separe du bucket de dev (cree par storage.ts au premier usage).
 S3_TEST_BUCKET ?= badge-test
 
@@ -568,6 +573,29 @@ db-migrate:
 	@# Le worker a son propre node_modules, donc son propre client Prisma.
 	@$(DEV_COMPOSE) restart worker >/dev/null 2>&1 || true
 	@./node_modules/.bin/prisma generate >/dev/null 2>&1 && echo "Client Prisma regenere aussi sur l'hote (types IDE)." || true
+
+# Cree la base fantome <base>_shadow si absente (idempotent).
+shadow-db:
+	@case "$(SHADOW_DATABASE_URL)" in *_shadow) ;; *) echo "SHADOW_DATABASE_URL doit viser une base en _shadow"; exit 1;; esac
+	@echo "CREATE DATABASE IF NOT EXISTS $(DB_NAME)_shadow;" | $(DEV_COMPOSE) exec -T app \
+		npx prisma db execute --url "$(ADMIN_DATABASE_URL)" --stdin
+
+# Ecrit prisma/migrations/<horodatage>_<NOM>/migration.sql a relire (diff migrations -> schema.prisma,
+# sans `migrate dev` : la base fantome est passee en option, schema.prisma reste inchange).
+# Le diff est ecrit dans un fichier temporaire du conteneur : le dossier n'est cree que s'il y a un changement.
+# Usage : make migration NOM=<nom>
+migration: shadow-db
+	@echo "$(NOM)" | grep -Eq '^[a-z0-9_]+$$' || { echo "Usage : make migration NOM=<nom> (minuscules, chiffres, _)"; exit 1; }
+	@d=prisma/migrations/$$(date -u +%Y%m%d%H%M%S)_$(NOM); \
+	$(DEV_COMPOSE) exec app sh -c "npx prisma migrate diff --from-migrations prisma/migrations \
+		--to-schema-datamodel prisma/schema.prisma --shadow-database-url '$(SHADOW_DATABASE_URL)' --script > /tmp/migration.sql \
+		|| exit 1; \
+		if grep -q '^-- This is an empty migration' /tmp/migration.sql || ! grep -q '[^[:space:]]' /tmp/migration.sql; then exit 3; fi; \
+		mkdir -p $$d && cp /tmp/migration.sql $$d/migration.sql"; \
+	rc=$$?; \
+	if [ $$rc -eq 3 ]; then echo "migration : aucun changement de schema a migrer"; exit 1; fi; \
+	[ $$rc -eq 0 ] || { echo "migration : echec du diff"; exit 1; }; \
+	echo "Migration ecrite : $$d/migration.sql (a relire, a completer si donnees a migrer), puis make db-migrate."
 
 # Nom historique conserve pour les appels documentes (`init`, `ci`) : meme effet que db-migrate.
 db-push: db-migrate

@@ -61,9 +61,12 @@ generate: ## Retamponne les docs indiquees et reecrit les manifestes (PAGES="<do
 check-generated: ## Verifie docs des pages et manifestes generes
 	@$(MAKE) --no-print-directory docs-check
 
-# d'après : réponse du développeur (pas de migrations versionnees, schema par db push)
-migrations-check: ## Valide prisma/schema.prisma
-	$(DEV_COMPOSE) exec app npx prisma validate
+# d'après : spec 45 (migrations Prisma versionnees)
+migrations-check: shadow-db ## Echoue si schema.prisma et prisma/migrations divergent
+	@$(DEV_COMPOSE) exec app npx prisma validate
+	@$(DEV_COMPOSE) exec app npx prisma migrate diff --from-migrations prisma/migrations \
+		--to-schema-datamodel prisma/schema.prisma --shadow-database-url "$(SHADOW_DATABASE_URL)" --exit-code \
+		|| { echo "migrations-check : schema.prisma et prisma/migrations divergent (make migration NOM=<nom>)"; exit 1; }
 
 # d'après : Makefile, cible `db-seed` ; .github/workflows/ci.yml, job e2e (prisma db seed)
 e2e-fixtures: ## Donnees de depart des e2e (seed)
