@@ -609,3 +609,10 @@ logs-prod:
 db-drop-agent:
 	@echo "$(LOT)" | grep -Eq '^[a-z0-9]+$$' || { echo "LOT=<lot> requis (minuscules et chiffres)"; exit 1; }
 	docker compose -f docker-compose.dev.yml exec mysql mysql -uroot -ppassword -e "DROP DATABASE IF EXISTS badge_$(LOT); DROP DATABASE IF EXISTS badge_$(LOT)_test;"
+
+# Kit et cibles standard devteam (voir .claude/devteam.projet.md).
+-include make/devteam.mk
+-include make/standard.mk
+ifneq ($(wildcard devteam.agent.conf),)
+-include make/devteam-agent.mk
+endif

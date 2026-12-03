@@ -1,0 +1,97 @@
+# Valeurs du projet pour devteam
+
+Réponses de Badge au contrat de devteam : une section par clé. Les lignes de la forme `- Libellé : …` sont lues
+par le diagnostic : garder leur libellé exact. Les chiffres de budget ne sont **jamais recopiés ici** : ils vivent
+dans le document cité par `budget`.
+
+## docker
+
+Toutes les commandes de build, test, lint et génération passent par des cibles `make` qui lancent des conteneurs
+(`$(DEV_COMPOSE) exec app …`). Sur l'hôte : `docker`, `make`, `git`, `gh` seulement.
+
+- Hors contrat : `make test-e2e-ui` (débogage visuel Playwright sur l'hôte) n'est jamais lancé par un agent.
+
+## agent_env
+
+- `make agent-up LOT=<lot> PROFIL=<profils> BASE=<branche>`, `make agent-down LOT=<lot>`, `make agent-status`.
+- Worktree `../badge-wt-<lot>` ; projet Compose `badge-ag-<lot>` (surcouche `docker-compose.agent.yml`).
+- Worktree d'intégration `../badge-wt-integration` sur `feature/<slug>`.
+- Profil `complet` : app, worker et Mailpit propres à l'agent ; MySQL, RustFS et le renderer sont ceux de la stack
+  principale (partagés).
+- « Pas de place » de `agent-up` : ligne `agent-env : pas de place : …` (code 75 du script, réessayer plus tard) ;
+  autres échecs = erreur.
+- La stack principale se lance toujours depuis le dépôt principal.
+
+## isolation
+
+- Ressources isolées par lot : base `badge_<lot>`, base de test `badge_<lot>_test`, buckets `badge-<lot>` et
+  `badge-<lot>-test`, Mailpit propre, port de l'app réservé à l'agent. Le serveur MySQL, RustFS et le renderer sont
+  partagés (une base et un bucket par agent, jamais un service dupliqué).
+- Garde-fou : `src/test-guard.ts`
+
+## cibles
+
+Toutes lancées depuis le worktree : `make test-cible T=<chemins>`, `make coverage-diff BASE=<branche>`, `make lint`,
+`make typecheck`, `make generate`, `make check-generated`, `make migrations-check`, `make e2e-fixtures`, `make e2e`.
+
+- `test-cible` : `make test FILE="<chemins>"`.
+- `coverage-diff` : `make test-coverage` ; `BASE` est ignorée, la porte de couverture globale à 100 %
+  (`vitest.config.ts`) couvre forcément le diff.
+- `generate` : `make docs-stamp PAGES="<docs touchées>"` ; `PAGES` obligatoire, **jamais `all`** (cela
+  tamponnerait des docs obsolètes sans relecture).
+- `check-generated` : `make docs-check`.
+- `migrations-check` : `npx prisma validate` dans le conteneur app (schéma fusionné valide ; pas encore de
+  migrations versionnées).
+- `e2e-fixtures` : `make db-seed` ; `e2e` : `make test-e2e`.
+
+## branches
+
+- Intégration : `development`
+- Protégées : `development`, `main`.
+- Nommage : `feature/<slug>`, `feature/<slug>-<lot>`, `fix/<slug>-<sujet>`.
+- PR de lot vers `feature/<slug>`, fusionnée en merge commit par le lead dev ; PR finale vers la branche
+  d'intégration, **jamais fusionnée par un agent**.
+- Commits : Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, scope facultatif), en français
+  ASCII ; aucune mention d'IA, aucun trailer.
+
+## ci
+
+- Check requis : `ci-ok`
+- Déclenché sur toute PR. `gh` authentifié (`gh auth status`).
+- Job agrégateur `ci-ok` de `.github/workflows/ci.yml`, qui dépend de `lint`, `typecheck`, `unit-integration` et
+  `e2e`. Runners hébergés par GitHub.
+
+## budget
+
+- Document : `devteam.agent.conf`
+- Jeton e2e : 1
+
+## generes_migrations
+
+- Générés : `src/content/page-docs/index.generated.ts`, `src/content/page-docs/manifest.generated.ts`
+- En conflit sur un fichier généré : prendre un côté, `make generate PAGES="<docs touchées>"`, puis
+  `make check-generated`.
+- Migrations : `prisma/schema.prisma` appliqué par `prisma db push` (pas de migrations versionnées pour l'instant).
+  Un modèle Prisma appartient à **un seul lot actif** ; un modèle partagé remonte dans un lot amont.
+  `make migrations-check` à chaque fusion.
+
+## taches_planifiees
+
+Application de bureau Claude ouverte, machine éveillée, Docker lancé.
+
+## stack_principale
+
+Démarrage : `make dev` ; vérification : `docker compose -f docker-compose.dev.yml ps` (tous les services
+`running`).
+
+## notification
+
+Outil `PushNotification` s'il est disponible dans la session, sinon une ligne `NOTIF …` dans
+`.superpowers/sdd/<slug>/state.md`.
+
+## plans
+
+- Specs : `docs/v4/specs` ; plans : `docs/v4/plans/<slug>/<n>-<lot>.md` + `README.md` de la mission.
+- Labels : `devteam:<slug>`, `lot:<id>`, `role:dev`, `role:testeur`, `role:planificateur`, `type:lot`, `type:ci`,
+  `type:test`, `type:revue`, `etat:pret`, `etat:en-cours`, `etat:en-revue`, `etat:a-corriger`, `etat:bloque`,
+  `revue:ok`.

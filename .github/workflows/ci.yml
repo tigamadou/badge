@@ -1,16 +1,13 @@
 name: CI
 
-# Interpretation v4-02 Phase 5 : declenche sur chaque push et pull request vers `development`.
-# 4 jobs paralleles bloquants : lint, typecheck, unit-integration (vraie MySQL), e2e (stack complete).
-#
-# NB : le job `e2e` restera ROUGE tant que la Phase 3 (couverture E2E) n'est pas verte.
-# Ne le declarer "required" en protection de branche qu'une fois la suite Playwright au vert
-# (cf. docs/v4/installation.md > "Protection de branche").
+# Declenche sur chaque push vers `development` et sur toute pull request.
+# 4 jobs paralleles bloquants : lint, typecheck, unit-integration (vraie MySQL), e2e (stack complete),
+# agreges par le job `ci-ok`, seul check requis en protection de branche (devteam).
 on:
   push:
     branches: [development]
+  # Toute PR, quelle que soit sa cible (dont les PR de lot vers feature/<slug>).
   pull_request:
-    branches: [development]
 
 # Annule les runs precedents encore en cours sur la meme ref (economie de minutes CI).
 concurrency:
@@ -202,3 +199,15 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # Check requis unique (protection de branche, devteam) : vert seulement si les quatre
+  # jobs ont reussi. Ne relance rien, il lit leur resultat (quelques secondes).
+  ci-ok:
+    if: always()
+    needs: [lint, typecheck, unit-integration, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          [ "${{ needs.lint.result }}" = success ] && [ "${{ needs.typecheck.result }}" = success ] \
+            && [ "${{ needs.unit-integration.result }}" = success ] && [ "${{ needs.e2e.result }}" = success ] \
+            || { echo "::error::au moins un job a echoue ou a ete annule"; exit 1; }

@@ -304,12 +304,11 @@ vers `development`. Quatre jobs paralleles bloquants :
 
 ### Protection de branche (action manuelle GitHub)
 
-A configurer a la main dans **Settings > Branches > Branch protection rules** du depot :
+Regles sur `development` et `main` (**Settings > Branches**, ou `gh api` par l'administrateur du depot) :
 
-- Regle sur `development` : **Require a pull request before merging** (interdit le push direct).
-- **Require status checks to pass before merging** + selectionner les checks requis :
-  `lint`, `typecheck`, `unit-integration` (ajouter `e2e` une fois la Phase 3 verte).
-- **Require branches to be up to date before merging** (recommande).
+- **Require a pull request before merging** (interdit le push direct).
+- **Require status checks to pass before merging** avec un seul check requis : `ci-ok`, le job
+  agregateur de `ci.yml` qui n'est vert que si `lint`, `typecheck`, `unit-integration` et `e2e` le sont.
+- **Require branches to be up to date before merging**.
 
-> Cette activation est une operation **manuelle** de l'administrateur du depot :
-> elle ne peut pas etre automatisee par le workflow lui-meme.
+> Le workflow ne peut pas activer ces regles lui-meme : c'est une operation de l'administrateur du depot.
