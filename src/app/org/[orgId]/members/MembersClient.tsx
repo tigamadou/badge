@@ -1,11 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { OrgMemberForm } from "@/components/admin/OrgMemberForm";
-import { Button } from "@/components/ui/Button";
-import { Alert } from "@/components/ui/Feedback";
+import { ActionButton } from "@/components/ui/ActionButton";
+import { ActionError } from "@/lib/toast";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
+import Link from "next/link";
 import { RoleBadge } from "@/components/ui/Labels";
 import { Icon } from "@/components/ui/Icon";
+import { TableFrame } from "@/components/ui/TableFrame";
+import { RoleSelect } from "@/components/permissions/RoleSelect";
+import { readOrThrow } from "@/components/permissions/logic";
+import type { AssignableRoleRow } from "@/components/permissions/types";
 
 function initials(name: string | null): string {
   return (name || "?")
@@ -21,104 +28,71 @@ type Member = {
   email: string;
   name: string;
   archived: boolean;
-  role: string;
+  role: { id: string; name: string; systemKey: string | null };
+  // Rôle non modifiable par l'acteur (soi-même, autre propriétaire).
+  roleLocked: boolean;
+  // Retrait permis à l'acteur (droit de gestion, et pas un autre propriétaire).
+  removable: boolean;
   invitedAt: string;
+  // Lien vers l'ajustement des permissions ; absent si l'acteur n'y a pas droit pour ce membre.
+  permissionsHref?: string | null;
 };
-
-type MemberApi = {
-  userId: string;
-  email: string;
-  name: string;
-  archived: boolean;
-  role: string;
-  invitedAt: string;
-};
-
-const ORG_ROLES = ["OWNER", "MANAGER", "AUDITOR"] as const;
 
 export function MembersClient({
   orgId,
-  initial,
+  rows: members,
+  ownerCount,
+  footer,
   canManageRoles = false,
+  roles,
 }: {
   orgId: string;
-  initial: Member[];
-  // Seul un OWNER peut changer les roles : sinon le role reste en lecture seule.
+  rows: Member[];
+  // Nombre d'OWNER de toute l'organisation (la liste est paginee : on ne peut pas le deduire des lignes).
+  ownerCount: number;
+  footer?: ReactNode;
+  // `org.members.manage` : inviter, changer les rôles et retirer ; sinon la liste reste en lecture seule.
   canManageRoles?: boolean;
+  // Rôles attribuables par l'acteur (précalculés par la page).
+  roles: AssignableRoleRow[];
 }) {
-  const [members, setMembers] = useState(initial);
-  const [err, setErr] = useState<string | null>(null);
-  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const router = useRouter();
 
+  // Les lignes viennent de la page serveur (tranche de l'URL) : on la relit apres chaque mutation.
   async function refresh() {
-    const res = await fetch(`/api/org/${orgId}/members`);
-    const json = (await res.json()) as { members: MemberApi[] };
-    setMembers(
-      json.members.map((m) => ({
-        userId: m.userId,
-        email: m.email,
-        name: m.name,
-        archived: m.archived,
-        role: m.role,
-        invitedAt: new Date(m.invitedAt).toISOString(),
-      })),
-    );
+    router.refresh();
   }
 
-  async function remove(userId: string) {
-    setErr(null);
-    if (!confirm("Retirer ce membre ?")) return;
+  // Le dernier OWNER ne peut ni changer de rôle ni être retiré (409).
+  async function removeMember(userId: string) {
     const res = await fetch(`/api/org/${orgId}/members/${userId}`, { method: "DELETE" });
-    if (res.status === 409) {
-      setErr("Impossible : c'est le dernier OWNER.");
-      return;
-    }
-    if (!res.ok) {
-      setErr("Échec.");
-      return;
-    }
-    refresh();
+    if (res.status === 409) throw new ActionError("Impossible : c'est le dernier OWNER.");
+    await readOrThrow(res);
   }
 
-  async function changeRole(userId: string, role: string) {
-    setErr(null);
-    setBusyUserId(userId);
+  async function changeRole(userId: string, roleId: string) {
     const res = await fetch(`/api/org/${orgId}/members/${userId}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ role }),
+      body: JSON.stringify({ roleId }),
     });
-    setBusyUserId(null);
-    if (res.status === 409) {
-      setErr("Impossible : c'est le dernier OWNER.");
-      refresh();
-      return;
-    }
-    if (!res.ok) {
-      setErr("Échec du changement de rôle.");
-      refresh();
-      return;
-    }
-    refresh();
+    await readOrThrow(res);
   }
-
-  const ownerCount = members.filter((m) => m.role === "OWNER").length;
 
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Membres</h1>
+        <h1 className="text-xl font-semibold text-navy">Membres</h1>
         <p className="mt-0.5 text-sm text-slate-400">Les membres de votre organisation et leurs rôles</p>
       </div>
-      {err && <Alert tone="err">{err}</Alert>}
 
-      {/* Inviter est OWNER-only : on masque le formulaire pour les autres roles. */}
-      {canManageRoles && <OrgMemberForm orgId={orgId} onAdded={refresh} />}
+      {/* Inviter exige `org.members.manage` : formulaire masqué sinon. */}
+      {canManageRoles && <OrgMemberForm orgId={orgId} onAdded={refresh} roles={roles} />}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <TableFrame>
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <tr className="bg-navy text-left text-[11px] font-semibold uppercase tracking-wider text-white">
               <th className="px-4 py-3">Membre</th>
               <th className="px-4 py-3">Rôle</th>
               <th className="px-4 py-3">Invité le</th>
@@ -126,60 +100,109 @@ export function MembersClient({
             </tr>
           </thead>
           <tbody>
-            {members.map((m) => {
-              const isLastOwner = m.role === "OWNER" && ownerCount === 1;
-              return (
-                <tr key={m.userId} className="border-t border-slate-100 hover:bg-slate-50">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-600">
-                        {initials(m.name)}
-                      </span>
-                      <div>
-                        <div className="text-sm font-medium text-slate-900">{m.name}</div>
-                        <div className="text-xs text-slate-400">{m.email}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {canManageRoles ? (
-                      <select
-                        aria-label={`Rôle de ${m.email}`}
-                        value={m.role}
-                        disabled={busyUserId === m.userId}
-                        onChange={(e) => changeRole(m.userId, e.target.value)}
-                        className="rounded-lg border border-slate-300 px-2 py-1 text-sm disabled:opacity-50"
-                      >
-                        {ORG_ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <RoleBadge tone={m.role === "OWNER" ? "green" : "slate"}>{m.role}</RoleBadge>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-sm tabular-nums text-slate-500">
-                    {new Date(m.invitedAt).toLocaleDateString("fr-FR")}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {isLastOwner ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                        <Icon name="lock" size={12} /> Dernier OWNER
-                      </span>
-                    ) : (
-                      <Button variant="secondary" onClick={() => remove(m.userId)}>
-                        Retirer
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
+            {members.map((m) => (
+              <MemberRow
+                key={m.userId}
+                member={m}
+                isLastOwner={m.role.systemKey === "OWNER" && ownerCount === 1}
+                canManageRoles={canManageRoles}
+                roles={roles}
+                changeRole={changeRole}
+                removeMember={removeMember}
+                refresh={refresh}
+              />
+            ))}
           </tbody>
         </table>
-      </div>
+      </TableFrame>
+      {footer}
     </div>
+  );
+}
+
+function MemberRow({
+  member: m,
+  isLastOwner,
+  canManageRoles,
+  roles,
+  changeRole,
+  removeMember,
+  refresh,
+}: {
+  member: Member;
+  isLastOwner: boolean;
+  canManageRoles: boolean;
+  roles: AssignableRoleRow[];
+  changeRole: (userId: string, roleId: string) => Promise<void>;
+  removeMember: (userId: string) => Promise<void>;
+  refresh: () => Promise<void>;
+}) {
+  // La liste est rechargée aussi en cas d'échec : le select retrouve la valeur serveur.
+  const role = useAsyncAction(
+    async (value: string) => {
+      try {
+        await changeRole(m.userId, value);
+      } catch (err) {
+        await refresh();
+        throw err;
+      }
+    },
+    { success: "Rôle mis à jour.", error: "Échec du changement de rôle.", onSuccess: () => void refresh() },
+  );
+
+  return (
+    <tr className="border-t border-slate-100 hover:bg-mist">
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-600">
+            {initials(m.name)}
+          </span>
+          <div>
+            <div className="text-sm font-medium text-slate-900">{m.name}</div>
+            <div className="text-xs text-slate-400">{m.email}</div>
+          </div>
+        </div>
+      </td>
+      <td className="px-4 py-3">
+        {canManageRoles && !m.roleLocked ? (
+          <RoleSelect
+            compact
+            name={`role-${m.userId}`}
+            label={`Rôle de ${m.email}`}
+            roles={roles.some((r) => r.id === m.role.id) ? roles : [{ ...m.role, scope: "ORG", description: null, assignable: false }, ...roles]}
+            value={m.role.id}
+            disabled={role.pending}
+            onChange={(value) => role.run(value)}
+          />
+        ) : (
+          <RoleBadge tone={m.role.systemKey === "OWNER" ? "green" : "slate"}>{m.role.name}</RoleBadge>
+        )}
+      </td>
+      <td className="px-4 py-3 text-sm tabular-nums text-slate-500">
+        {new Date(m.invitedAt).toLocaleDateString("fr-FR")}
+      </td>
+      <td className="space-x-3 whitespace-nowrap px-4 py-3 text-right">
+        {m.permissionsHref ? (
+          <Link href={m.permissionsHref} className="text-[13px] font-medium text-navy hover:underline">
+            Permissions
+          </Link>
+        ) : null}
+        {!m.removable ? null : isLastOwner ? (
+          <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+            <Icon name="lock" size={12} /> Dernier OWNER
+          </span>
+        ) : (
+          <ActionButton
+            confirm="Retirer ce membre ?"
+            action={() => removeMember(m.userId)}
+            success="Membre retiré."
+            error="Échec du retrait du membre."
+            onSuccess={() => void refresh()}
+          >
+            Retirer
+          </ActionButton>
+        )}
+      </td>
+    </tr>
   );
 }

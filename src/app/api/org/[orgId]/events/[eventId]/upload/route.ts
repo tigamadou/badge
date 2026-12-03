@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { withEventAuth } from "@/lib/with-event-auth";
+import { checkIdPhotoBuffer } from "@/lib/event-image-compliance";
 import {
   uploadFile,
   isAllowedMime,
@@ -11,7 +12,7 @@ import {
 
 // v4 Task 5.4 : upload photo/piece d'identite lors d'une inscription creee par un
 // admin d'evenement. Fonctionne meme si les inscriptions publiques sont fermees
-// (requireRegistrationOpen non demande). Reserve au role ADMIN de l'evenement.
+// (requireRegistrationOpen non commande). Reserve a qui peut creer une inscription (registration.create).
 const EXT: Record<string, string> = {
   "image/jpeg": ".jpg",
   "image/png": ".png",
@@ -19,7 +20,7 @@ const EXT: Record<string, string> = {
   "application/pdf": ".pdf",
 };
 
-export const POST = withEventAuth({ minRole: "ADMIN" }, async (req, { eventId }) => {
+export const POST = withEventAuth({ permission: "registration.create" }, async (req, { eventId }) => {
   const kind = new URL(req.url).searchParams.get("kind");
   if (kind !== "photo" && kind !== "document") {
     return NextResponse.json({ error: "Type de fichier invalide", code: "BAD_KIND" }, { status: 400 });
@@ -40,6 +41,10 @@ export const POST = withEventAuth({ minRole: "ADMIN" }, async (req, { eventId })
     );
   }
   const buffer = Buffer.from(await file.arrayBuffer());
+  if (kind === "photo") {
+    const rejected = checkIdPhotoBuffer(buffer, mime);
+    if (rejected) return rejected;
+  }
   // mime est deja restreint aux cles de EXT par isAllowedMime ci-dessus.
   const filename = `${randomUUID()}${EXT[mime]}`;
   const storageKey =

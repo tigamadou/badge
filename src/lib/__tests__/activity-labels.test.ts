@@ -44,6 +44,8 @@ const ALL_ACTIVITY_TYPES = [
   "MEMBERSHIP_ROLE_CHANGED",
   "PLATFORM_SETTINGS_UPDATED",
   "EVENT_SETTINGS_UPDATED",
+  "JOB_RETRIED",
+  "JOB_CANCELLED",
   "USER_REGISTERED",
   "USER_EMAIL_VERIFIED",
   "USER_PASSWORD_RESET_REQUESTED",
@@ -61,6 +63,13 @@ const ALL_ACTIVITY_TYPES = [
   "SUBSCRIPTION_CREATED",
   "SUBSCRIPTION_UPDATED",
   "QUOTA_BYPASS",
+  "EVENT_IMAGE_UPDATED",
+  "PAYMENT_PRORATA_MISMATCH",
+  "ROLE_CREATED",
+  "ROLE_UPDATED",
+  "ROLE_ARCHIVED",
+  "ROLE_RESTORED",
+  "USER_PERMISSIONS_CHANGED",
 ] as const;
 
 const as = (s: string) => s as ActivityType;
@@ -121,6 +130,24 @@ describe("logKind", () => {
   });
 });
 
+describe("types de roles et permissions", () => {
+  it("classe les types de roles", () => {
+    expect(logKind(as("ROLE_CREATED"))).toBe("creation");
+    expect(logKind(as("ROLE_UPDATED"))).toBe("modification");
+    expect(logKind(as("USER_PERMISSIONS_CHANGED"))).toBe("modification");
+    expect(logKind(as("ROLE_ARCHIVED"))).toBe("suppression");
+    expect(logKind(as("ROLE_RESTORED"))).toBe("modification");
+  });
+
+  it("a un libelle francais pour chaque type", () => {
+    for (const t of ["ROLE_CREATED", "ROLE_UPDATED", "ROLE_ARCHIVED", "ROLE_RESTORED", "USER_PERMISSIONS_CHANGED"]) {
+      const label = describeActivity(as(t));
+      expect(label).not.toBe("");
+      expect(label).not.toBe(t);
+    }
+  });
+});
+
 describe("REGISTRATION_SNAPSHOT_REFRESHED", () => {
   it("est classe comme une modification", () => {
     expect(logKind(as("REGISTRATION_SNAPSHOT_REFRESHED"))).toBe("modification");
@@ -133,12 +160,100 @@ describe("REGISTRATION_SNAPSHOT_REFRESHED", () => {
   });
 });
 
+describe("types d'impression (gabarits et planches)", () => {
+  const PRINT_TYPES = [
+    "PRINT_LAYOUT_CREATED",
+    "PRINT_LAYOUT_UPDATED",
+    "PRINT_LAYOUT_ARCHIVED",
+    "PRINT_SHEETS_GENERATED",
+  ] as const;
+
+  it("ont un libelle humain different du type brut", () => {
+    for (const t of PRINT_TYPES) {
+      const label = describeActivity(as(t));
+      expect(label.length).toBeGreaterThan(0);
+      expect(label).not.toBe(t);
+    }
+  });
+
+  it("sont classes par categorie visuelle", () => {
+    expect(logKind(as("PRINT_LAYOUT_CREATED"))).toBe("creation");
+    expect(logKind(as("PRINT_LAYOUT_UPDATED"))).toBe("modification");
+    expect(logKind(as("PRINT_LAYOUT_ARCHIVED"))).toBe("suppression");
+    expect(logKind(as("PRINT_SHEETS_GENERATED"))).toBe("acces");
+  });
+
+  it("couvrent le catalogue de produits", () => {
+    for (const t of ["PRINT_PRODUCT_CREATED", "PRINT_PRODUCT_UPDATED", "PRINT_PRODUCT_ARCHIVED"] as const) {
+      const label = describeActivity(as(t));
+      expect(label.length).toBeGreaterThan(0);
+      expect(label).not.toBe(t);
+    }
+    expect(logKind(as("PRINT_PRODUCT_CREATED"))).toBe("creation");
+    expect(logKind(as("PRINT_PRODUCT_UPDATED"))).toBe("modification");
+    expect(logKind(as("PRINT_PRODUCT_ARCHIVED"))).toBe("suppression");
+  });
+});
+
+describe("types des commandes d'impression", () => {
+  const REQUEST_TYPES = [
+    "PRINT_REQUEST_SUBMITTED",
+    "PRINT_REQUEST_UPDATED",
+    "PRINT_REQUEST_QUOTED",
+    "PRINT_REQUEST_ACCEPTED",
+    "PRINT_REQUEST_REOPENED",
+    "PRINT_REQUEST_STATUS_CHANGED",
+    "PRINT_REQUEST_CANCELLED",
+    "PRINT_REQUEST_REJECTED",
+    "PRINT_REQUEST_MARKED_PAID",
+  ] as const;
+
+  it("ont un libelle humain different du type brut", () => {
+    for (const t of REQUEST_TYPES) {
+      const label = describeActivity(as(t));
+      expect(label.length).toBeGreaterThan(0);
+      expect(label).not.toBe(t);
+    }
+  });
+
+  it("sont classes par categorie visuelle", () => {
+    expect(logKind(as("PRINT_REQUEST_UPDATED"))).toBe("modification");
+    expect(logKind(as("PRINT_REQUEST_QUOTED"))).toBe("systeme");
+  });
+});
+
+describe("types de l'impression sur place et du credit", () => {
+  const TYPES = [
+    "PRINT_REQUEST_MARGIN_RAISED",
+    "PRINT_CREDIT_APPLIED",
+    "PRINT_CREDIT_EARNED",
+    "PRINT_REQUEST_SUPPLEMENT_CREATED",
+  ] as const;
+
+  it("ont un libelle humain different du type brut", () => {
+    for (const t of TYPES) {
+      const label = describeActivity(as(t));
+      expect(label.length).toBeGreaterThan(0);
+      expect(label).not.toBe(t);
+    }
+  });
+
+  it("sont classes par categorie visuelle", () => {
+    expect(logKind(as("PRINT_REQUEST_MARGIN_RAISED"))).toBe("modification");
+    expect(logKind(as("PRINT_CREDIT_APPLIED"))).toBe("modification");
+    expect(logKind(as("PRINT_CREDIT_EARNED"))).toBe("creation");
+    expect(logKind(as("PRINT_REQUEST_SUPPLEMENT_CREATED"))).toBe("creation");
+  });
+});
+
 describe("describeActivity", () => {
   const KNOWN: Partial<Record<string, string>> = {
     REGISTRATION_CREATED: "Inscription créée",
     BADGE_SCANNED: "Badge scanné",
     ORG_CREATED: "Organisation créée",
     EVENT_SETTINGS_UPDATED: "Paramètres d'événement modifiés",
+    JOB_RETRIED: "Email relancé",
+    JOB_CANCELLED: "Email annulé",
   };
 
   it("returns the French label for mapped types", () => {
@@ -213,5 +328,16 @@ describe("extractDiff", () => {
       },
     });
     expect(rows).toEqual([{ field: "photo", from: "—", to: "—" }]);
+  });
+});
+
+describe("types retours client", () => {
+  it("EVENT_IMAGE_UPDATED : modification, libelle FR", () => {
+    expect(logKind(as("EVENT_IMAGE_UPDATED"))).toBe("modification");
+    expect(describeActivity(as("EVENT_IMAGE_UPDATED"))).toBe("Image d'événement modifiée");
+  });
+  it("PAYMENT_PRORATA_MISMATCH : systeme, libelle FR", () => {
+    expect(logKind(as("PAYMENT_PRORATA_MISMATCH"))).toBe("systeme");
+    expect(describeActivity(as("PAYMENT_PRORATA_MISMATCH"))).toBe("Écart de prorata sur un paiement");
   });
 });

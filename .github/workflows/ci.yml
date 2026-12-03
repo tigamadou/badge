@@ -18,6 +18,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # .npmrc reference ${NPM_TOKEN} : toute commande yarn echoue s'il n'est pas defini,
+  # y compris le `yarn cache dir` lance par setup-node (cache: yarn) avant nos etapes.
+  NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
   # Cles reCAPTCHA de test Google (passent toujours) + secrets factices : jamais de vrai secret en CI.
   NEXTAUTH_SECRET: ci-only-secret-not-for-prod
   NEXTAUTH_URL: http://localhost:3000
@@ -37,11 +40,7 @@ jobs:
       - run: corepack enable
       # Jeton read:packages (secret du depot) pour installer @tigamadou/pdf-engine.
       - run: '[ -n "$NPM_TOKEN" ] || { echo "::error::secret NPM_TOKEN manquant (read:packages)"; exit 1; }'
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: yarn install --frozen-lockfile
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: yarn prisma generate
       # ESLint : 0 erreur = gate (les warnings au niveau baseline sont toleres).
       - run: yarn lint
@@ -57,11 +56,7 @@ jobs:
       - run: corepack enable
       # Jeton read:packages (secret du depot) pour installer @tigamadou/pdf-engine.
       - run: '[ -n "$NPM_TOKEN" ] || { echo "::error::secret NPM_TOKEN manquant (read:packages)"; exit 1; }'
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: yarn install --frozen-lockfile
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: yarn prisma generate
       - run: yarn tsc --noEmit
 
@@ -72,14 +67,35 @@ jobs:
         image: mysql:8
         env:
           MYSQL_ROOT_PASSWORD: password
-          MYSQL_DATABASE: badge
+          MYSQL_DATABASE: badge_test
         ports:
           - 3306:3306
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ppassword"
           --health-interval=10s --health-timeout=5s --health-retries=10
+      # Les tests de stockage, d'upload et d'installation des templates de badge lisent et
+      # ecrivent de vrais objets : sans serveur S3, le client vise AWS (InvalidAccessKeyId).
+      # Meme service que le job e2e ; le bucket est cree par storage.ts au premier upload.
+      rustfs:
+        image: rustfs/rustfs:1.0.1-preview.16
+        env:
+          RUSTFS_ACCESS_KEY: rustfsadmin
+          RUSTFS_SECRET_KEY: rustfsadmin
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd="curl -fsS http://127.0.0.1:9000/health"
+          --health-interval=5s --health-timeout=5s --health-retries=10
     env:
-      DATABASE_URL: mysql://root:password@127.0.0.1:3306/badge
+      # Vitest exige une base de test (garde-fou de src/test-setup.ts : nom en _test).
+      # connection_limit : le pool par defaut (2 x coeurs physiques + 1) est trop petit sur les
+      # runners pour les tests d'interblocage, qui font tourner 3 transactions en parallele.
+      DATABASE_URL: mysql://root:password@127.0.0.1:3306/badge_test?connection_limit=10
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: rustfsadmin
+      S3_SECRET_KEY: rustfsadmin
+      S3_BUCKET: badge-dev
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -89,11 +105,7 @@ jobs:
       - run: corepack enable
       # Jeton read:packages (secret du depot) pour installer @tigamadou/pdf-engine.
       - run: '[ -n "$NPM_TOKEN" ] || { echo "::error::secret NPM_TOKEN manquant (read:packages)"; exit 1; }'
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: yarn install --frozen-lockfile
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: yarn prisma generate
       # Cree le schema sur la MySQL de service (les tests d'integration font leur propre seed
       # via deleteMany + create ; pas besoin de db-seed global).
@@ -102,7 +114,8 @@ jobs:
       - run: yarn vitest run --coverage
 
   e2e:
-    runs-on: ubuntu-latest
+    # Epingle : ubuntu-latest pointe sur 26.04, que Playwright 1.60 ne sait pas equiper (chromium).
+    runs-on: ubuntu-24.04
     services:
       mysql:
         image: mysql:8
@@ -119,25 +132,47 @@ jobs:
         ports:
           - 1025:1025
           - 8025:8025
-      minio:
-        image: quay.io/minio/minio:latest
+      # Meme serveur S3 que le dev (docker-compose.dev.yml) : l'image MinIO n'existe plus.
+      # Le bucket est cree par storage.ts au premier upload.
+      rustfs:
+        image: rustfs/rustfs:1.0.1-preview.16
         env:
-          MINIO_ROOT_USER: minioadmin
-          MINIO_ROOT_PASSWORD: minioadmin
-          MINIO_DEFAULT_BUCKETS: badge-dev
+          RUSTFS_ACCESS_KEY: rustfsadmin
+          RUSTFS_SECRET_KEY: rustfsadmin
         ports:
           - 9000:9000
+        options: >-
+          --health-cmd="curl -fsS http://127.0.0.1:9000/health"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+      # Service de rendu des badges : meme version que le moteur (package.json). Le seed
+      # et l'application en ont besoin pour l'epreuve PNG, le PDF et le document fige.
+      renderer:
+        image: ghcr.io/tigamadou/pdf-engine-renderer:2.0.0
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.NPM_TOKEN }}
+        ports:
+          - 3100:3000
+        options: --init
     env:
       DATABASE_URL: mysql://root:password@127.0.0.1:3306/badge
+      RENDERER_URL: http://127.0.0.1:3100
       PLATFORM_SMTP_HOST: 127.0.0.1
       PLATFORM_SMTP_PORT: "1025"
       PLATFORM_SMTP_FROM: noreply@badge.local
       PLATFORM_SMTP_SECURE: "false"
+      # Le helper e2e/helpers/mailpit.ts vise http://mailpit:8025 par defaut (reseau Docker de
+      # dev) ; sur GitHub, les services sont joignables sur 127.0.0.1.
+      MAILPIT_URL: http://127.0.0.1:8025
       S3_ENDPOINT: http://127.0.0.1:9000
       S3_REGION: us-east-1
-      S3_ACCESS_KEY: minioadmin
-      S3_SECRET_KEY: minioadmin
+      S3_ACCESS_KEY: rustfsadmin
+      S3_SECRET_KEY: rustfsadmin
       S3_BUCKET: badge-dev
+      # Cles factices : la route de checkout verifie que FedaPay est configure avant ses regles
+      # metier (ALREADY_ACTIVE) ; aucun appel reseau n'est emis dans ces tests.
+      FEDAPAY_SECRET_KEY: sk_sandbox_ci
+      FEDAPAY_WEBHOOK_SECRET: whsec_ci
       PLAYWRIGHT_BASE_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
@@ -148,11 +183,7 @@ jobs:
       - run: corepack enable
       # Jeton read:packages (secret du depot) pour installer @tigamadou/pdf-engine.
       - run: '[ -n "$NPM_TOKEN" ] || { echo "::error::secret NPM_TOKEN manquant (read:packages)"; exit 1; }'
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: yarn install --frozen-lockfile
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: yarn prisma generate
       - run: yarn prisma db push --skip-generate
       - run: yarn prisma db seed
@@ -161,6 +192,8 @@ jobs:
       - run: yarn build
       # Demarre le serveur Next en arriere-plan puis attend qu'il reponde.
       - run: yarn start &
+      # Worker d'emails : sans lui, les e2e qui lisent Mailpit n'obtiennent jamais leur email.
+      - run: yarn build:worker && (JOB_POLL_INTERVAL_MS=500 node build/worker.cjs &)
       - run: npx wait-on http://localhost:3000 --timeout 120000
       - run: yarn playwright test
       - uses: actions/upload-artifact@v4

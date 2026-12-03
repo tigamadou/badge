@@ -96,6 +96,19 @@ describe("GET /api/platform/users", () => {
     expect(JSON.stringify(json)).not.toContain("SECRET");
   });
 
+  it("renvoie le rôle plateforme (id, nom, clé) des comptes staff, sans enum", async () => {
+    await makeStaff("STAFF_OBSERVER");
+    const { systemRoleId } = await import("@/lib/permissions/db");
+    const support = await prisma.user.create({
+      data: { email: "sup@x", password: "x", name: "Sup", isStaff: true, platformRoleId: await systemRoleId(prisma, "STAFF_SUPPORT") },
+    });
+    const { GET } = await import("@/app/api/platform/users/route");
+    const json = await (await GET(new NextRequest("http://localhost/api/platform/users"), { params: Promise.resolve({}) })).json();
+    const entry = json.users.find((u: { id: string }) => u.id === support.id);
+    expect(entry.platformRole).toMatchObject({ systemKey: "STAFF_SUPPORT", name: "Support" });
+    expect(entry.staffRole).toBeUndefined();
+  });
+
   it("filters type=staff", async () => {
     await makeStaff("STAFF_OBSERVER");
     await prisma.user.create({
@@ -195,7 +208,7 @@ describe("GET /api/platform/users", () => {
 
   it("paginates results with page and pageSize", async () => {
     await makeStaff();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 12; i++) {
       await prisma.user.create({
         data: {
           email: `p${i}@x`,
@@ -207,16 +220,23 @@ describe("GET /api/platform/users", () => {
 
     const { GET } = await import("@/app/api/platform/users/route");
     const req = new NextRequest(
-      "http://localhost/api/platform/users?type=client&page=1&pageSize=3",
+      "http://localhost/api/platform/users?type=client&page=1&pageSize=10",
     );
     const res = await GET(req, { params: Promise.resolve({}) });
     const json = await res.json();
 
     expect(res.status).toBe(200);
-    expect(json.users.length).toBe(3);
-    expect(json.total).toBe(5);
+    expect(json.users.length).toBe(10);
+    expect(json.total).toBe(12);
     expect(json.page).toBe(1);
-    expect(json.pageSize).toBe(3);
+    expect(json.pageSize).toBe(10);
+
+    const big = await GET(new NextRequest("http://localhost/api/platform/users?type=client&pageSize=500"), {
+      params: Promise.resolve({}),
+    });
+    const bigJson = await big.json();
+    expect(bigJson.pageSize).toBe(500);
+    expect(bigJson.users.length).toBe(12);
   });
 
   it("filters archived=true", async () => {
@@ -276,7 +296,7 @@ describe("GET /api/platform/users", () => {
     ).toBeDefined();
   });
 
-  it("defaults page/pageSize to 1/20 when query params are not numeric", async () => {
+  it("defaults page/pageSize to 1/10 when query params are not numeric", async () => {
     await makeStaff();
     await prisma.user.create({
       data: { email: "p@x", password: "x", name: "P" },
@@ -291,6 +311,6 @@ describe("GET /api/platform/users", () => {
 
     expect(res.status).toBe(200);
     expect(json.page).toBe(1);
-    expect(json.pageSize).toBe(20);
+    expect(json.pageSize).toBe(10);
   });
 });

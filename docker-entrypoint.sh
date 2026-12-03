@@ -1,8 +1,6 @@
 #!/bin/sh
 set -e
 
-echo "Running database migrations..."
-prisma db push --accept-data-loss
-
+# Le schema est synchronise par le service compose `init` avant le demarrage.
 echo "Starting application..."
 exec node server.js

@@ -1,16 +1,15 @@
-import { notFound, redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { hasEventPermission } from "@/lib/auth-helpers";
-import { loadUserContext } from "@/lib/user-context";
 import { listAvailableTemplates } from "@/lib/badge-templates/resolve";
 import { resolveBadgeTemplateId } from "@/lib/settings";
 import BadgeTemplatePicker, {
   type EffectiveLevel,
   type TemplateSummary,
 } from "@/components/admin/BadgeTemplatePicker";
-import { getEventOrgId } from "@/lib/event-org";
+import { requireEventPagePermission } from "../../_lib/page-access";
+import { findTemplateLock } from "@/lib/print-requests/template-lock-core";
+import { EVENT_IMAGE_SELECT, evaluateEventImages } from "@/lib/event-image-compliance";
+import { EventImageAlert } from "@/components/event/EventImageAlert";
 
 export const dynamic = "force-dynamic";
 
@@ -20,22 +19,17 @@ export default async function EventBadgeSettingsPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = await params;
-  const orgId = await getEventOrgId(eventId);
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    redirect(`/login?callbackUrl=/event/${eventId}/settings/badge`);
-  }
-  const ctx = await loadUserContext(session.user.id);
-  if (!ctx) redirect("/login");
+  const { orgId } = await requireEventPagePermission(
+    eventId,
+    "event.settings.update",
+    `/event/${eventId}/settings/badge`,
+  );
 
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { id: true, orgId: true, title: true, badgeTemplateId: true },
+    select: { title: true, ...EVENT_IMAGE_SELECT },
   });
   if (!event || event.orgId !== orgId) notFound();
-  if (!hasEventPermission(ctx, eventId, orgId, "event.settings.update")) {
-    redirect(`/event/${eventId}`);
-  }
 
   const [organization, platform] = await Promise.all([
     prisma.organization.findUnique({
@@ -60,16 +54,20 @@ export default async function EventBadgeSettingsPage({
       : "platform";
 
   const templates: TemplateSummary[] = await listAvailableTemplates();
+  const lock = await findTemplateLock(eventId);
+  const imageIssues = await evaluateEventImages(event, { lenient: true });
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Modèle de badge</h1>
+        <h1 className="text-xl font-semibold text-navy">Modèle de badge</h1>
         <p className="mt-0.5 text-sm text-slate-400">
           Modèle utilisé pour {event.title}. Vous pouvez aussi hériter du modèle de l&apos;organisation ou de la
           plateforme.
         </p>
       </div>
+
+      <EventImageAlert eventId={eventId} issues={imageIssues} />
 
       <BadgeTemplatePicker
         templates={templates}
@@ -78,6 +76,11 @@ export default async function EventBadgeSettingsPage({
         effectiveLevel={effectiveLevel}
         patchUrl={`/api/org/${orgId}/events/${eventId}/settings/badge`}
         canClearToInherit
+        lockedReason={
+          lock
+            ? `Le template est verrouillé : la commande d'impression ${lock.reference} a été payée. Il redeviendra modifiable quand elle sera terminée.`
+            : undefined
+        }
       />
     </div>
   );

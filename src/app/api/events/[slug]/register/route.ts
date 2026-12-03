@@ -5,17 +5,21 @@ import { prisma } from "@/lib/prisma";
 import { loadPublicEventBySlug, PublicEventError } from "@/lib/public-event";
 import { logActivity } from "@/lib/activity-log";
 import { assertCanRegister, SubscriptionError } from "@/lib/subscription";
-import { requireAuth, AuthError } from "@/lib/auth-participant";
+import { requireParticipantPermission, AuthError } from "@/lib/auth-participant";
 import { buildRegistrationSnapshot } from "@/lib/participant-profile";
 import { canRegisterToEvent } from "@/lib/profile-review";
 import { sendRegistrationConfirmation } from "@/lib/mail";
-import { generateId } from "@/lib/generate-id";
+import { notifyRegistrationCreated } from "@/lib/notifications/triggers";
+import { allocateRegistrationId } from "@/lib/registration-id";
 import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
+import { getPlatformRecaptcha } from "@/lib/settings";
+import { verifyRecaptcha } from "@/lib/recaptcha";
 
 export const runtime = "nodejs";
 
 const bodySchema = z.object({
   categoryId: z.string().min(1),
+  recaptchaToken: z.string().optional(),
 });
 
 export async function POST(
@@ -23,7 +27,7 @@ export async function POST(
   ctx: { params: Promise<{ slug: string }> },
 ) {
   try {
-    const session = await requireAuth();
+    const session = await requireParticipantPermission("registration.self.create");
     const { slug } = await ctx.params;
     const ip = extractClientIp(req.headers);
     const rl = checkRateLimit(ip, `event-register:${slug}`, { windowMs: 60_000, max: 10 });
@@ -51,6 +55,27 @@ export async function POST(
     if (!parsed.success) {
       return NextResponse.json(
         { code: "INVALID_BODY", error: "Données invalides." },
+        { status: 400 },
+      );
+    }
+
+    // Avant les controles de profil et d'inscription.
+    const recaptcha = await getPlatformRecaptcha();
+    const captcha = await verifyRecaptcha({
+      enabled: recaptcha.recaptchaEnabled,
+      secretKey: recaptcha.recaptchaSecretKey,
+      token: parsed.data.recaptchaToken ?? "",
+      remoteIp: ip,
+    });
+    if (!captcha.ok) {
+      // La raison donnee par Google n'est lisible que dans les logs serveur.
+      console.warn("[recaptcha] verification refusee", {
+        route: "event-register",
+        code: captcha.code,
+        details: captcha.details,
+      });
+      return NextResponse.json(
+        { code: `RECAPTCHA_${captcha.code}`, error: "Vérification reCAPTCHA refusée." },
         { status: 400 },
       );
     }
@@ -146,26 +171,12 @@ export async function POST(
       throw e;
     }
 
-    const sequential = await prisma.registration.count({
-      where: { eventId: event.id, categoryId: category.id },
-    });
-    const dateIso = event.date.toISOString().slice(0, 10);
-
-    // Collision retry sur l'ID metier (cf. /api/public/events/[slug]/registrations).
-    let id = generateId({
+    const id = await allocateRegistrationId(prisma, {
+      eventId: event.id,
+      eventDate: event.date,
+      categoryId: category.id,
       categoryNumber: category.number,
-      date: dateIso,
-      sequentialNumber: sequential + 1,
     });
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const exists = await prisma.registration.findUnique({ where: { id } });
-      if (!exists) break;
-      id = generateId({
-        categoryNumber: category.number,
-        date: dateIso,
-        sequentialNumber: sequential + 1 + attempt + 1,
-      });
-    }
 
     const registration = await prisma.registration.create({
       data: {
@@ -185,6 +196,8 @@ export async function POST(
       targetId: registration.id,
       req,
     });
+
+    await notifyRegistrationCreated(registration.id, session.id);
 
     sendRegistrationConfirmation(registration.id).catch((err) => {
       console.error("[mail] sendRegistrationConfirmation failed", err);

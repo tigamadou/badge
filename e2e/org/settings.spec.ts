@@ -9,6 +9,7 @@ import {
 import { loginAs } from "../helpers/auth";
 import { loginAndEnter } from "../helpers/nav";
 import { expectLastActivity } from "../helpers/audit";
+import { toast } from "../helpers/feedback";
 import { ensureFixtures } from "../fixtures";
 
 // Page Parametres — /org/[orgId]/settings et /org/[orgId]/settings/badge
@@ -20,6 +21,18 @@ test.describe("Org — Parametres", () => {
     await cleanupE2ETestData();
     await disconnectDb();
   });
+
+  // Les templates de reference sont installes en base par le seed : leur identifiant est
+  // genere, on le lit donc au lieu de le figer.
+  async function installedRectoVersoId(): Promise<string> {
+    const row = await getDb().installedBadgeTemplate.findFirst({
+      where: { family: "recto-verso", archived: false },
+      orderBy: { version: "desc" },
+      select: { id: true },
+    });
+    if (!row) throw new Error("Template recto-verso non installe : lancer le seed (prisma db seed).");
+    return row.id;
+  }
 
   // --- Acces & rendu ------------------------------------------------------
 
@@ -56,7 +69,7 @@ test.describe("Org — Parametres", () => {
     await page.getByLabel("E-mail de contact").fill("ui-contact@e2e.test");
     await page.getByRole("button", { name: /^enregistrer$/i }).click();
 
-    await expect(page.getByText(/paramètres enregistrés/i)).toBeVisible();
+    await expect(toast(page, /paramètres enregistrés/i)).toBeVisible();
 
     const updated = await getDb().organization.findUnique({ where: { id: orgId } });
     expect(updated?.name).toBe(newName);
@@ -79,31 +92,33 @@ test.describe("Org — Parametres", () => {
   });
 
   test("OWNER selectionne un template de badge via l'UI", async ({ page }) => {
+    const rectoVersoId = await installedRectoVersoId();
     const { orgId, owner } = await createTestOrgWithOwner({ scope: "set-badge-pick" });
     await loginAs(page, owner);
 
     await page.goto(`/org/${orgId}/settings/badge`);
-    await page.getByTestId("select-recto-verso-v1").click();
-    await expect(page.getByTestId("save-success")).toBeVisible();
+    await page.getByTestId(`select-${rectoVersoId}`).click();
+    await expect(toast(page, "Template enregistré.")).toBeVisible();
     await expect(
-      page.locator('[data-testid="template-card-recto-verso-v1"][data-selected="true"]'),
+      page.locator(`[data-testid="template-card-${rectoVersoId}"][data-selected="true"]`),
     ).toBeVisible();
 
     const org = await getDb().organization.findUnique({
       where: { id: orgId },
       select: { badgeTemplateId: true },
     });
-    expect(org?.badgeTemplateId).toBe("recto-verso-v1");
+    expect(org?.badgeTemplateId).toBe(rectoVersoId);
 
     const log = await expectLastActivity({ type: "ORG_UPDATED", orgId, userId: owner.id });
     const details = log.details as { field?: string; value?: string } | null;
     expect(details?.field).toBe("badgeTemplateId");
-    expect(details?.value).toBe("recto-verso-v1");
+    expect(details?.value).toBe(rectoVersoId);
   });
 
   // --- Gardes & API -------------------------------------------------------
 
   test("OWNER revient au modele herite via le bouton dedie", async ({ page }) => {
+    const rectoVersoId = await installedRectoVersoId();
     const { orgId, owner } = await createTestOrgWithOwner({ scope: "set-badge-reset" });
     await loginAndEnter(page, owner, { kind: "org", id: orgId });
 
@@ -111,16 +126,17 @@ test.describe("Org — Parametres", () => {
     await expect(page).toHaveURL(new RegExp(`/org/${orgId}/settings/badge`));
 
     // 1. Choisir un modele explicite.
-    await page.getByTestId("select-recto-verso-v1").click();
-    await expect(page.getByTestId("save-success")).toBeVisible();
+    await page.getByTestId(`select-${rectoVersoId}`).click();
+    await expect(toast(page, "Template enregistré.")).toBeVisible();
     expect(
       (await getDb().organization.findUnique({ where: { id: orgId }, select: { badgeTemplateId: true } }))
         ?.badgeTemplateId,
-    ).toBe("recto-verso-v1");
+    ).toBe(rectoVersoId);
 
     // 2. Revenir a l'heritage : reponse attendue = succes affiche + valeur nulle.
     await page.getByRole("button", { name: /défaut hérité/i }).click();
-    await expect(page.getByTestId("save-success")).toBeVisible();
+    // Deux toasts « Template enregistré. » : le premier est encore affiché.
+    await expect(toast(page, "Template enregistré.")).toHaveCount(2);
     expect(
       (await getDb().organization.findUnique({ where: { id: orgId }, select: { badgeTemplateId: true } }))
         ?.badgeTemplateId,
@@ -129,21 +145,19 @@ test.describe("Org — Parametres", () => {
 
   
   
-  test("MANAGER voit la page Parametres (mutation refusee cote API)", async ({ page }) => {
+  test("MANAGER (sans org.update) est renvoye au tableau de bord depuis les Parametres", async ({ page }) => {
     const { orgId } = await createTestOrgWithOwner({ scope: "set-mgr" });
     const manager = await createTestOrgMember({ scope: "set-mgr-user", orgId, role: "MANAGER" });
     await loginAs(page, manager);
 
-    // La page /settings n'a pas de garde : le formulaire est visible.
+    // La page /settings est gardee par org.update (OWNER) : retour au tableau de bord.
     await page.goto(`/org/${orgId}/settings`);
-    await expect(
-      page.getByRole("heading", { name: /paramètres de l.organisation/i }),
-    ).toBeVisible();
-
-    // La mutation reste refusee cote API (garde couverte en integration).
+    await expect(page).toHaveURL(new RegExp(`/org/${orgId}$`));
+    await expect(page.getByRole("link", { name: /paramètres/i })).toHaveCount(0);
   });
 
   test("MANAGER choisit un modele de badge via l'UI (autorise)", async ({ page }) => {
+    const rectoVersoId = await installedRectoVersoId();
     const { orgId } = await createTestOrgWithOwner({ scope: "set-mgr-badge" });
     const manager = await createTestOrgMember({
       scope: "set-mgr-badge-user",
@@ -154,14 +168,14 @@ test.describe("Org — Parametres", () => {
 
     await page.goto(`/org/${orgId}/settings/badge`);
     await expect(page).toHaveURL(new RegExp(`/org/${orgId}/settings/badge`));
-    await page.getByTestId("select-recto-verso-v1").click();
+    await page.getByTestId(`select-${rectoVersoId}`).click();
 
     // Reponse attendue — SUCCES : le MANAGER est autorise sur le badge.
-    await expect(page.getByTestId("save-success")).toBeVisible();
+    await expect(toast(page, "Template enregistré.")).toBeVisible();
     expect(
       (await getDb().organization.findUnique({ where: { id: orgId }, select: { badgeTemplateId: true } }))
         ?.badgeTemplateId,
-    ).toBe("recto-verso-v1");
+    ).toBe(rectoVersoId);
   });
 
   

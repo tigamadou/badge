@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { Alert } from "@/components/ui/Feedback";
-import { Tag } from "@/components/ui/Labels";
 import { Icon } from "@/components/ui/Icon";
+import { RoleBadge } from "@/components/ui/Labels";
 import { TemplatePreview } from "@/components/ui/TemplatePreview";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 export type TemplateSummary = {
   id: string;
@@ -15,6 +14,7 @@ export type TemplateSummary = {
   pages: number;
   pageSize: { width: string; height: string };
   previewSrc: string;
+  onsite: boolean;
 };
 
 export type EffectiveLevel = "event" | "org" | "platform";
@@ -32,6 +32,8 @@ type Props = {
   effectiveLevel: EffectiveLevel;
   patchUrl: string;
   canClearToInherit: boolean;
+  // Motif de verrouillage : encadré d'avertissement et boutons désactivés.
+  lockedReason?: string;
 };
 
 export default function BadgeTemplatePicker({
@@ -41,55 +43,53 @@ export default function BadgeTemplatePicker({
   effectiveLevel,
   patchUrl,
   canClearToInherit,
+  lockedReason,
 }: Props) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
-  function patch(badgeTemplateId: string | null) {
-    setMessage(null);
-    startTransition(async () => {
-      try {
-        const res = await fetch(patchUrl, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ badgeTemplateId }),
-        });
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          setMessage({
-            type: "error",
-            text: data?.error ?? "Echec de la sauvegarde.",
-          });
-          return;
-        }
-        setMessage({ type: "success", text: "Template enregistre." });
-        router.refresh();
-      } catch {
-        setMessage({ type: "error", text: "Erreur reseau." });
-      }
-    });
-  }
+  const save = useAsyncAction(
+    async (badgeTemplateId: string | null) => {
+      const res = await fetch(patchUrl, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ badgeTemplateId }),
+      });
+      if (!res.ok) throw res;
+    },
+    { success: "Template enregistré.", error: "Échec de la sauvegarde.", onSuccess: () => router.refresh() },
+  );
+  const locked = lockedReason !== undefined;
+  const { pending } = save;
 
   return (
     <div className="space-y-5">
+      {locked && (
+        <div
+          role="alert"
+          data-testid="template-locked"
+          className="rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm text-warn"
+        >
+          {lockedReason}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
         <p className="text-slate-600">
           Template effectif : <span className="font-mono text-slate-900">{effectiveId}</span>{" "}
           <span className="text-slate-400">(niveau {LEVEL_LABEL[effectiveLevel]})</span>
         </p>
         {canClearToInherit && currentValue !== null && (
-          <button
-            onClick={() => patch(null)}
-            disabled={pending}
-            className="text-sm font-medium text-green-600 hover:underline disabled:opacity-50"
+          <Button
+            variant="link"
+            className="text-navy"
+            onClick={() => save.run(null)}
+            loading={pending}
+            disabled={locked}
           >
             Utiliser le défaut hérité
-          </button>
+          </Button>
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         {templates.map((tpl) => {
           const isCurrent = currentValue === tpl.id;
           const isEffective = effectiveId === tpl.id;
@@ -99,16 +99,21 @@ export default function BadgeTemplatePicker({
               data-testid={`template-card-${tpl.id}`}
               data-selected={isCurrent ? "true" : "false"}
               className={`space-y-3 rounded-xl border bg-white p-4 ${
-                isCurrent ? "border-green-600 ring-1 ring-green-600" : "border-slate-200"
+                isCurrent ? "border-navy ring-1 ring-navy" : "border-slate-200"
               }`}
             >
-              <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-slate-100 bg-slate-50">
+              <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-slate-100 bg-mist">
                 <TemplatePreview src={tpl.previewSrc} label={tpl.label} />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">{tpl.label}</h3>
-                  {isCurrent && <Tag icon="check">Sélectionné</Tag>}
+                  <h3 className="text-sm font-semibold text-navy">{tpl.label}</h3>
+                  {tpl.onsite && (
+                    <span role="img" aria-label="Impression sur place" title="Impression sur place" className="text-slate-500">
+                      <Icon name="printer" size={14} />
+                    </span>
+                  )}
+                  {isCurrent && <RoleBadge tone="green">✅ Sélectionné</RoleBadge>}
                 </div>
                 <p className="mt-1 text-xs text-slate-400">
                   Format {tpl.pageSize.width} × {tpl.pageSize.height} · {tpl.pages} page{tpl.pages > 1 ? "s" : ""}
@@ -117,31 +122,20 @@ export default function BadgeTemplatePicker({
               </div>
               <div className="flex items-center gap-3">
                 <Button
-                  onClick={() => patch(tpl.id)}
-                  disabled={pending || isCurrent}
+                  onClick={() => save.run(tpl.id)}
+                  disabled={pending || isCurrent || locked}
                   data-testid={`select-${tpl.id}`}
+                  hidden={isCurrent}
                 >
                   {isCurrent ? "Sélectionné" : "Sélectionner"}
                 </Button>
-                {isEffective && !isCurrent && <span className="text-xs text-emerald-700">Hérité à ce niveau</span>}
+                {isEffective && !isCurrent && <span className="text-xs text-turquoise-strong">Hérité à ce niveau</span>}
               </div>
             </div>
           );
         })}
       </div>
 
-      {message &&
-        (message.type === "success" ? (
-          <div data-testid="save-success">
-            <Alert tone="success">
-              <Icon name="check" size={16} /> {message.text}
-            </Alert>
-          </div>
-        ) : (
-          <div data-testid="save-error">
-            <Alert tone="err">{message.text}</Alert>
-          </div>
-        ))}
     </div>
   );
 }

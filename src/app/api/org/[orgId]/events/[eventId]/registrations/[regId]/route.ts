@@ -3,11 +3,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { withEventAuth } from "@/lib/with-event-auth";
 import { logActivity } from "@/lib/activity-log";
+import { checkIdPhotoKey } from "@/lib/event-image-compliance";
 
 type Params = { orgId: string; eventId: string; regId: string };
 
 export const GET = withEventAuth(
-  { minRole: "OPERATOR", allowArchived: true },
+  { permission: "event.read.detailed", allowArchived: true },
   async (_req, { eventId }, extra) => {
     const { regId } = (await extra.params) as Params;
     const registration = await prisma.registration.findUnique({
@@ -38,7 +39,7 @@ const patchSchema = z.object({
 });
 
 export const PATCH = withEventAuth(
-  { minRole: "ADMIN" },
+  { permission: "registration.update" },
   async (req, { orgId, eventId, session }, extra) => {
     const { regId } = (await extra.params) as Params;
     const json = await req.json().catch(() => null);
@@ -49,6 +50,12 @@ export const PATCH = withEventAuth(
     const existing = await prisma.registration.findUnique({ where: { id: regId } });
     if (!existing || existing.eventId !== eventId) {
       return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    }
+
+    // Photo d'identite : relue seulement si elle change (pas de blocage retroactif).
+    if (parsed.data.snapshotPhoto !== undefined && parsed.data.snapshotPhoto !== existing.snapshotPhoto) {
+      const rejected = await checkIdPhotoKey(parsed.data.snapshotPhoto, [`events/${eventId}/`, `profile/${existing.userId}/`]);
+      if (rejected) return rejected;
     }
 
     if (parsed.data.categoryId) {
@@ -78,7 +85,7 @@ export const PATCH = withEventAuth(
 );
 
 export const DELETE = withEventAuth(
-  { minRole: "ADMIN" },
+  { permission: "registration.delete" },
   async (req, { orgId, eventId, session }, extra) => {
     const { regId } = (await extra.params) as Params;
     const existing = await prisma.registration.findUnique({ where: { id: regId } });

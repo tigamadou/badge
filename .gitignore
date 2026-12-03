@@ -60,3 +60,12 @@ next-env.d.ts
 
 # racine CA Caddy extraite temporairement par `make dev-https`
 .caddy-root.crt
+
+# Worktrees de developpement parallele (voir chore(dev))
+/.worktrees/
+
+# Stack d agent (scripts/agent-stack.sh) : propre a chaque worktree
+.agent.env
+
+# Fichier des comptes du seed de demo (genere)
+.demo/

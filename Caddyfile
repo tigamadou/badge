@@ -2,9 +2,11 @@
 # Sert la production ET la preproduction, cette derniere etant jointe via le
 # reseau partage `badge_web` (cf. docker-compose.preprod.yml).
 #
+# phpMyAdmin n'est plus servi (spec 41) : acces par tunnel SSH uniquement.
+#
 # Les upstreams utilisent les `container_name`, pas les noms de service : sur le
 # reseau partage, les deux stacks exposent toutes deux les alias `app`,
-# `phpmyadmin` et `minio`, ce qui rendrait la resolution DNS ambigue.
+# `phpmyadmin` et `rustfs`, ce qui rendrait la resolution DNS ambigue.
 
 # ============================================================
 #  Production
@@ -13,27 +15,36 @@ badge.bj {
 	reverse_proxy badge-app:3000
 }
 
-pma.badge.bj {
-	reverse_proxy badge-pma:80
-}
-
-# Console d'administration MinIO. Seule la console (9001) est exposee ;
+# Console d'administration RustFS. Seule la console (9001) est exposee ;
 # l'API S3 (9000) reste interne au reseau Docker (accedee par `app`).
+# La console vit sous /rustfs/console/ ; la racine repond 403.
 s3.badge.bj {
-	reverse_proxy badge-minio:9001
+	# GET non signe uniquement : la console poste son login (STS AssumeRole) sur
+	# `POST /` et liste les buckets par un `GET /` signe (ListBuckets).
+	@consoleRoot {
+		method GET
+		path /
+		not header Authorization *
+	}
+	redir @consoleRoot /rustfs/console/
+	reverse_proxy badge-rustfs:9001
 }
 
 # ============================================================
 #  Preproduction
 # ============================================================
 preprod.badge.bj {
-	reverse_proxy badge-app-preprod:3500
-}
-
-preprod.pma.badge.bj {
-	reverse_proxy badge-pma-preprod:80
+	reverse_proxy badge-app-preprod:3000
 }
 
 preprod.s3.badge.bj {
-	reverse_proxy badge-minio-preprod:9001
+	# GET non signe uniquement : la console poste son login (STS AssumeRole) sur
+	# `POST /` et liste les buckets par un `GET /` signe (ListBuckets).
+	@consoleRoot {
+		method GET
+		path /
+		not header Authorization *
+	}
+	redir @consoleRoot /rustfs/console/
+	reverse_proxy badge-rustfs-preprod:9001
 }

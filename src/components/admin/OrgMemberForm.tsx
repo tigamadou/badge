@@ -4,46 +4,49 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card, CardHead, CardBody } from "@/components/ui/Card";
-import { Alert, Spinner } from "@/components/ui/Feedback";
 import { Icon } from "@/components/ui/Icon";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { RoleSelect } from "@/components/permissions/RoleSelect";
+import { defaultRoleId, readOrThrow } from "@/components/permissions/logic";
+import type { AssignableRoleRow } from "@/components/permissions/types";
 
-export function OrgMemberForm({ orgId, onAdded }: { orgId: string; onAdded: () => void }) {
+export function OrgMemberForm({ orgId, onAdded, roles }: { orgId: string; onAdded: () => void; roles: AssignableRoleRow[] }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<"OWNER" | "MANAGER" | "AUDITOR">("MANAGER");
-  const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [roleId, setRoleId] = useState(() => defaultRoleId(roles, "MANAGER"));
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setErr(null);
-    const res = await fetch(`/api/org/${orgId}/members`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, name, role }),
-    });
-    setLoading(false);
-    if (!res.ok) {
-      setErr("Échec de l'invitation.");
-      return;
-    }
-    setEmail("");
-    setName("");
-    setRole("MANAGER");
-    onAdded();
-  }
+  const invite = useAsyncAction(
+    async () => {
+      const res = await fetch(`/api/org/${orgId}/members`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, name, roleId }),
+      });
+      await readOrThrow(res);
+    },
+    {
+      success: "Invitation envoyée.",
+      error: "Échec de l'invitation.",
+      onSuccess: () => {
+        setEmail("");
+        setName("");
+        setRoleId(defaultRoleId(roles, "MANAGER"));
+        onAdded();
+      },
+    },
+  );
 
   return (
     <Card>
       <CardHead title="Inviter un membre" subtitle="Un e-mail d'invitation sera envoyé au rôle choisi." />
       <CardBody>
-        <form onSubmit={submit} className="space-y-4">
-          {err && (
-            <Alert tone="err">
-              <Icon name="alert-triangle" size={16} /> {err}
-            </Alert>
-          )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void invite.run();
+          }}
+          className="space-y-4"
+        >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input placeholder="Nom complet" value={name} onChange={(e) => setName(e.target.value)} required />
             <Input
@@ -54,28 +57,11 @@ export function OrgMemberForm({ orgId, onAdded }: { orgId: string; onAdded: () =
               required
             />
           </div>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700">Rôle</span>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as "OWNER" | "MANAGER" | "AUDITOR")}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-brand-navy"
-            >
-              <option value="OWNER">Propriétaire (OWNER) — pleins pouvoirs sur l&apos;organisation</option>
-              <option value="MANAGER">Gestionnaire (MANAGER) — gère les événements</option>
-              <option value="AUDITOR">Auditeur (AUDITOR) — lecture seule</option>
-            </select>
-          </label>
-          <Button type="submit" className="flex items-center justify-center gap-2" disabled={loading}>
-            {loading ? (
-              <>
-                <Spinner size={16} /> Envoi…
-              </>
-            ) : (
-              <>
-                <Icon name="send" size={16} /> Inviter
-              </>
-            )}
+          <RoleSelect name="roleId" roles={roles} value={roleId} onChange={setRoleId} />
+          <Button type="submit" loading={invite.pending} disabled={!roleId}>
+            <span className="inline-flex items-center gap-2">
+              <Icon name="send" size={16} /> Inviter
+            </span>
           </Button>
         </form>
       </CardBody>

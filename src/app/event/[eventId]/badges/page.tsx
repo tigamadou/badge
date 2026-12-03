@@ -1,5 +1,6 @@
+import { Suspense } from "react";
 import { BadgeListTable } from "@/components/event/BadgeListTable";
-import { getEventOrgId } from "@/lib/event-org";
+import { requireEventPagePermission } from "../_lib/page-access";
 
 export default async function BadgesPage({
   params,
@@ -7,14 +8,16 @@ export default async function BadgesPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = await params;
-  const orgId = await getEventOrgId(eventId);
+  const { orgId } = await requireEventPagePermission(eventId, "badge.print", `/event/${eventId}/badges`);
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Badges</h1>
+        <h1 className="text-xl font-semibold text-navy">Badges</h1>
         <p className="mt-0.5 text-sm text-slate-400">Générez et imprimez les badges des inscriptions approuvées</p>
       </div>
-      <BadgeListTable orgId={orgId} eventId={eventId} />
+      <Suspense>
+        <BadgeListTable orgId={orgId} eventId={eventId} />
+      </Suspense>
     </div>
   );
 }

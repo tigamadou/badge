@@ -17,12 +17,15 @@ export function DocumentPreview({
   storageKey,
   label,
   readable = true,
+  defaultOpen = false,
 }: {
   storageKey: string | null;
   label: string;
   readable?: boolean;
+  // Ouvre l'apercu des le montage (lien direct depuis une liste).
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
 
   if (!storageKey) {
     return <FileBox icon="file" title={label} subtitle="Non fournie" />;
@@ -67,7 +70,7 @@ export function DocumentPreview({
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-900">{label}</span>
               <div className="flex items-center gap-3">
-                <a href={url} target="_blank" rel="noreferrer" className="text-sm text-green-600 hover:underline">
+                <a href={url} target="_blank" rel="noreferrer" className="text-sm text-navy hover:underline">
                   Ouvrir dans un onglet
                 </a>
                 <button type="button" onClick={() => setOpen(false)} aria-label="Fermer">

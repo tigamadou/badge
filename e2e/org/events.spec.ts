@@ -10,6 +10,7 @@ import {
 import { loginAs } from "../helpers/auth";
 import { loginAndEnter } from "../helpers/nav";
 import { expectLastActivity } from "../helpers/audit";
+import { toast } from "../helpers/feedback";
 
 // Page Evenements — /org/[orgId]/events (liste) et /org/[orgId]/events/new (wizard)
 // Liste : AUDITOR (aucune garde de page). Creation : MANAGER cote API — un AUDITOR
@@ -34,7 +35,7 @@ test.describe("Org — Evenements", () => {
     });
   }
 
-  // Remplit le wizard (3 etapes, categories manuelles vides) et soumet.
+  // Remplit le wizard (4 etapes, template de badge herite, categories manuelles vides) et soumet.
   // NB : le slug est auto-suggere et unique -> le cas SLUG_TAKEN n'est pas
   // provocable par l'UI, il reste couvert en integration Vitest.
   async function submitWizard(
@@ -46,8 +47,9 @@ test.describe("Org — Evenements", () => {
     await expect(page).toHaveURL(new RegExp(`/org/${orgId}/events/new`));
     await page.getByLabel("Titre").fill(title);
     const futureIso = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    await page.locator('input[type="date"]').fill(futureIso);
+    await page.getByLabel("Date", { exact: true }).fill(futureIso);
     await page.getByLabel("Lieu").fill("Abidjan");
+    await page.getByRole("button", { name: /^continuer$/i }).click();
     await page.getByRole("button", { name: /^continuer$/i }).click();
     await page.getByRole("button", { name: /^continuer$/i }).click();
     await page.getByRole("button", { name: /cr[ée]er l'?[ée]v[ée]nement/i }).click();
@@ -85,7 +87,7 @@ test.describe("Org — Evenements", () => {
 
   // --- Actions UI ---------------------------------------------------------
 
-  test("OWNER cree un evenement via le wizard 3 etapes (import de modeles)", async ({ page }) => {
+  test("OWNER cree un evenement via le wizard 4 etapes (import de modeles)", async ({ page }) => {
     const { orgId, owner } = await createTestOrgWithOwner({ scope: "ev-create" });
     await createTestCategoryTemplate({ orgId, name: "VIP", color: "#ff0000", number: 10 });
     await createTestCategoryTemplate({ orgId, name: "Standard", color: "#00ff00", number: 11 });
@@ -95,26 +97,31 @@ test.describe("Org — Evenements", () => {
     await page.goto(`/org/${orgId}/events/new`);
     await page.getByLabel("Titre").fill("E2E Event Wizard");
     const futureIso = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    await page.locator('input[type="date"]').fill(futureIso);
+    await page.getByLabel("Date", { exact: true }).fill(futureIso);
     await page.getByLabel("Lieu").fill("Abidjan");
     await page.getByRole("button", { name: /^continuer$/i }).click();
 
-    // Etape 2 : import des 2 modeles (l'UI ne melange pas modeles et saisie manuelle).
+    // Etape 2 : template de badge. « Heriter par defaut » est preselectionne.
+    await expect(page.getByTestId("badge-tile-inherit")).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("button", { name: /^continuer$/i }).click();
+
+    // Etape 3 : import des 2 modeles (l'UI ne melange pas modeles et saisie manuelle).
     await page.getByRole("button", { name: /depuis un mod[èe]le/i }).click();
     await page.locator(`label:has-text("VIP")`).locator('[role="checkbox"]').check();
     await page.locator(`label:has-text("Standard")`).locator('[role="checkbox"]').check();
     await page.getByRole("button", { name: /^continuer$/i }).click();
 
-    // Etape 3 : recap puis creation -> redirection vers les parametres de l'event.
+    // Etape 4 : recap puis creation -> redirection vers les parametres de l'event.
     await expect(page.getByText(/r[ée]cap/i)).toBeVisible();
     await page.getByRole("button", { name: /cr[ée]er l'?[ée]v[ée]nement/i }).click();
     await page.waitForURL(new RegExp(`/event/[^/]+/settings`), { timeout: 8000 });
 
     const event = await getDb().event.findFirst({
       where: { orgId, title: "E2E Event Wizard" },
-      select: { id: true, registrationOpen: true, categories: true },
+      select: { id: true, registrationOpen: true, categories: true, badgeTemplateId: true },
     });
     expect(event?.registrationOpen).toBe(false);
+    expect(event?.badgeTemplateId).toBeNull();
     expect(event?.categories.length).toBe(2);
 
     await expectLastActivity({
@@ -180,34 +187,77 @@ test.describe("Org — Evenements", () => {
     await submitWizard(page, orgId, "Event de trop");
 
     // Reponse attendue — ECHEC : message affiche, aucun event supplementaire.
-    await expect(page.getByText(/limite d.[ée]v[ée]nements/i)).toBeVisible();
+    await expect(toast(page, /limite d.[ée]v[ée]nements/i)).toBeVisible();
     expect(await getDb().event.count({ where: { orgId } })).toBe(1);
   });
 
-  test("Abonnement inactif : l'espace org est bloque (pas de wizard)", async ({ page }) => {
-    const { orgId, owner } = await createTestOrgWithOwner({
-      scope: "ev-inactive",
-      activeSubscription: false,
+  // Abonnement echu : statut EXPIRED, date de fin passee, plan inchange.
+  async function mkExpiredOrg(scope: string) {
+    const ctx = await createTestOrgWithOwner({ scope });
+    await getDb().subscription.update({
+      where: { orgId: ctx.orgId },
+      data: { status: "EXPIRED", endDate: new Date(Date.now() - 24 * 3600 * 1000) },
     });
-    await loginAndEnter(page, owner, { kind: "org", id: orgId });
+    return ctx;
+  }
 
-    // Sans abonnement actif, l'espace est bloque : le wizard n'est pas atteignable.
+  test("Abonnement expire : la liste reste visible, creation desactivee", async ({ page }) => {
+    const { orgId, owner } = await mkExpiredOrg("ev-inactive-list");
+    await mkEvent(orgId, "Event Expire E2E");
+    await loginAs(page, owner);
+
+    await page.goto(`/org/${orgId}/events`);
+    await expect(page.getByText("Event Expire E2E")).toBeVisible();
+    await expect(page.getByRole("link", { name: /créer un événement/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /créer un événement/i })).toBeDisabled();
+    await expect(page.getByText(/abonnement inactif/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: /voir mon abonnement/i })).toBeVisible();
+  });
+
+  test("Abonnement expire : /events/new redirige vers la liste", async ({ page }) => {
+    const { orgId, owner } = await mkExpiredOrg("ev-inactive-new");
+    await loginAs(page, owner);
+
     await page.goto(`/org/${orgId}/events/new`);
-    await expect(page.getByText(/abonnement (inactif|n.est pas actif)/i)).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/org/${orgId}/events$`));
     await expect(page.getByLabel("Titre")).toHaveCount(0);
     expect(await getDb().event.count({ where: { orgId } })).toBe(0);
   });
 
+  test("Abonnement expire : les autres pages affichent l'ecran bloquant", async ({ page }) => {
+    const { orgId, owner } = await mkExpiredOrg("ev-inactive-members");
+    await loginAs(page, owner);
+
+    await page.goto(`/org/${orgId}/members`);
+    await expect(page.getByText(/abonnement inactif/i).first()).toBeVisible();
+  });
+
+  test("Abonnement expire : navigation douce entre Abonnement, Membres et Evenements", async ({ page }) => {
+    const { orgId, owner } = await mkExpiredOrg("ev-inactive-soft");
+    await loginAs(page, owner);
+
+    await page.goto(`/org/${orgId}/subscription`);
+    await expect(page.getByText(/abonnement inactif/i)).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Membres" }).click();
+    await expect(page).toHaveURL(new RegExp(`/org/${orgId}/members$`));
+    await expect(page.getByText(/abonnement inactif/i).first()).toBeVisible();
+
+    await page.getByRole("link", { name: "Événements" }).click();
+    await expect(page).toHaveURL(new RegExp(`/org/${orgId}/events$`));
+    await expect(page.getByRole("heading", { name: /événements/i }).first()).toBeVisible();
+    await expect(page.getByText(/votre abonnement est inactif\. pour le renouveler/i)).toHaveCount(0);
+  });
   
-  test("AUDITOR atteint le wizard mais la creation echoue", async ({ page }) => {
+  test("AUDITOR : la page de creation est gardee (retour au tableau de bord), rien n'est cree", async ({ page }) => {
     const { orgId } = await createTestOrgWithOwner({ scope: "ev-aud" });
     const auditor = await createTestOrgMember({ scope: "ev-aud-user", orgId, role: "AUDITOR" });
     await loginAndEnter(page, auditor, { kind: "org", id: orgId });
 
-    // La page /events/new n'a pas de garde : elle s'affiche.
-    await submitWizard(page, orgId, "Event interdit");
-
-    // Reponse attendue — ECHEC : rien n'est cree.
+    // org.events.create absente : la garde de page renvoie au tableau de bord de l'organisation.
+    await page.goto(`/org/${orgId}/events/new`);
+    await expect(page).toHaveURL(new RegExp(`/org/${orgId}$`));
     expect(await getDb().event.count({ where: { orgId } })).toBe(0);
   });
+
 });

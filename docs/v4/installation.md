@@ -4,6 +4,60 @@
 > methode generale de demarrage (`make dev`, seed, variables d'environnement),
 > se referer au README.
 
+## Initialiser un nouveau poste
+
+```bash
+git clone <depot> && cd badge
+make init
+```
+
+`make init` enchaine, en s'arretant au premier echec :
+
+| Etape | Cible | Role |
+|-------|-------|------|
+| 1 | `init-check` | Verifie `docker`, `docker compose` v2, `openssl`, `curl`, `nc`, le daemon Docker et que les ports publies par `docker-compose.dev.yml` sont libres (controle saute si la stack tourne deja). |
+| 2 | `init-env` | Garantit `NPM_TOKEN` dans `.env` : valeur existante, sinon variable du shell, sinon saisie masquee (voir « Jeton du registre »). N'ecrit que cette ligne. |
+| 3 | `dev-build` | Build de l'image dev et demarrage de la stack. |
+| 4 | `init-wait` | Attend que l'app reponde sur `localhost:3785` (5 min max ; le premier `yarn install` est long). |
+| 5 | `db-push` puis `db-seed` | Schema Prisma et donnees de dev (dont les templates de badge). |
+| 6 | `dev-https` puis `dev-https-check` | `/etc/hosts` + CA Caddy (mot de passe admin demande), puis verification. |
+
+Compte cree par le seed minimal (`make db-seed`) : `admin@badge.local` (SUPER_ADMIN, dev
+uniquement), mot de passe `123456` (cf. `prisma/seed/minimal.ts`).
+
+### Seed de demonstration (dev)
+
+`make db-seed-demo` (apres `make db-seed`) remplit la base de dev avec des organisations,
+evenements, profils et inscriptions fictifs a tous les statuts. Il est idempotent : il
+supprime d'abord ses propres donnees (organisations `demo-*`, utilisateurs `@demo.local`,
+objets sous `demo/` du stockage) puis les recree, sans `make db-reset`.
+
+- **Garde-fou** : refuse de tourner si `BADGE_ENV` ne vaut pas `dev` ou `preprod`.
+- **Comptes** : tous en `@demo.local` (`owner.grosse-org@`, `manager.moyenne-1@`,
+  `event-operator@`, `participant.blocked@`, `invitation.pending@`...) plus les comptes
+  staff `admin2@`, `support@`, `observer@badge.local` ; **mot de passe commun `123456`**.
+  La liste complete (email, role, cas) est ecrite dans `.demo/comptes-demo.md`.
+- **`DEMO_SCALE`** (defaut `1`) : multiplie les volumes (ex. `DEMO_SCALE=0.1` pour un jeu reduit).
+- **`DEMO_ACCOUNTS_FILE`** : chemin du fichier de comptes (defaut `.demo/comptes-demo.md`).
+- **Volumes et duree (`DEMO_SCALE=1`)** : 12 organisations, 28 evenements, 7 510 inscriptions (dont 3 200 sur l'evenement de la
+  grosse organisation), 4 892 utilisateurs, 5 116 envois de profil ; duree mesuree d'environ
+  9 s (nettoyage inclus), identique a la relance. Les etapes impression, facturation et
+  notifications/journal sont completees par les lots suivants.
+
+### Préprod : démo rechargée
+
+À chaque déploiement en préprod (`BADGE_ENV=preprod`), le déploiement (`scripts/deploy/remote-deploy.sh`) remet la base à zéro puis
+la remplit (seed minimal + seed de démo) via le service compose `seed-demo`. Sur le serveur, la
+même opération se lance avec `make preprod-reload-demo` (confirmation `yes`). Comptes :
+`*@demo.local` et `admin2@badge.local`, mot de passe commun `123456` (liste dans
+`.demo/comptes-demo.md`, selon `DEMO_ACCOUNTS_FILE`). Détails, avertissements et fichiers à
+recopier : `DEPLOYMENT.md`, section « Préprod rechargée à chaque déploiement ».
+
+> Un port deja pris (autre stack Docker exposant 80/443, MySQL local sur 33060...) fait
+> echouer `init-check` avec la liste des ports : arreter le service concerne et relancer.
+> Pour que l'IDE voie les types Prisma, lancer aussi `yarn install` sur l'hote (avec
+> `NPM_TOKEN` exporte) puis `make db-generate`.
+
 ## Services et URLs (dev)
 
 Le reverse proxy Caddy sert les sous-domaines `*.badge.local` en **HTTPS** via
@@ -14,8 +68,10 @@ sa CA interne (`tls internal`). Le HTTP est redirige vers HTTPS.
 | `app` | 3785 | `https://badge.local` | Next.js avec hot reload |
 | `mysql` | 33060 | -- | Base de donnees MySQL |
 | `phpmyadmin` | 8080 | `https://pma.badge.local` | Interface admin BDD |
+| `worker` | -- | -- | Worker de la queue d'emails (`tsx watch`, polling 500 ms) |
+| `renderer` | -- (jamais publie) | -- | Service de rendu des badges (Chromium) : PDF, document fige, epreuve PNG. Image `ghcr.io/tigamadou/pdf-engine-renderer`, tag egal a la version du moteur, **linux/amd64** (emulee par Rosetta sur Mac Apple Silicon). Reseau compose interne `rendu`, joint par `app` via `RENDERER_URL=http://renderer:3000`. Premier telechargement : `docker login ghcr.io` (jeton `read:packages`). |
 | `mailpit` | 8025 | `https://mail.badge.local` | Capture d'emails |
-| `minio` | 9001 | `https://s3.badge.local` | Console MinIO (stockage S3) |
+| `rustfs` | 9001 | `https://s3.badge.local` | Console RustFS (stockage S3, `rustfsadmin` / `rustfsadmin`) |
 | `caddy` | 80 / 443 | -- | Reverse proxy dev HTTPS |
 
 Les ports directs (`localhost:3785`, `localhost:8080`, `localhost:8025`)
@@ -93,56 +149,124 @@ Dans le navigateur (apres confiance CA) : `https://badge.local` affiche le
 cadenas sans avertissement. Les liens captures dans Mailpit
 (`https://mail.badge.local`) commencent par `https://badge.local`.
 
+## Stockage S3 : RustFS
+
+Le dev, la CI, la preprod et la prod utilisent [RustFS](https://github.com/rustfs/rustfs)
+(Apache-2.0), image `rustfs/rustfs` au tag fige `1.0.1-preview.16`. MinIO n'est plus
+distribue : images retirees de Docker Hub puis de quay.io, binaires `dl.min.io` en 410,
+depot archive.
+
+En prod/preprod, le service `rustfs` (conteneurs `badge-rustfs` / `badge-rustfs-preprod`,
+volumes `rustfs_data` / `rustfs_data_preprod`) lit `RUSTFS_ACCESS_KEY` /
+`RUSTFS_SECRET_KEY` dans `.env.production` / `.env.preprod` ; l'app y lit
+`S3_ENDPOINT` et `S3_ACCESS_KEY` / `S3_SECRET_KEY` (memes valeurs). `S3_ENDPOINT` vise le
+`container_name` (`http://badge-rustfs:9000` / `http://badge-rustfs-preprod:9000`) : l'alias
+`rustfs` existe dans les deux stacks sur le reseau partage `badge_web` et serait ambigu.
+Les anciennes variables `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` ne servent plus. La
+console est servie par Caddy sur `s3.badge.bj` / `preprod.s3.badge.bj`
+(`/rustfs/console/`). Les volumes MinIO n'etant pas repris, les anciens volumes
+`minio_data*` peuvent etre supprimes une fois la bascule validee.
+
+`storage.ts` ne change pas : RustFS couvre les commandes S3 utilisees (Put/Get/Delete,
+ListObjectsV2, DeleteObjects, Head/CreateBucket, `forcePathStyle`). Le bucket `badge-dev`
+est cree au premier upload.
+
+> **Poste existant** : l'ancien volume `minio_data_dev` n'est pas repris. Les fichiers
+> uploades en dev avant la bascule sont perdus pour l'app (la base peut encore y faire
+> reference) : repartir d'une base propre avec `make db-seed`. Une fois rassure, le
+> volume orphelin se supprime avec `docker volume rm badge_minio_data_dev`.
+
+## Paiements FedaPay (dev)
+
+Les abonnements se paient via FedaPay (voir [`features/paiements-fedapay.md`](features/paiements-fedapay.md)). La configuration se fait par variables d'environnement (`.env.example`).
+
+1. Creer un compte **sandbox** sur FedaPay et recuperer la **cle secrete** sandbox (`sk_sandbox_...`).
+2. Renseigner dans `.env` : `FEDAPAY_ENVIRONMENT=sandbox`, `FEDAPAY_SECRET_KEY` (cle secrete) et `FEDAPAY_WEBHOOK_SECRET` (secret du webhook, etape 3), puis redemarrer `app` et `worker` (`make dev`). Ces secrets ne sont ni en base ni dans une reponse API.
+3. Declarer le webhook dans le tableau de bord FedaPay avec l'URL `${NEXTAUTH_URL}/api/webhooks/fedapay`, evenements `transaction.*`, et copier son secret dans `FEDAPAY_WEBHOOK_SECRET`.
+4. FedaPay doit joindre l'app : exposer le port via un tunnel (ex. `cloudflared tunnel --url http://localhost:3785`), mettre l'URL du tunnel dans `NEXTAUTH_URL` puis redemarrer `app`. Sans tunnel, le paiement reste confirme par la page de retour, et le webhook peut etre rejoue a la main depuis le tableau de bord FedaPay.
+5. Donner un `price` a un plan dans `/platform/plans`, puis payer depuis `/org/[orgId]/subscription` avec un compte `OWNER` (numeros de test de la sandbox FedaPay).
+
+Rappels et paiements orphelins sont traites par le conteneur `worker` : le relancer apres modification de `endDate` pour tester sans attendre l'heure suivante.
+
 ## Tests
 
 Toutes les commandes tournent dans le conteneur dev (`make dev` prealable).
 
 | Commande | Description |
 |----------|-------------|
-| `make test` | Suite Vitest complete (unitaire lib + integration API). |
+| `make test [FILE=chemin]` | Suite Vitest complete (unitaire lib + integration API), ou un seul fichier, sur la **base de test** `badge_test` et le bucket `badge-test` (jamais la base de dev). |
+| `make test-db` | Cree et met au schema la base de test (`prisma db push`) ; appele par `make test`, `test-unit` et `test-coverage`. |
 | `make test-unit` | Sous-ensemble unitaire cible sur `src/lib`. |
 | `make test-coverage` | Vitest + rapport de couverture V8. **Seuils 100%** (lignes/branches/fonctions/statements) sur `src/lib/**` et `src/app/api/**` = gate (`vitest.config.ts`). |
-| `make test-e2e` | Playwright (chromium systeme) dans le conteneur, contre `http://localhost:3000`. |
+| `make test-e2e [FILE=chemin]` | Playwright (chromium systeme) dans le conteneur, contre `http://localhost:3000`. Le worker doit tourner (les specs qui lisent Mailpit en dependent). |
 | `make test-e2e-ui` | Playwright mode UI depuis l'hote (fenetre Electron ; app sur `localhost:3785`). |
 | `make test-all` | `lint` + `typecheck` + `test` + `test-e2e`, s'arrete au premier echec. |
+| `make ci` | Memes checks que la CI GitHub : `db-push` + `lint` + `typecheck` + `test-coverage` (seuils 100 %) + `test-e2e`. |
 
-> **Attention** : `make test` (et `test-coverage`/`test-all`) **vide la base de dev**
-> (`src/test-setup.ts` fait un `deleteMany` global en `beforeEach`). Relancer
-> `make db-seed` ensuite pour retrouver les comptes de dev. Les tests e2e seedent
-> leurs propres fixtures (`e2e/helpers/`) et ne dependent pas du seed global.
+> **Worker d'emails** (spec 23) : les emails passent par une queue MySQL traitee par le service
+> `worker`. Variables `JOB_POLL_INTERVAL_MS` (defaut 2000, 500 en dev) et
+> `JOB_EMAIL_CONCURRENCY` (defaut 5). Diagnostic :
+> `docker compose -f docker-compose.dev.yml logs -f worker`. `make db-push` relance le
+> worker (il a son propre client Prisma). Voir `docs/v4/features/queue-emails.md`.
+
+> **Base de test** : Vitest tourne sur `<base de dev>_test` (`badge_test`), que
+> `src/test-setup.ts` vide avant chaque test ; la base de dev n'est plus touchee et le
+> worker n'est plus arrete. Un garde-fou (`src/test-guard.ts`) refuse toute base dont le nom
+> ne finit pas par `_test` : lancer Vitest a la main sur la base de dev echoue. Les nouveaux
+> tests preparent leurs donnees avec `src/test/factories.ts` (`@faker-js/faker`, vraie base,
+> pas de mock de Prisma) ; regles completes : `CLAUDE.md`, « Regles de test ». Les tests e2e
+> tournent contre l'app (base de dev) avec leurs propres fixtures (`e2e/helpers/`).
 
 > **Templates de badge** (v4, plan 12) : `make db-seed` installe aussi les modeles de
 > badge livres avec l'application, depuis `prisma/badge-templates/`. Sans lui, aucun
 > badge n'est imprimable et `resolveTemplate` echoue explicitement. `make
 > validate-badge-templates` verifie qu'aucune reference n'est orpheline, que chaque
-> template installe est au format v2 (le moteur ne sait plus rendre du v1) et que ses
+> template installe est au format v3 (le moteur ne sait plus rendre du v1 ; une ligne v2
+> est lue en memoire) et que ses
 > liaisons de variables sont completes ; `make migrate-badge-template-refs` convertit
 > les anciennes references texte d'une base anterieure au plan 12 (inutile sur une
 > base neuve).
 
 | Commande | Description |
 |----------|-------------|
-| `make migrate-installed-templates [ARGS=--apply]` | Migre les templates installes du format v1 vers le v2 (dry-run par defaut) |
+| `make migrate-installed-templates [ARGS=--apply]` | Migre les templates installes (formats v1 et v2) vers le format 3 et genere leur epreuve `proof.png` par le service de rendu (dry-run par defaut ; une ligne sautee n'ecrit rien) |
 
 Voir `docs/v4/features/templates-badges.md` pour le format du manifeste.
 
-> **Release du moteur v2 (spec 20) — ordre obligatoire.** Le moteur v2 ne sait plus rendre
-> une ligne `InstalledBadgeTemplate` au format v1 (l'impression du badge repond 500). Sur une
-> base qui en contient, dans la meme fenetre et sans trafic entre les etapes :
-> 1) pousser le schema (colonne `bindings`), 2) lancer
-> `migrate-installed-templates-v2 --apply` contre la base cible (puis
-> `validate-badge-templates`), 3) seulement ensuite ouvrir le trafic sur la nouvelle version.
-> La cible `make migrate-installed-templates` ne vise **que le conteneur de dev** ; l'image
-> de production (standalone) ne contient ni `scripts/`, ni `src/`, ni `tsx`, et
-> `docker-entrypoint.sh` fait `prisma db push` puis sert aussitot. Le script se lance donc
-> depuis un environnement qui a les sources (conteneur de dev ou conteneur d'outillage
-> ponctuel, `DATABASE_URL` pointee sur la base cible) **avant** que la nouvelle image ne
-> recoive du trafic. La mecanique concrete de production est a arreter au moment de la
-> release. Detail : `docs/v4/features/templates-badges.md`, § « Ordre de release obligatoire ».
+> **Release du moteur 2.0.0 — ordre de deploiement.** Une ligne au format 2 s'imprime
+> (migration en memoire), une ligne au format 1 est refusee (message qui nomme
+> `make migrate-installed-templates`). Procedure complete (sauvegarde, service de rendu,
+> `verify-engine`, deploiement, migration, verification, retour arriere) : `DEPLOYMENT.md`,
+> « Moteur 2.0.0 : service de rendu ». Cibles `-preprod` / `-prod` : `make
+> migrate-installed-templates-prod` (conteneur `tools`, qui contient `scripts/`, `src/` et
+> `tsx`), `make validate-badge-templates-prod`. Detail :
+> `docs/v4/features/templates-badges.md`, « Migration d'une base anterieure ».
 
-**Pre-requis Playwright / MinIO** : le chromium systeme est installe dans le conteneur
+**Pre-requis Playwright / RustFS** : le chromium systeme est installe dans le conteneur
 `app` (cf. commentaire de la cible `test-e2e` dans le `Makefile`) ; le stockage objet
-(MinIO) doit tourner (`make dev` le demarre) pour les tests d'upload.
+(RustFS) doit tourner (`make dev` le demarre) pour les tests d'upload.
+
+## Stacks d'agents
+
+Pour paralleliser le travail de sous-agents, chacun dispose d'un worktree et d'une **stack
+legere** : `app`, `worker` et `agent-mailpit` lui sont propres ; MySQL, RustFS et le renderer
+sont ceux de la stack principale, qui doit tourner (`make dev`). Surcouche :
+`docker-compose.agent.yml` ; configuration locale du worktree : `.agent.env` (non versionne),
+lu par le `Makefile` (`DEV_COMPOSE`, `DB_NAME`, `DB_HOST`, `S3_TEST_BUCKET`).
+
+| Commande | Description |
+|----------|-------------|
+| `scripts/agent-stack.sh up <lot> <branche-base>` | Cree `../badge-wt-<lot>` sur `feat/commandes-impression-<lot>`, demarre la stack `badge-ag-<lot>` (port 3790-3799, `127.0.0.1`), applique le schema et seede `badge_<lot>`, prepare `badge_<lot>_test` |
+| `scripts/agent-stack.sh status` | Stacks d'agents, ports, worktrees |
+| `scripts/agent-stack.sh down <lot>` | Arrete la stack et supprime ses volumes ; garde worktree, branche, bases et buckets |
+| `make db-drop-agent LOT=<lot>` | Supprime les bases `badge_<lot>` et `badge_<lot>_test` (destructif, apres fusion) |
+
+Dans le worktree, toutes les commandes `make` visent la stack de l'agent (base `badge_<lot>`,
+tests sur `badge_<lot>_test` et le bucket `badge-<lot>-test`). Limites : 3 stacks au plus
+(environ 1,5 Go de RAM chacune, surtout le serveur Next), images `badge-app` et `badge-worker`
+reutilisees (construites par la stack principale), `NPM_TOKEN` requis dans `.env`. L'agent ne
+rejoint pas le reseau par defaut de la stack principale (le Caddy principal y resout `app`) :
+MySQL et RustFS sont joints par `host.docker.internal`, le renderer par le reseau `badge_rendu`.
 
 ## Jeton du registre
 
@@ -169,8 +293,8 @@ vers `development`. Quatre jobs paralleles bloquants :
 
 1. **lint** — `yarn lint` (ESLint, 0 erreur ; warnings au niveau baseline toleres).
 2. **typecheck** — `yarn tsc --noEmit`.
-3. **unit-integration** — service MySQL 8, `prisma db push`, `yarn vitest run --coverage` (les seuils 100% font gate).
-4. **e2e** — services MySQL + Mailpit + MinIO, `prisma db seed`, build Next + `yarn start`, `yarn playwright test` (rapport uploade en artefact si echec).
+3. **unit-integration** — service MySQL 8, `prisma db push`, `yarn vitest run --coverage` (les seuils 100% font gate). Le service de rendu y est remplace par un faux exporteur (`src/test-setup.ts`) : aucune image Chromium.
+4. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`), `prisma db seed`, build Next + `yarn start`, `yarn playwright test` (rapport uploade en artefact si echec).
 
 > Le job **e2e** reste rouge tant que la couverture E2E (Phase 3 du plan
 > `v4-02`) n'est pas verte. Ne l'ajouter aux checks **requis** qu'une fois la

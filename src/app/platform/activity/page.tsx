@@ -1,9 +1,14 @@
+import { requirePlatformPage } from "../page-guard";
 import Link from "next/link";
 import type { ActivityType, Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { LogType } from "@/components/ui/JournalBlocks";
 import { Icon } from "@/components/ui/Icon";
+import { TableFrame } from "@/components/ui/TableFrame";
+import { parseListPage } from "@/lib/list-query";
+import { paginate } from "@/lib/paginate";
+import { UrlPagination } from "@/components/ui/Pagination";
 
 const TYPES: ActivityType[] = [
   "REGISTRATION_CREATED",
@@ -84,9 +89,12 @@ export default async function StaffActivityPage({
     from?: string;
     to?: string;
     page?: string;
+    pageSize?: string;
   }>;
 }) {
+  await requirePlatformPage("activity.read", "/platform/activity");
   const sp = await searchParams;
+  const list = parseListPage(sp);
 
   const where: Prisma.ActivityLogWhereInput = {};
   if (sp.type) where.type = sp.type as ActivityType;
@@ -109,48 +117,37 @@ export default async function StaffActivityPage({
     if (range.gte || range.lte) where.createdAt = range;
   }
 
-  const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
-  const pageSize = 50;
-
-  const [activities, total] = await Promise.all([
-    prisma.activityLog.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      select: {
-        id: true,
-        type: true,
-        orgId: true,
-        eventId: true,
-        targetId: true,
-        staffActor: true,
-        createdAt: true,
-        user: { select: { id: true, email: true, name: true } },
-      },
-    }),
-    prisma.activityLog.count({ where }),
-  ]);
-
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-
-  function pageHref(p: number): string {
-    const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(sp)) {
-      if (v && k !== "page") params.set(k, v);
-    }
-    params.set("page", String(p));
-    return `/platform/activity?${params.toString()}`;
-  }
+  const result = await paginate(
+    list,
+    () => prisma.activityLog.count({ where }),
+    (range) =>
+      prisma.activityLog.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        ...range,
+        select: {
+          id: true,
+          type: true,
+          orgId: true,
+          eventId: true,
+          targetId: true,
+          staffActor: true,
+          createdAt: true,
+          user: { select: { id: true, email: true, name: true } },
+        },
+      }),
+  );
+  const activities = result.rows;
 
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Journal d&apos;activité</h1>
+        <h1 className="text-xl font-semibold text-navy">Journal d&apos;activité</h1>
         <p className="mt-0.5 text-sm text-slate-400">Toutes les actions de la plateforme</p>
       </div>
 
       <form method="get" className="flex flex-wrap items-end gap-2.5">
+        <input type="hidden" name="pageSize" value={result.pageSize} />
         <label className="text-[13px] text-slate-500">
           <div className="mb-1">Type</div>
           <select name="type" defaultValue={sp.type ?? ""} className={FIELD_CLASS}>
@@ -188,24 +185,20 @@ export default async function StaffActivityPage({
         </label>
         <button
           type="submit"
-          className="rounded-lg bg-slate-100 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+          className="rounded-lg bg-mist px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
         >
           Filtrer
         </button>
       </form>
 
-      <div className="text-[13px] text-slate-400">
-        {total} entrée{total > 1 ? "s" : ""} · page {page} / {totalPages}
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <TableFrame>
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <tr className="bg-navy text-left text-[11px] font-semibold uppercase tracking-wider text-white">
               <th className="px-4 py-3">Horodatage</th>
               <th className="px-4 py-3">Action</th>
-              <th className="px-4 py-3">Auteur</th>
-              <th className="px-4 py-3">Contexte</th>
+              <th className="px-4 py-3 hidden md:table-cell">Auteur</th>
+              <th className="px-4 py-3 hidden md:table-cell">Contexte</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -218,15 +211,15 @@ export default async function StaffActivityPage({
               </tr>
             )}
             {activities.map((a) => (
-              <tr key={a.id} className="border-t border-slate-100 hover:bg-slate-50">
+              <tr key={a.id} className="border-t border-slate-100 hover:bg-mist">
                 <td className="px-4 py-3 font-mono text-xs text-slate-400">
                   {new Date(a.createdAt).toLocaleString("fr-FR")}
                 </td>
                 <td className="px-4 py-3">
                   <LogType kind={logKind(a.type)}>{a.type}</LogType>
                 </td>
-                <td className="px-4 py-3 text-[13px] text-slate-600">{a.user?.email ?? "—"}</td>
-                <td className="px-4 py-3 text-xs text-slate-400">
+                <td className="px-4 py-3 text-[13px] text-slate-600 hidden md:table-cell">{a.user?.email ?? "—"}</td>
+                <td className="px-4 py-3 text-xs text-slate-400 hidden md:table-cell">
                   {a.orgId && <div>org : {a.orgId}</div>}
                   {a.eventId && <div>event : {a.eventId}</div>}
                   {a.targetId && <div>cible : {a.targetId}</div>}
@@ -236,7 +229,7 @@ export default async function StaffActivityPage({
                   <Link
                     href={`/platform/activity/${a.id}`}
                     aria-label="Voir le détail"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-mist hover:text-slate-600"
                   >
                     <Icon name="chevron-right" size={16} />
                   </Link>
@@ -245,28 +238,9 @@ export default async function StaffActivityPage({
             ))}
           </tbody>
         </table>
-      </div>
+      </TableFrame>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-2">
-          {page > 1 && (
-            <Link
-              href={pageHref(page - 1)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-medium text-slate-600 hover:bg-slate-50"
-            >
-              <Icon name="arrow-left" size={14} /> Précédent
-            </Link>
-          )}
-          {page < totalPages && (
-            <Link
-              href={pageHref(page + 1)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-medium text-slate-600 hover:bg-slate-50"
-            >
-              Suivant <Icon name="arrow-right" size={14} />
-            </Link>
-          )}
-        </div>
-      )}
+      <UrlPagination page={result.page} totalPages={result.totalPages} total={result.total} pageSize={result.pageSize} />
     </div>
   );
 }

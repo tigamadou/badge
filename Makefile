@@ -1,19 +1,24 @@
-.PHONY: dev dev-down dev-build dev-restart \
+.PHONY: init init-check init-env init-wait \
+        dev dev-down dev-build dev-restart \
         dev-https dev-https-hosts dev-https-trust dev-https-check dev-https-untrust \
         prod prod-down prod-build prod-logs \
         prod-db-reset  prod-db-push \
         preprod preprod-down preprod-build preprod-logs preprod-db-push \
-        preprod-db-reset \
+        preprod-db-reset preprod-reload-demo \
         backup-prod rollback-prod migrate-uploads-clear smoke-tests smoke-tests-preprod \
-        test test-unit test-coverage test-all test-e2e test-e2e-ui lint typecheck build logs \
-        db-push db-seed db-studio db-generate db-reset \
-        validate-badge-templates migrate-badge-template-refs migrate-installed-templates \
+        test test-db test-unit test-coverage test-all ci test-e2e test-e2e-ui lint docs-check docs-stamp typecheck build logs \
+        db-push db-seed db-studio db-generate db-reset migrate-roles \
+        validate-badge-templates migrate-badge-template-refs migrate-installed-templates migrate-installed-templates-preprod migrate-installed-templates-prod \
+        validate-badge-templates-preprod validate-badge-templates-prod \
         verify-engine verify-engine-preprod verify-engine-prod export-engine-corpus export-engine-corpus-prod \
-        upload deploy upload-prod deploy-prod upload-preprod deploy-preprod \
-        upload-prod-dry upload-preprod-dry net-create \
-        download-uploads download-db
+        net-create db-drop-agent \
+        download-uploads download-db logs-prod
 
-SERVER=root@173.212.217.54
+# Meme compte et meme cle que le workflow GitHub Actions : les stacks vivent
+# dans /home/deploy/{prod,preprod}/badge.
+SERVER=deploy@161.97.115.135
+SSH_KEY?=~/.ssh/badge_deploy
+SSH=ssh -i $(SSH_KEY) -o IdentitiesOnly=yes
 BACKUP_DIR=backups
 TS=$(shell date +%Y%m%d-%H%M%S)
 
@@ -29,36 +34,133 @@ PREPROD_COMPOSE=docker compose -f docker-compose.preprod.yml
 # exister avant tout `up`. Idempotent.
 NET=badge_web
 
+# Stack de dev. Dans le worktree d'un agent, `.agent.env` (ecrit par
+# scripts/agent-stack.sh) surcharge DEV_COMPOSE, DB_HOST et DB_NAME.
+-include .agent.env
+DEV_COMPOSE ?= docker compose -f docker-compose.dev.yml
+# Base de test : toujours `<base de dev>_test`, jamais la base de dev (garde-fou
+# dans src/test-setup.ts). Le serveur MySQL est celui de la stack de dev.
+DB_HOST ?= mysql:3306
+DB_NAME ?= badge
+TEST_DATABASE_URL ?= mysql://root:password@$(DB_HOST)/$(DB_NAME)_test
+# Bucket de test : separe du bucket de dev (cree par storage.ts au premier usage).
+S3_TEST_BUCKET ?= badge-test
+
 net-create:
 	@docker network inspect $(NET) >/dev/null 2>&1 || docker network create $(NET)
 	@echo "Reseau $(NET) pret."
 
 # ============================================================
+#  Initialisation d'un poste de developpement neuf
+# ============================================================
+# Enchaine tout ce qu'il faut apres un `git clone` : prerequis, jeton du registre
+# dans `.env`, build + demarrage de la stack, schema, seed, puis HTTPS local
+# (mot de passe admin demande pour /etc/hosts et la CA Caddy). Les etapes sont
+# appelees en sequence via $(MAKE) pour rester correctes sous `make -j`.
+init:
+	@$(MAKE) --no-print-directory init-check
+	@$(MAKE) --no-print-directory init-env
+	@$(MAKE) --no-print-directory dev-build
+	@$(MAKE) --no-print-directory init-wait
+	@$(MAKE) --no-print-directory db-push
+	@$(MAKE) --no-print-directory db-seed
+	@$(MAKE) --no-print-directory dev-https
+	@$(MAKE) --no-print-directory dev-https-check
+	@echo ""
+	@echo "Poste de developpement pret."
+	@echo "  App        : https://badge.local (ou http://localhost:3785)"
+	@echo "  phpMyAdmin : https://pma.badge.local"
+	@echo "  Mailpit    : https://mail.badge.local"
+	@echo "  RustFS     : https://s3.badge.local (rustfsadmin / rustfsadmin)"
+	@echo "  Compte     : admin@badge.local (SUPER_ADMIN), mot de passe 123456 ; donnees de demo : make db-seed-demo"
+	@echo "Types Prisma dans l'IDE : lancer 'yarn install' sur l'hote puis 'make db-generate'."
+
+init-check:
+	@missing=""; \
+	for c in docker openssl curl nc; do command -v $$c >/dev/null 2>&1 || missing="$$missing $$c"; done; \
+	if [ -n "$$missing" ]; then echo "Erreur : outils manquants :$$missing"; exit 1; fi
+	@docker compose version >/dev/null 2>&1 || { echo "Erreur : Docker Compose v2 requis ('docker compose')."; exit 1; }
+	@docker info >/dev/null 2>&1 || { echo "Erreur : le daemon Docker ne repond pas (Docker Desktop demarre ?)."; exit 1; }
+	@# Ports lus dans le compose plutot qu'ecrits en dur. Controle saute si la stack
+	@# tourne deja : ses propres ports seraient alors signales a tort.
+	@if [ -z "$$($(DEV_COMPOSE) ps -q 2>/dev/null)" ]; then \
+	  busy=""; \
+	  for p in $$($(DEV_COMPOSE) config 2>/dev/null \
+	      | grep -oE 'published: "?[0-9]+' | grep -oE '[0-9]+' | sort -un); do \
+	    nc -z -w1 127.0.0.1 $$p 2>/dev/null && busy="$$busy $$p"; \
+	  done; \
+	  if [ -n "$$busy" ]; then \
+	    echo "Erreur : ports deja occupes sur l'hote :$$busy"; \
+	    echo "Arreter le service concerne (autre stack Docker ?) puis relancer 'make init'."; \
+	    exit 1; \
+	  fi; \
+	fi
+	@echo "Prerequis OK (docker, docker compose, openssl, curl, ports libres)."
+
+# Le package @tigamadou/pdf-engine est prive : sans NPM_TOKEN le build echoue en 401.
+# Ordre de recherche : `.env` existant, variable du shell, puis saisie masquee.
+init-env:
+	@if grep -qE '^NPM_TOKEN=.+' .env 2>/dev/null; then \
+	  echo ".env : NPM_TOKEN deja renseigne."; \
+	else \
+	  token="$${NPM_TOKEN:-}"; \
+	  if [ -z "$$token" ]; then \
+	    printf "Jeton GitHub classic (portee read:packages) : "; \
+	    stty -echo 2>/dev/null; read -r token; stty echo 2>/dev/null; echo ""; \
+	  fi; \
+	  if [ -z "$$token" ]; then \
+	    echo "Erreur : NPM_TOKEN requis (cf. docs/v4/installation.md, section Jeton du registre)."; \
+	    exit 1; \
+	  fi; \
+	  touch .env; \
+	  if grep -q '^NPM_TOKEN=' .env; then \
+	    sed -i.bak "s|^NPM_TOKEN=.*|NPM_TOKEN=$$token|" .env && rm -f .env.bak; \
+	  else \
+	    printf 'NPM_TOKEN=%s\n' "$$token" >> .env; \
+	  fi; \
+	  echo "NPM_TOKEN ecrit dans .env (gitignore)."; \
+	fi
+
+# Le CMD du conteneur app refait `yarn install` + `prisma generate` avant `next dev` :
+# attendre qu'il reponde evite de lancer `db push` pendant que node_modules bouge.
+init-wait:
+	@echo "Attente du demarrage de l'app (premier lancement : plusieurs minutes)..."
+	@i=0; \
+	until curl -s -m 60 -o /dev/null http://localhost:3785/; do \
+	  i=$$((i+1)); \
+	  if [ $$i -ge 150 ]; then \
+	    echo "Erreur : app injoignable sur localhost:3785. Voir 'make logs'."; \
+	    exit 1; \
+	  fi; \
+	  sleep 2; \
+	done
+	@echo "App joignable sur http://localhost:3785."
+
+# ============================================================
 #  Developpement
 # ============================================================
 dev:
-	docker compose -f docker-compose.dev.yml up -d
+	$(DEV_COMPOSE) up -d
 
 dev-build:
-	docker compose -f docker-compose.dev.yml up --build -d
+	$(DEV_COMPOSE) up --build -d
 
 dev-down:
-	docker compose -f docker-compose.dev.yml down
+	$(DEV_COMPOSE) down
 
 dev-restart:
-	docker compose -f docker-compose.dev.yml down && docker compose -f docker-compose.dev.yml up -d
+	$(DEV_COMPOSE) down && $(DEV_COMPOSE) up -d
 
 # ============================================================
 #  Production
 # ============================================================
-# `--build` systematique : l'image doit toujours refleter le code du dossier
-# (Dockerfile multi-stage -> `yarn build` + runner standalone `node server.js`).
-# Sans lui, `up -d` relance silencieusement l'image precedente.
+# Plus de build sur le serveur : l'image est construite par GitHub Actions et
+# publiee sur GHCR (cf. .github/workflows/deploy.yml). Ces cibles pull le tag
+# BADGE_TAG (defaut : `prod`, dernier build de `main`) puis relancent la stack.
 prod: net-create
-	docker compose up -d --build
+	docker compose pull && docker compose up -d
 
-prod-build: net-create
-	docker compose build && docker compose down && docker compose up -d
+prod-build: prod
 
 prod-down:
 	docker compose down
@@ -66,13 +168,12 @@ prod-down:
 prod-logs:
 	docker compose logs -f
 
-# Pas de cible de seed en production : le seed est reserve au developpement
-# (`make db-seed`). Les donnees prod/preprod proviennent de l'usage reel ou
-# d'une restauration (`make rollback-prod`).
-
-# `prisma` est installe globalement dans l'image runner (cf. Dockerfile).
+# Pas de seed de donnees en production : `make db-seed` est reserve au
+# developpement. Le service compose `init` (lance a chaque `up`, donc par
+# scripts/deploy/remote-deploy.sh) pousse le schema puis cree le SUPER_ADMIN initial
+# (SEED_SUPER_ADMIN_*) si la base n'en contient aucun.
 prod-db-push:
-	docker exec badge-app prisma db push
+	docker compose up init
 
 # Ancien reset v1 (conserve pour compatibilite, deconseille en v2)
 prod-db-reset:
@@ -85,10 +186,9 @@ prod-db-reset:
 #  Preproduction (a executer dans ~/preprod/badge sur le serveur)
 # ============================================================
 preprod: net-create
-	$(PREPROD_COMPOSE) up -d --build
+	$(PREPROD_COMPOSE) pull && $(PREPROD_COMPOSE) up -d
 
-preprod-build: net-create
-	$(PREPROD_COMPOSE) build && $(PREPROD_COMPOSE) down && $(PREPROD_COMPOSE) up -d
+preprod-build: preprod
 
 preprod-down:
 	$(PREPROD_COMPOSE) down
@@ -97,15 +197,26 @@ preprod-logs:
 	$(PREPROD_COMPOSE) logs -f
 
 preprod-db-push:
-	docker exec badge-app-preprod prisma db push
+	$(PREPROD_COMPOSE) up init
 
 # Reset destructif limite a la preprod : n'affecte jamais les volumes de prod
-# (projet compose `badge-preprod`, volumes suffixes `_preprod`).
+# (projet compose `badge-preprod`, volumes suffixes `_preprod`). Schema vide, aucun seed :
+# pour une preprod remplie, utiliser `make preprod-reload-demo`.
 preprod-db-reset:
 	@echo "WARNING: This will ERASE all PREPROD data (not production)."
 	@read -p "Type 'yes' to confirm: " confirm && [ "$$confirm" = "yes" ] || (echo "Cancelled." && exit 1)
 	docker exec badge-app-preprod prisma db push --force-reset
 	@echo "Preprod database reset (schema vide, aucun seed)."
+
+# Reset + seed minimal + seed de demo (meme service que le deploiement en preprod).
+# Destructif : toute donnee saisie a la main en preprod est perdue.
+preprod-reload-demo:
+	@echo "WARNING: This will ERASE all PREPROD data (not production) and reload the demo."
+	@read -p "Type 'yes' to confirm: " confirm && [ "$$confirm" = "yes" ] || (echo "Cancelled." && exit 1)
+	$(PREPROD_COMPOSE) stop app worker
+	$(PREPROD_COMPOSE) run --rm seed-demo
+	$(PREPROD_COMPOSE) up -d app worker
+	@echo "Preprod rechargee avec la demo."
 
 # ============================================================
 #  Caddy
@@ -130,8 +241,8 @@ caddy-reload:
 # Verifie que Caddy joint reellement chaque upstream (resolution DNS + port),
 # depuis l'interieur du conteneur. A lancer sur le serveur, stacks demarrees.
 caddy-check:
-	@for up in badge-app:3000 badge-pma:80 badge-minio:9001 \
-	           badge-app-preprod:3000 badge-pma-preprod:80 badge-minio-preprod:9001; do \
+	@for up in badge-app:3000 badge-pma:80 badge-rustfs:9001 \
+	           badge-app-preprod:3000 badge-pma-preprod:80 badge-rustfs-preprod:9001; do \
 	  if docker exec badge-caddy wget -q -T3 -O /dev/null "http://$$up" 2>/dev/null; then \
 	    echo "OK   $$up"; \
 	  else \
@@ -184,7 +295,7 @@ dev-https-hosts:
 dev-https-trust:
 	@rm -f $(CADDY_ROOT_CRT)
 	@i=0; \
-	until docker compose -f docker-compose.dev.yml cp \
+	until $(DEV_COMPOSE) cp \
 	    caddy:/data/caddy/pki/authorities/local/root.crt $(CADDY_ROOT_CRT) >/dev/null 2>&1; do \
 	  i=$$((i+1)); \
 	  if [ $$i -ge 10 ]; then \
@@ -252,14 +363,16 @@ dev-https-untrust:
 #  Reset & deploiement v2 (procedure dediee)
 # ============================================================
 
-# Backup integral (dump SQL + tar uploads) avant tout reset destructif.
+# Backup integral (dump SQL + tar uploads + tar RustFS) avant tout reset destructif.
 backup-prod:
 	@mkdir -p $(BACKUP_DIR)
 	@echo "Dump MySQL en cours..."
 	docker exec badge-db sh -c 'mysqldump -u root -p"$$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers badge' > $(BACKUP_DIR)/badge-$(TS).sql
 	@echo "Archive des uploads en cours..."
 	docker run --rm -v badge_uploads_data:/data -v $(PWD)/$(BACKUP_DIR):/backup alpine tar -czf /backup/uploads-$(TS).tar.gz -C /data .
-	@echo "Backup termine: $(BACKUP_DIR)/badge-$(TS).sql + $(BACKUP_DIR)/uploads-$(TS).tar.gz"
+	@echo "Archive du stockage S3 (RustFS) en cours..."
+	docker run --rm -v badge_rustfs_data:/data:ro -v $(PWD)/$(BACKUP_DIR):/backup alpine tar -czf /backup/rustfs-$(TS).tar.gz -C /data .
+	@echo "Backup termine: $(BACKUP_DIR)/badge-$(TS).sql + uploads-$(TS).tar.gz + rustfs-$(TS).tar.gz"
 
 # Vide le volume uploads en production.
 migrate-uploads-clear:
@@ -272,6 +385,7 @@ migrate-uploads-clear:
 smoke-tests:
 	docker compose run --rm tools yarn tsx scripts/smoke-tests.ts
 
+# Attend la demo chargee (deploiement ou `make preprod-reload-demo`).
 smoke-tests-preprod:
 	$(PREPROD_COMPOSE) run --rm tools yarn tsx scripts/smoke-tests.ts
 
@@ -293,27 +407,41 @@ rollback-prod:
 # ============================================================
 #  Commandes dans le conteneur dev
 # ============================================================
-test:
-	docker compose -f docker-compose.dev.yml exec app yarn vitest run
+# FILE=<chemin> limite l'execution a un fichier. Vitest tourne sur la base de test
+# (TEST_DATABASE_URL), jamais sur la base de dev : le worker peut rester demarre.
+FILE ?=
+
+# Base de test : creee au besoin par `prisma db push` et mise au schema, comme en CI
+# (pas de seed : la suite prepare ses propres donnees).
+test-db:
+	@case "$(TEST_DATABASE_URL)" in *_test) ;; *) echo "TEST_DATABASE_URL doit viser une base en _test"; exit 1;; esac
+	$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) app npx prisma db push --skip-generate --accept-data-loss
+
+test: test-db
+	$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) -e S3_BUCKET=$(S3_TEST_BUCKET) app yarn vitest run $(FILE)
 
 # Tests unitaires cibles sur la logique metier de src/lib (sous-ensemble de `test`).
-test-unit:
-	docker compose -f docker-compose.dev.yml exec app yarn vitest run src/lib
+test-unit: test-db
+	$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) -e S3_BUCKET=$(S3_TEST_BUCKET) app yarn vitest run src/lib
 
 # Suite Vitest complete avec rapport de couverture V8 (seuils 100% = gate, cf. vitest.config.ts).
-test-coverage:
-	docker compose -f docker-compose.dev.yml exec app yarn vitest run --coverage
+test-coverage: test-db
+	$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) -e S3_BUCKET=$(S3_TEST_BUCKET) app yarn vitest run --coverage
 
 # Chaine de verification complete : s'arrete au premier echec (ordre des prerequis).
-# NB : `test` vide la base dev -> relancer `make db-seed` ensuite pour l'app manuelle.
 # Les tests e2e seedent leurs propres fixtures (e2e/helpers/db.ts), non impactes par le vidage.
 test-all: lint typecheck test test-e2e
 	@echo "OK : lint + typecheck + vitest + e2e passes."
 
+# Memes jobs que .github/workflows/ci.yml, dans le container app : schema a jour,
+# lint, typecheck, vitest avec seuils de couverture (gate), e2e.
+ci: db-push lint typecheck test-coverage test-e2e
+	@echo "OK : tous les checks de la CI passent."
+
 test-e2e:
 	@echo "Playwright tests s'executent dans le container app (chromium Alpine systeme) contre http://localhost:3000."
-	@echo "Pre-requis : make dev demarre. Premiere fois : 'docker compose -f docker-compose.dev.yml exec --user root app apk add --no-cache chromium nss freetype ttf-freefont harfbuzz ca-certificates' (deja fait pour v2-11)."
-	docker compose -f docker-compose.dev.yml exec -e PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium-browser app yarn playwright test
+	@echo "Pre-requis : make dev demarre. Premiere fois : '$(DEV_COMPOSE) exec --user root app apk add --no-cache chromium nss freetype ttf-freefont harfbuzz ca-certificates' (deja fait pour v2-11)."
+	$(DEV_COMPOSE) exec -e PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium-browser app yarn playwright test $(FILE)
 
 # Mode UI Playwright (debug visuel, fenetre Electron native). S'execute sur
 # l'hote macOS, pas dans le container : il faut un display. Pre-requis :
@@ -334,59 +462,84 @@ test-e2e-ui:
 	PLAYWRIGHT_BASE_URL=https://badge.local yarn playwright test --ui
 
 validate-badge-templates:
-	docker compose -f docker-compose.dev.yml exec app yarn tsx scripts/validate-badge-templates.ts
+	$(DEV_COMPOSE) exec app yarn tsx scripts/validate-badge-templates.ts
 
-# Migre les templates installes du format v1 vers le v2 (dry-run par defaut,
-# ARGS=--apply pour ecrire). Le moteur v2 ne sait pas rendre une ligne restee en v1.
+validate-badge-templates-preprod:
+	$(SSH) $(SERVER) "cd $(PREPROD_DIR) && export BADGE_TAG=$(or $(TAG),preprod) && $(PREPROD_COMPOSE) --profile tools pull tools && $(PREPROD_COMPOSE) --profile tools run --rm tools yarn tsx scripts/validate-badge-templates.ts"
+
+validate-badge-templates-prod:
+	$(SSH) $(SERVER) "cd $(PROD_DIR) && export BADGE_TAG=$(or $(TAG),prod) && docker compose --profile tools pull tools && docker compose --profile tools run --rm tools yarn tsx scripts/validate-badge-templates.ts"
+
+# Migre les templates installes vers le format v3 (dry-run par defaut, ARGS=--apply
+# pour ecrire) et genere leur epreuve proof.png par le service de rendu. Le moteur
+# 2.x ne sait pas rendre une ligne restee en v1 ; une ligne v2 est lue en memoire.
 migrate-installed-templates:
-	docker compose -f docker-compose.dev.yml exec app yarn tsx scripts/migrate-installed-templates-v2.ts $(ARGS)
+	$(DEV_COMPOSE) exec app yarn tsx scripts/migrate-installed-templates-v3.ts $(ARGS)
 
-# Montee de version du moteur : rend chaque template installe avec ses echantillons
-# et ses prereglages, compare a la reference (S3 badge-templates/_engine/), regenere
-# l'epreuve (proof-engine-<version>.pdf, ecrite dans le S3 de l'environnement meme sans
+migrate-installed-templates-preprod:
+	$(SSH) $(SERVER) "cd $(PREPROD_DIR) && export BADGE_TAG=$(or $(TAG),preprod) && $(PREPROD_COMPOSE) --profile tools pull tools && $(PREPROD_COMPOSE) --profile tools run --rm tools yarn tsx scripts/migrate-installed-templates-v3.ts $(ARGS)"
+
+migrate-installed-templates-prod:
+	$(SSH) $(SERVER) "cd $(PROD_DIR) && export BADGE_TAG=$(or $(TAG),prod) && docker compose --profile tools pull tools && docker compose --profile tools run --rm tools yarn tsx scripts/migrate-installed-templates-v3.ts $(ARGS)"
+
+# Montee de version du moteur : rend chaque template installe en HTML avec ses
+# echantillons et ses prereglages, compare l'empreinte a la reference (S3
+# badge-templates/_engine/), regenere l'epreuve (proof-engine-<version>.png, ecrite dans le S3 de l'environnement meme sans
 # --accept) des templates dont le rendu change ou installes apres la derniere reference.
 # Templates archives inclus. ARGS=--accept enregistre la reference de CET environnement
 # (chaque environnement a la sienne), apres examen de ses epreuves. Code 1 si refuse.
 verify-engine:
-	docker compose -f docker-compose.dev.yml exec app yarn tsx scripts/verify-engine-upgrade.ts $(ARGS)
+	$(DEV_COMPOSE) exec app yarn tsx scripts/verify-engine-upgrade.ts $(ARGS)
 
-# Sur le serveur, AVANT de deployer : envoie le code (sans reconstruire l'application),
-# reconstruit l'outil et verifie contre les donnees de l'environnement. Les epreuves
-# sont ecrites dans le S3 de l'environnement (a ouvrir via /api/files/<proofPath>).
+# Sur le serveur, AVANT de deployer l'application : pull l'image `tools` du commit
+# a verifier (TAG=sha-<commit>, publiee par GitHub Actions ; defaut : tag de
+# l'environnement) et verifie contre les donnees de l'environnement, sans toucher
+# au conteneur `app`. Les epreuves sont ecrites dans le S3 de l'environnement
+# (a ouvrir via /api/files/<proofPath>).
 # ARGS=--accept : uniquement apres examen des epreuves de cet environnement.
-verify-engine-preprod: upload-preprod
-	ssh $(SERVER) "cd $(PREPROD_DIR) && $(PREPROD_COMPOSE) --profile tools build tools && $(PREPROD_COMPOSE) --profile tools run --rm tools yarn tsx scripts/verify-engine-upgrade.ts $(ARGS)"
+verify-engine-preprod:
+	$(SSH) $(SERVER) "cd $(PREPROD_DIR) && export BADGE_TAG=$(or $(TAG),preprod) && $(PREPROD_COMPOSE) --profile tools pull tools && $(PREPROD_COMPOSE) --profile tools run --rm tools yarn tsx scripts/verify-engine-upgrade.ts $(ARGS)"
 
-verify-engine-prod: upload-prod
-	ssh $(SERVER) "cd $(PROD_DIR) && docker compose --profile tools build tools && docker compose --profile tools run --rm tools yarn tsx scripts/verify-engine-upgrade.ts $(ARGS)"
+verify-engine-prod:
+	$(SSH) $(SERVER) "cd $(PROD_DIR) && export BADGE_TAG=$(or $(TAG),prod) && docker compose --profile tools pull tools && docker compose --profile tools run --rm tools yarn tsx scripts/verify-engine-upgrade.ts $(ARGS)"
 
 # Exporte les templates installes vers un dossier a deposer dans le corpus de
 # pdfStudio (packages/engine/corpus/). OUT=dossier (defaut : backups/engine-corpus).
 export-engine-corpus:
-	docker compose -f docker-compose.dev.yml exec app yarn tsx scripts/export-engine-corpus.ts $(or $(OUT),backups/engine-corpus)
+	$(DEV_COMPOSE) exec app yarn tsx scripts/export-engine-corpus.ts $(or $(OUT),backups/engine-corpus)
 
 export-engine-corpus-prod:
-	ssh $(SERVER) "rm -rf /tmp/engine-corpus && cd $(PROD_DIR) && docker compose --profile tools build tools && docker compose --profile tools run --rm -v /tmp/engine-corpus:/out tools yarn tsx scripts/export-engine-corpus.ts /out"
+	$(SSH) $(SERVER) "rm -rf /tmp/engine-corpus && cd $(PROD_DIR) && docker compose --profile tools pull tools && docker compose --profile tools run --rm -v /tmp/engine-corpus:/out tools yarn tsx scripts/export-engine-corpus.ts /out"
 	@mkdir -p backups/engine-corpus
-	rsync -avz $(SERVER):/tmp/engine-corpus/ ./backups/engine-corpus/
+	$(SSH) $(SERVER) "tar -C /tmp/engine-corpus -cf - ." | tar -C ./backups/engine-corpus -xf -
 
 # v4 (plan 12) : convertit les anciennes references texte ("default-v1") vers les cuid
 # des templates installes. Idempotent. Utile sur une base de dev anterieure au plan 12 ;
 # une base neuve est deja correcte apres `make db-seed`.
 migrate-badge-template-refs:
-	docker compose -f docker-compose.dev.yml exec app yarn tsx scripts/migrate-badge-template-refs.ts
+	$(DEV_COMPOSE) exec app yarn tsx scripts/migrate-badge-template-refs.ts
 
 lint:
-	docker compose -f docker-compose.dev.yml exec app yarn lint
+	$(DEV_COMPOSE) exec app yarn lint
+	@$(MAKE) --no-print-directory docs-check
+
+# Docs des pages (spec 40) : verification hors ligne (obsoletes, manquantes, orphelines, format)
+# et tampon apres mise a jour du texte (PAGES = identifiants, routes, espaces ou all).
+docs-check:
+	$(DEV_COMPOSE) exec app yarn --silent tsx scripts/page-docs/cli.ts check
+
+docs-stamp:
+	@test -n "$(PAGES)" || { echo "Usage : make docs-stamp PAGES=\"org/events/new platform\" (identifiants, routes, espaces ou all)"; exit 1; }
+	$(DEV_COMPOSE) exec app yarn --silent tsx scripts/page-docs/cli.ts stamp $(PAGES)
 
 typecheck:
-	docker compose -f docker-compose.dev.yml exec app yarn tsc --noEmit
+	$(DEV_COMPOSE) exec app yarn tsc --noEmit
 
 build:
-	docker compose -f docker-compose.dev.yml exec app yarn build
+	$(DEV_COMPOSE) exec app yarn build
 
 logs:
-	docker compose -f docker-compose.dev.yml logs -f
+	$(DEV_COMPOSE) logs -f
 
 # ============================================================
 #  Base de donnees (dev)
@@ -397,81 +550,61 @@ logs:
 # La generation hote est silencieuse et non bloquante : elle echoue sans casser la cible
 # si les node_modules de l'hote sont absents (installation 100% conteneur).
 db-push:
-	docker compose -f docker-compose.dev.yml exec app npx prisma db push
+	$(DEV_COMPOSE) exec app npx prisma db push
+	@# Le worker a son propre node_modules, donc son propre client Prisma.
+	@$(DEV_COMPOSE) restart worker >/dev/null 2>&1 || true
 	@./node_modules/.bin/prisma generate >/dev/null 2>&1 && echo "Client Prisma regenere aussi sur l'hote (types IDE)." || true
 
-db-seed:
-	docker compose -f docker-compose.dev.yml exec app npx prisma db seed
+# Renseigne roleId depuis les colonnes d'enum (staff, membres d'org et d'evenement).
+# Idempotent ; ARGS=--dry-run pour previsualiser. Dev uniquement dans ce chantier.
+migrate-roles:
+	$(DEV_COMPOSE) exec app yarn tsx scripts/migrate-roles.ts $(ARGS)
 
-# ADR 2026-06-01 (v2-14 Task 15) : seed de demonstration complet (10 orgs,
-# 30 events, 200 participants). NE PAS executer en production (le smoke test
-# "0 org / 0 event" echouera). Reserve au dev local.
+# Seed minimal : plans, motifs, templates de badge, gabarits et catalogue d'impression,
+# plus admin@badge.local (dev uniquement, mot de passe 123456).
+db-seed:
+	$(DEV_COMPOSE) exec app npx prisma db seed
+
+# Seed de demonstration (refuse hors BADGE_ENV=dev|preprod) : organisations, evenements,
+# profils et inscriptions fictifs, comptes @demo.local au mot de passe commun 123456.
+# Dev et preprod ; refuse en prod (garde-fou BADGE_ENV). Idempotent (nettoie ses propres donnees puis recree, sans db-reset). Options :
+# DEMO_SCALE (volumes) et DEMO_ACCOUNTS_FILE (defaut .demo/comptes-demo.md).
 db-seed-demo:
-	docker compose -f docker-compose.dev.yml exec -e SEED_MODE=demo app npx prisma db seed
+	$(DEV_COMPOSE) exec -e SEED_MODE=demo app npx prisma db seed
 
 db-studio:
-	docker compose -f docker-compose.dev.yml exec app npx prisma studio
+	$(DEV_COMPOSE) exec app npx prisma studio
 
 db-generate:
-	docker compose -f docker-compose.dev.yml exec app npx prisma generate
+	$(DEV_COMPOSE) exec app npx prisma generate
 	@./node_modules/.bin/prisma generate >/dev/null 2>&1 && echo "Client Prisma regenere aussi sur l'hote (types IDE)." || true
 
 db-reset:
-	docker compose -f docker-compose.dev.yml exec app npx prisma db push --force-reset
-	docker compose -f docker-compose.dev.yml exec app npx prisma db seed
+	$(DEV_COMPOSE) exec app npx prisma db push --force-reset
+	$(DEV_COMPOSE) exec app npx prisma db seed
 
 # ============================================================
-#  Deploiement
+#  Serveur (le deploiement passe uniquement par GitHub Actions :
+#  .github/workflows/deploy.yml, release -> prod, pre-release -> preprod)
 # ============================================================
-# `./` inclut les fichiers caches (.env.*, .yarnrc.yml, .pnp.cjs, .yarn/) :
-# tout le projet part, sauf ce qui est regenere par le build ou appartient au
-# serveur. --delete aligne exactement le dossier distant sur le projet local ;
-# les chemins exclus ci-dessous sont proteges par rsync et ne sont jamais
-# supprimes cote serveur (uploads et backups de production notamment).
-# `/.env` (racine uniquement) est l'environnement de dev local : Compose le lit
-# automatiquement pour l'interpolation et il n'a rien a faire sur le serveur.
-RSYNC_EXCLUDES=--exclude='node_modules' --exclude='.next' --exclude='uploads' \
-               --exclude='backups' --exclude='.git' --exclude='coverage' \
-               --exclude='*.zip' --exclude='/.env' --exclude='.DS_Store'
-
-RSYNC=rsync -avz --delete $(RSYNC_EXCLUDES)
-
-# Chaque stack recoit uniquement son propre fichier d'environnement : le
-# .env.production ne doit jamais atterrir dans ~/preprod/badge et inversement.
-upload-prod:
-	ssh $(SERVER) "mkdir -p $(PROD_DIR)"
-	$(RSYNC) --exclude='.env.preprod' ./ $(SERVER):$(PROD_DIR)/
-
-deploy-prod: upload-prod
-	ssh $(SERVER) "cd $(PROD_DIR) && make prod-build && make prod-db-push"
-
-upload-preprod:
-	ssh $(SERVER) "mkdir -p $(PREPROD_DIR)"
-	$(RSYNC) --exclude='.env.production' ./ $(SERVER):$(PREPROD_DIR)/
-
-deploy-preprod: upload-preprod
-	ssh $(SERVER) "cd $(PREPROD_DIR) && make preprod-build && make preprod-db-push"
-
-# Simulation : affiche ce qui serait transfere et supprime, sans rien modifier.
-# A lancer avant le premier deploiement sur un dossier existant.
-upload-prod-dry:
-	$(RSYNC) --dry-run --exclude='.env.preprod' ./ $(SERVER):$(PROD_DIR)/
-
-upload-preprod-dry:
-	$(RSYNC) --dry-run --exclude='.env.production' ./ $(SERVER):$(PREPROD_DIR)/
-
-# Alias historiques (cibles la production).
-upload: upload-prod
-deploy: deploy-prod
-
 download-uploads:
 	@mkdir -p uploads
-	ssh $(SERVER) "docker cp badge-app:/app/uploads /tmp/badge-uploads"
-	rsync -avz $(SERVER):/tmp/badge-uploads/ ./backups/uploads/
-	ssh $(SERVER) "rm -rf /tmp/badge-uploads"
+	$(SSH) $(SERVER) "docker cp badge-app:/app/uploads /tmp/badge-uploads"
+	@mkdir -p backups/uploads
+	$(SSH) $(SERVER) "tar -C /tmp/badge-uploads -cf - ." | tar -C ./backups/uploads -xf -
+	$(SSH) $(SERVER) "rm -rf /tmp/badge-uploads"
 	@echo "Uploads telecharges dans ./uploads/"
 
 download-db:
 	@mkdir -p backups/db
-	ssh $(SERVER) 'docker exec badge-db sh -c "mysqldump -u root -p\$$MYSQL_ROOT_PASSWORD badge"' > backups/db/badge-$(TS).sql
+	$(SSH) $(SERVER) 'docker exec badge-db sh -c "mysqldump -u root -p\$$MYSQL_ROOT_PASSWORD badge"' > backups/db/badge-$(TS).sql
 	@echo "Dump sauvegarde dans ./backups/"
+
+logs-prod:
+	$(SSH) $(SERVER) "docker logs -f --tail 200 badge-app"
+
+# Supprime les bases d'une stack d'agent (destructif, apres fusion de son lot).
+# Usage : make db-drop-agent LOT=2a
+db-drop-agent:
+	@echo "$(LOT)" | grep -Eq '^[a-z0-9]+$$' || { echo "LOT=<lot> requis (minuscules et chiffres)"; exit 1; }
+	docker compose -f docker-compose.dev.yml exec mysql mysql -uroot -ppassword -e "DROP DATABASE IF EXISTS badge_$(LOT); DROP DATABASE IF EXISTS badge_$(LOT)_test;"

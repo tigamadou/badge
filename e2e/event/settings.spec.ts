@@ -10,6 +10,8 @@ import {
 import { loginAndEnter } from "../helpers/nav";
 import { ensureFixtures } from "../fixtures";
 import { expectLastActivity } from "../helpers/audit";
+import { toast } from "../helpers/feedback";
+import { confirmCrop, installFramedTemplate } from "../helpers/images-2a";
 
 // Page Parametres evenement — /event/[eventId]/settings et /settings/badge
 // Rôle : ADMIN (la page badge exige la permission event.settings.update).
@@ -19,7 +21,7 @@ import { expectLastActivity } from "../helpers/audit";
 // prefixe de famille `e2e-` le rend aussi nettoyable par cleanupE2ETestData.
 async function installE2ETemplate(opts: { adminId: string; eventId: string; withOption: boolean }) {
   const layout = {
-    formatVersion: 2,
+    formatVersion: 3,
     family: "e2e-options",
     label: "Options E2E",
     description: "",
@@ -43,7 +45,7 @@ async function installE2ETemplate(opts: { adminId: string; eventId: string; with
       label: "Options E2E", description: "",
       pages: 1, pageWidthPx: 320, pageHeightPx: 460, layout,
       bindings: opts.withOption ? { showColorBar: "option" } : {},
-      assetPrefix: "badge-templates/e2e-options/", formatVersion: 2, installedById: opts.adminId,
+      assetPrefix: "badge-templates/e2e-options/", formatVersion: 3, installedById: opts.adminId,
     },
   });
   await getDb().event.update({ where: { id: opts.eventId }, data: { badgeTemplateId: row.id } });
@@ -154,18 +156,60 @@ test.describe("Event — Parametres", () => {
     await expect(page.getByRole("button", { name: /enregistrer/i }).first()).toBeVisible();
   });
 
-  test("ADMIN televerse un logo d'evenement", async ({ page }) => {
+  test("ADMIN televerse un logo conforme au cadre : aucun cadrage", async ({ page }) => {
     const { orgId, eventId } = await createTestEvent({ scope: "evset-logo" });
     const admin = await makeEventAdminUser({ scope: "evset-logo", eventId, orgId });
+    const row = await installFramedTemplate({ adminId: admin.id, eventId, logo: { w: 68, h: 68 } });
     const fixtures = ensureFixtures();
-    await loginAndEnter(page, admin, { kind: "event", id: eventId });
+    try {
+      await loginAndEnter(page, admin, { kind: "event", id: eventId });
 
-    await page.goto(`/event/${eventId}/settings`);
-    await page.locator('input[type="file"]').first().setInputFiles(fixtures.jpeg);
+      await page.goto(`/event/${eventId}/settings`);
+      await page.locator('input[type="file"]').first().setInputFiles(fixtures.square);
 
-    await expect(page.getByRole("button", { name: /retirer/i }).first()).toBeVisible({
-      timeout: 15_000,
-    });
+      await expect(page.getByRole("button", { name: /retirer/i }).first()).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(page.getByRole("button", { name: "Valider le cadrage" })).toHaveCount(0);
+      await page.getByRole("button", { name: /^enregistrer$/i }).first().click();
+      await expect(async () => {
+        const fresh = await getDb().event.findUniqueOrThrow({ where: { id: eventId } });
+        expect(fresh.logoWidth).toBe(600);
+        expect(fresh.logoHeight).toBe(600);
+      }).toPass();
+    } finally {
+      await row.cleanup();
+    }
+  });
+
+  test("ADMIN televerse un logo hors cadre : le cadrage s'ouvre et le logo enregistre est au bon ratio", async ({ page }) => {
+    const { orgId, eventId } = await createTestEvent({ scope: "evset-logo-crop" });
+    const admin = await makeEventAdminUser({ scope: "evset-logo-crop", eventId, orgId });
+    const row = await installFramedTemplate({ adminId: admin.id, eventId, logo: { w: 68, h: 68 } });
+    const fixtures = ensureFixtures();
+    try {
+      await loginAndEnter(page, admin, { kind: "event", id: eventId });
+
+      await page.goto(`/event/${eventId}/settings`);
+      // Le format attendu est lisible avant tout envoi.
+      await expect(page.getByText(/1:1/).first()).toBeVisible();
+      await page.locator('input[type="file"]').first().setInputFiles(fixtures.wide);
+      await confirmCrop(page);
+      await expect(page.getByRole("button", { name: /retirer/i }).first()).toBeVisible({
+        timeout: 15_000,
+      });
+
+      await page.getByRole("button", { name: /^enregistrer$/i }).first().click();
+      await expect(async () => {
+        const fresh = await getDb().event.findUniqueOrThrow({ where: { id: eventId } });
+        expect(fresh.logo).toBeTruthy();
+        expect(Math.abs(fresh.logoWidth! / fresh.logoHeight! - 1)).toBeLessThan(0.02);
+        expect(fresh.logoOriginal).toBeTruthy();
+        expect(fresh.logoOriginal).not.toBe(fresh.logo);
+      }).toPass();
+    } finally {
+      await row.cleanup();
+    }
   });
 
   test("ADMIN choisit un modele de badge puis revient a l'heritage", async ({ page }) => {
@@ -182,7 +226,7 @@ test.describe("Event — Parametres", () => {
 
     await page.goto(`/event/${eventId}/settings/badge`);
     await page.getByTestId(`select-${installed.id}`).click();
-    await expect(page.getByTestId("save-success")).toBeVisible();
+    await expect(toast(page, "Template enregistré.")).toBeVisible();
 
     const after = await getDb().event.findUnique({
       where: { id: eventId },

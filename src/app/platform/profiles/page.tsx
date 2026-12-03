@@ -4,6 +4,11 @@ import type { Prisma, ProfileStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Icon } from "@/components/ui/Icon";
+import { TableFrame } from "@/components/ui/TableFrame";
+import { parseListPage } from "@/lib/list-query";
+import { paginate } from "@/lib/paginate";
+import { UrlPagination } from "@/components/ui/Pagination";
+import { requirePlatformPage } from "../page-guard";
 
 const TABS: Array<{ value: ProfileStatus; label: string }> = [
   { value: "PENDING", label: "En attente" },
@@ -14,9 +19,13 @@ const TABS: Array<{ value: ProfileStatus; label: string }> = [
 export default async function PlatformProfilesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { status = "PENDING", q } = await searchParams;
+  await requirePlatformPage("profiles.read", "/platform/profiles");
+  const sp = await searchParams;
+  const status = typeof sp.status === "string" ? sp.status : "PENDING";
+  const q = typeof sp.q === "string" ? sp.q : undefined;
+  const list = parseListPage(sp);
   const activeStatus = (TABS.find((t) => t.value === status)?.value ?? "PENDING") as ProfileStatus;
 
   const where: Prisma.UserWhereInput = {
@@ -32,26 +41,32 @@ export default async function PlatformProfilesPage({
     }),
   };
 
-  const users = await prisma.user.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    select: {
-      id: true,
-      email: true,
-      firstName: true,
-      lastName: true,
-      structure: true,
-      profileStatus: true,
-      idDocumentType: true,
-      idDocumentNumber: true,
-    },
-  });
+  const result = await paginate(
+    list,
+    () => prisma.user.count({ where }),
+    (range) =>
+      prisma.user.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        ...range,
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          structure: true,
+          profileStatus: true,
+          idDocumentType: true,
+          idDocumentNumber: true,
+        },
+      }),
+  );
+  const users = result.rows;
 
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Profils participants</h1>
+        <h1 className="text-xl font-semibold text-navy">Profils participants</h1>
         <p className="mt-0.5 text-sm text-slate-400">
           Validation des documents d&apos;identité par la plateforme
         </p>
@@ -61,11 +76,11 @@ export default async function PlatformProfilesPage({
         {TABS.map((t) => (
           <Link
             key={t.value}
-            href={`/platform/profiles?status=${t.value}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+            href={`/platform/profiles?status=${t.value}${q ? `&q=${encodeURIComponent(q)}` : ""}&pageSize=${result.pageSize}`}
             className={`rounded-lg px-3.5 py-2 text-[13px] font-medium ${
               activeStatus === t.value
-                ? "bg-green-600 text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "bg-navy text-white"
+                : "bg-mist text-slate-700 hover:bg-slate-200"
             }`}
           >
             {t.label}
@@ -75,6 +90,7 @@ export default async function PlatformProfilesPage({
 
       <form method="get" className="flex flex-wrap items-center gap-2.5">
         <input type="hidden" name="status" value={activeStatus} />
+        <input type="hidden" name="pageSize" value={result.pageSize} />
         <div className="relative min-w-[220px] flex-1">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
             <Icon name="search" size={16} />
@@ -88,16 +104,16 @@ export default async function PlatformProfilesPage({
         </div>
         <button
           type="submit"
-          className="rounded-lg bg-slate-100 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+          className="rounded-lg bg-mist px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
         >
           Filtrer
         </button>
       </form>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <TableFrame>
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <tr className="bg-navy text-left text-[11px] font-semibold uppercase tracking-wider text-white">
               <th className="px-4 py-3">Nom</th>
               <th className="px-4 py-3">E-mail</th>
               <th className="px-4 py-3">Pièce</th>
@@ -114,11 +130,11 @@ export default async function PlatformProfilesPage({
               </tr>
             )}
             {users.map((u) => (
-              <tr key={u.id} className="border-t border-slate-100 hover:bg-slate-50">
+              <tr key={u.id} className="border-t border-slate-100 hover:bg-mist">
                 <td className="px-4 py-3">
                   <Link
                     href={`/platform/profiles/${u.id}`}
-                    className="text-sm font-medium text-slate-900 hover:text-green-600"
+                    className="text-sm font-medium text-slate-900 hover:text-navy"
                   >
                     {u.firstName} {u.lastName}
                   </Link>
@@ -135,7 +151,7 @@ export default async function PlatformProfilesPage({
                   <Link
                     href={`/platform/profiles/${u.id}`}
                     aria-label={`Ouvrir ${u.firstName} ${u.lastName}`}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-mist hover:text-slate-600"
                   >
                     <Icon name="chevron-right" size={16} />
                   </Link>
@@ -144,7 +160,8 @@ export default async function PlatformProfilesPage({
             ))}
           </tbody>
         </table>
-      </div>
+      </TableFrame>
+      <UrlPagination page={result.page} totalPages={result.totalPages} total={result.total} pageSize={result.pageSize} />
     </div>
   );
 }

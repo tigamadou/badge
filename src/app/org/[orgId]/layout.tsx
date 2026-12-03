@@ -1,13 +1,14 @@
 import { redirect, notFound } from "next/navigation";
-import { headers } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { loadUserContext } from "@/lib/user-context";
-import { hasOrgRole } from "@/lib/auth-helpers";
-import { resolveOrgLimits } from "@/lib/subscription";
+import { getApprovedPhotoUrl } from "@/lib/approved-photo";
+import { effectivePermissions, hasPermission } from "@/lib/permissions";
+import { getOrgAccess } from "@/lib/org-access";
+import { can } from "@/lib/subscription-rights";
 import { OrgShell } from "@/components/admin/OrgShell";
-import { SubscriptionBlockedNotice } from "@/components/admin/SubscriptionBlockedNotice";
+import { OrgAccessGate } from "@/components/admin/OrgAccessGate";
 
 export default async function OrgLayout({
   params,
@@ -30,47 +31,46 @@ export default async function OrgLayout({
   if (!org) notFound();
 
   // v4 Bloc B : fin des vues imbriquees. Le staff ne "descend" plus dans l'espace org ;
-  // il supervise via /platform/organizations/[orgId]. Seuls les membres org (OWNER/MANAGER/
-  // AUDITOR) accedent a /org ; la matrice de permissions est appliquee route par route.
-  const isMember = hasOrgRole(ctx, orgId, "AUDITOR"); // sans allowStaff
+  // il supervise via /platform/organizations/[orgId]. Seuls les membres de l'organisation
+  // qui detiennent `org.read` accedent a /org ; chaque page et chaque route verifie sa permission.
+  const target = { kind: "org", orgId } as const;
+  const isMember = ctx.orgMemberships.some((m) => m.orgId === orgId) && hasPermission(ctx, "org.read", target);
   if (!isMember) {
     if (ctx.isStaff) redirect(`/platform/organizations/${orgId}`);
     redirect("/select");
   }
 
+  const photoUrl = await getApprovedPhotoUrl(ctx.user.id);
+
+  const readableOrgIds = ctx.orgMemberships
+    .filter((m) => hasPermission(ctx, "org.read", { kind: "org", orgId: m.orgId }))
+    .map((m) => m.orgId);
   const orgs = await prisma.organization.findMany({
-    where: ctx.isStaff
-      ? {}
-      : {
-          memberships: {
-            some: { userId: ctx.user.id, role: { in: ["OWNER", "MANAGER", "AUDITOR"] } },
-          },
-        },
+    where: ctx.isStaff ? {} : { id: { in: readableOrgIds } },
     select: { id: true, name: true, slug: true },
     orderBy: { name: "asc" },
   });
 
-  // v4 Bloc C : role effectif du membre pour filtrer la nav. Seuls des membres
-  // atteignent ce point (staff redirige plus haut), donc la membership existe.
-  const orgRole = ctx.orgMemberships.find((m) => m.orgId === orgId)?.role ?? "AUDITOR";
+  const permissions = [...effectivePermissions(ctx, target)];
 
-  // Sans abonnement actif, l'organisation ne peut rien faire : tout l'espace est
-  // remplace par un ecran bloquant, SAUF l'onglet Abonnement (lecture seule) pour
-  // que l'org puisse consulter son statut et ses dates.
-  const { active } = await resolveOrgLimits(orgId);
-  const pathname = (await headers()).get("x-pathname") ?? "";
-  const onSubscriptionTab = pathname.endsWith("/subscription");
-  const content =
-    active || onSubscriptionTab ? children : <SubscriptionBlockedNotice orgId={orgId} />;
+  // Selon les droits de l'abonnement (réglage plateforme), l'espace peut être remplacé
+  // par un écran bloquant. Ce layout n'est pas re-rendu lors d'une navigation douce :
+  // il ne calcule que le droit, et OrgAccessGate (client) décide d'après le pathname
+  // courant. L'onglet Abonnement et la liste des évènements restent toujours accessibles.
+  // La redirection de /events/new reste dans sa page, rendue à chaque navigation.
+  const canAccessOrgSpace = can(await getOrgAccess(orgId), "ACCESS_ORG_SPACE");
 
   return (
     <OrgShell
       org={org}
       user={{ name: ctx.user.name, email: ctx.user.email, isStaff: ctx.isStaff }}
       orgs={orgs}
-      orgRole={orgRole}
+      permissions={permissions}
+      photoUrl={photoUrl}
     >
-      {content}
+      <OrgAccessGate orgId={orgId} canAccessOrgSpace={canAccessOrgSpace}>
+        {children}
+      </OrgAccessGate>
     </OrgShell>
   );
 }

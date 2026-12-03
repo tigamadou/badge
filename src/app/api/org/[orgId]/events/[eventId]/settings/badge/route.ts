@@ -4,25 +4,20 @@ import { withEventAuth } from "@/lib/with-event-auth";
 import { prisma } from "@/lib/prisma";
 import { templateExists } from "@/lib/badge-templates/resolve";
 import { logActivity } from "@/lib/activity-log";
+import { printRequestErrorResponse } from "@/lib/print-requests/errors";
+import { lockEventRow } from "@/lib/print-requests/content";
+import { assertTemplateChangeAllowed, syncRequestTemplates } from "@/lib/print-requests/template-lock";
+import { notifyPrintRequestStatusChanged } from "@/lib/notifications/triggers";
 
-// v2-12 : PATCH event.badgeTemplateId. requireEventPermission event.settings.update
-// (helper geree par withEventAuth + check explicite via hasEventPermission).
+// v2-12 : PATCH event.badgeTemplateId, permission `event.settings.update`.
 const bodySchema = z.object({
   // null pour heriter de l'Organization/PlatformSettings ; string sinon.
   badgeTemplateId: z.string().min(1).nullable(),
 });
 
 export const PATCH = withEventAuth(
-  { minRole: "VIEWER" },
+  { permission: "event.settings.update" },
   async (req, { orgId, eventId, session }) => {
-    const { hasEventPermission } = await import("@/lib/auth-helpers");
-    const { loadUserContext } = await import("@/lib/user-context");
-    // withEventAuth garantit deja session valide + user existant.
-    const ctx = (await loadUserContext(session.user.id))!;
-    if (!hasEventPermission(ctx, eventId, orgId, "event.settings.update")) {
-      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
-    }
-
     const raw = await req.json().catch(() => null);
     const parsed = bodySchema.safeParse(raw);
     if (!parsed.success) {
@@ -34,10 +29,20 @@ export const PATCH = withEventAuth(
       return NextResponse.json({ error: "UNKNOWN_TEMPLATE" }, { status: 400 });
     }
 
-    await prisma.event.update({
-      where: { id: eventId },
-      data: { badgeTemplateId },
-    });
+    // Verrou de l'évènement puis contrôle et écriture dans la même transaction.
+    try {
+      await prisma.$transaction(async (tx) => {
+        await lockEventRow(tx, eventId);
+        await assertTemplateChangeAllowed(eventId, tx);
+        await tx.event.update({ where: { id: eventId }, data: { badgeTemplateId } });
+      });
+    } catch (err) {
+      return printRequestErrorResponse(err);
+    }
+    const resubmitted = await syncRequestTemplates({ eventId }, session.user.id);
+    for (const id of resubmitted) {
+      await notifyPrintRequestStatusChanged(id, session.user.id, { organizer: true, staff: true });
+    }
 
     await logActivity({
       type: "EVENT_SETTINGS_UPDATED",

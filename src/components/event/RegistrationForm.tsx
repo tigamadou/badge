@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -8,13 +8,20 @@ import { Dropzone, FileBox } from "@/components/ui/FileBox";
 import { Card } from "@/components/ui/Card";
 import { FormSection } from "@/components/ui/FormControls";
 import { RadioCards } from "@/components/ui/RadioCards";
-import { Alert, Spinner } from "@/components/ui/Feedback";
-import { Icon } from "@/components/ui/Icon";
+import { ActionError, toastApiError } from "@/lib/toast";
+import { useCropFlow } from "@/components/ui/ImageCropper";
+import { IdPhotoRules } from "@/components/account/IdPhotoRules";
+import { ID_PHOTO_REQUIREMENT } from "@/lib/badge-templates/image-frames";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 type Category = { id: string; name: string; number: number };
 
+type FieldName = "firstName" | "lastName" | "email" | "structure" | "idDocumentNumber";
+type FieldErrors = Partial<Record<FieldName, string>>;
+const FIELD_NAMES: readonly string[] = ["firstName", "lastName", "email", "structure", "idDocumentNumber"];
+
 const SELECT_CLASS =
-  "block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-green-500";
+  "block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-navy";
 
 export function RegistrationForm({
   orgId,
@@ -48,85 +55,124 @@ export function RegistrationForm({
   const [idDocumentNumber, setIdDocumentNumber] = useState(initial?.idDocumentNumber ?? "");
   const [photo, setPhoto] = useState<string | null>(initial?.photo ?? null);
   const [idDocument, setIdDocument] = useState<string | null>(initial?.idDocument ?? null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [navigating, setNavigating] = useState(false);
   const [uploading, setUploading] = useState<"photo" | "document" | null>(null);
 
   async function uploadReg(
     kind: "photo" | "document",
-    files: FileList,
+    file: File | undefined,
     setter: (key: string) => void,
   ) {
-    const file = files[0];
     if (!file) return;
     setUploading(kind);
-    setErr(null);
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await fetch(`/api/org/${orgId}/events/${eventId}/upload?kind=${kind}`, {
-      method: "POST",
-      body: fd,
-    });
-    setUploading(null);
-    if (!res.ok) {
-      setErr("Échec de l'envoi du fichier.");
-      return;
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/org/${orgId}/events/${eventId}/upload?kind=${kind}`, {
+        method: "POST",
+        body: fd,
+      });
+      if (!res.ok) throw res;
+      const { storageKey } = await res.json();
+      setter(storageKey);
+    } catch (err) {
+      // L'indicateur « Envoi… » sert de loader ; la FileBox affiche le succès.
+      await toastApiError(err, "Échec de l'envoi du fichier.");
+    } finally {
+      setUploading(null);
     }
-    const { storageKey } = await res.json();
-    setter(storageKey);
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    const url = initial
-      ? `/api/org/${orgId}/events/${eventId}/registrations/${initial.id}`
-      : `/api/org/${orgId}/events/${eventId}/registrations`;
-    const res = await fetch(url, {
-      method: initial ? "PATCH" : "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        firstName,
-        lastName,
-        email,
-        structure,
-        categoryId,
-        idDocumentType,
-        idDocumentNumber,
-        photo,
-        idDocument,
-      }),
-    });
-    if (!res.ok) {
-      const j = await res.json().catch(() => ({}));
-      setErr(j.error ?? "Échec de l'enregistrement.");
-      setBusy(false);
-      return;
-    }
-    const json = await res.json();
-    router.push(`/event/${eventId}/registrations/${initial?.id ?? json.registration.id}`);
-  }
+  const photoFlow = useCropFlow(ID_PHOTO_REQUIREMENT, "Recadrer la photo", (file) =>
+    uploadReg("photo", file, setPhoto),
+  );
+
+  // Motif C + D : les `issues` rattachées à un champ s'affichent sous ce champ, le reste en toast.
+  // Pas de toast de succès : la fiche de l'inscription s'affiche.
+  const save = useAsyncAction(
+    async (): Promise<{ id?: string; fieldErrors?: FieldErrors }> => {
+      const url = initial
+        ? `/api/org/${orgId}/events/${eventId}/registrations/${initial.id}`
+        : `/api/org/${orgId}/events/${eventId}/registrations`;
+      const res = await fetch(url, {
+        method: initial ? "PATCH" : "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          firstName,
+          lastName,
+          email,
+          structure,
+          categoryId,
+          idDocumentType,
+          idDocumentNumber,
+          photo,
+          idDocument,
+        }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          issues?: { path?: (string | number)[] }[];
+        };
+        if (j.error === "ALREADY_REGISTERED") {
+          throw new ActionError("Cette personne est déjà inscrite à cet événement.");
+        }
+        const errors: FieldErrors = {};
+        for (const issue of j.issues ?? []) {
+          const field = issue.path?.[0];
+          if (typeof field === "string" && FIELD_NAMES.includes(field)) {
+            errors[field as FieldName] = "Valeur invalide.";
+          }
+        }
+        if (Object.keys(errors).length > 0) return { fieldErrors: errors };
+        throw new ActionError("Échec de l'enregistrement.");
+      }
+      const json = await res.json();
+      return { id: initial?.id ?? json.registration.id };
+    },
+    {
+      onSuccess: (result) => {
+        if (result.fieldErrors) {
+          setFieldErrors(result.fieldErrors);
+          return;
+        }
+        setNavigating(true);
+        router.push(`/event/${eventId}/registrations/${result.id}`);
+      },
+    },
+  );
+  const busy = save.pending || navigating;
 
   return (
-    <form onSubmit={submit} className="max-w-2xl space-y-4">
-      {err && (
-        <Alert tone="err">
-          <Icon name="alert-triangle" size={16} /> {err}
-        </Alert>
-      )}
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        setFieldErrors({});
+        void save.run();
+      }}
+      className="max-w-2xl space-y-4"
+    >
       <Card>
         <div className="px-6">
           <FormSection title="Identité">
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Input label="Prénom" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
-                <Input label="Nom" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+                <Input label="Prénom" value={firstName} error={fieldErrors.firstName} onChange={(e) => setFirstName(e.target.value)} required />
+                <Input label="Nom" value={lastName} error={fieldErrors.lastName} onChange={(e) => setLastName(e.target.value)} required />
               </div>
-              <Input label="Adresse e-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Input
+                label="Adresse e-mail"
+                type="email"
+                value={email}
+                error={fieldErrors.email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
               <Input
                 label="Structure / organisation"
                 value={structure}
+                error={fieldErrors.structure}
                 onChange={(e) => setStructure(e.target.value)}
                 required
               />
@@ -157,6 +203,7 @@ export function RegistrationForm({
                 <Input
                   label="Numéro de pièce"
                   value={idDocumentNumber}
+                  error={fieldErrors.idDocumentNumber}
                   onChange={(e) => setIdDocumentNumber(e.target.value)}
                   required
                 />
@@ -166,15 +213,18 @@ export function RegistrationForm({
                 storageKey={photo}
                 accept="image/jpeg,image/png,image/webp"
                 uploading={uploading === "photo"}
-                onUpload={(files) => uploadReg("photo", files, setPhoto)}
+                onUpload={(files) => photoFlow.choose(files[0])}
                 onClear={() => setPhoto(null)}
+                above={<IdPhotoRules />}
+                onRecrop={photo ? () => photoFlow.recrop(`/api/files/${photo}`) : undefined}
+                below={photoFlow.cropper}
               />
               <RegFileField
                 label="Pièce d'identité"
                 storageKey={idDocument}
                 accept="image/jpeg,image/png,image/webp,application/pdf"
                 uploading={uploading === "document"}
-                onUpload={(files) => uploadReg("document", files, setIdDocument)}
+                onUpload={(files) => uploadReg("document", files[0], setIdDocument)}
                 onClear={() => setIdDocument(null)}
               />
             </div>
@@ -183,16 +233,8 @@ export function RegistrationForm({
       </Card>
 
       <div className="flex justify-end">
-        <Button type="submit" className="flex items-center justify-center gap-2" disabled={busy}>
-          {busy ? (
-            <>
-              <Spinner size={16} /> Enregistrement…
-            </>
-          ) : initial ? (
-            "Mettre à jour"
-          ) : (
-            "Créer l'inscription"
-          )}
+        <Button type="submit" loading={busy}>
+          {initial ? "Mettre à jour" : "Créer l'inscription"}
         </Button>
       </div>
     </form>
@@ -206,6 +248,9 @@ function RegFileField({
   uploading,
   onUpload,
   onClear,
+  above,
+  below,
+  onRecrop,
 }: {
   label: string;
   storageKey: string | null;
@@ -213,11 +258,15 @@ function RegFileField({
   uploading: boolean;
   onUpload: (files: FileList) => void;
   onClear: () => void;
+  above?: ReactNode;
+  below?: ReactNode;
+  onRecrop?: () => void;
 }) {
   const isPdf = accept.includes("pdf");
   return (
     <div className="space-y-2">
       <span className="block text-sm font-medium text-slate-700">{label}</span>
+      {above}
       {storageKey ? (
         <FileBox
           icon="file"
@@ -225,9 +274,16 @@ function RegFileField({
           title={label}
           subtitle={storageKey}
           action={
-            <Button type="button" variant="secondary" onClick={onClear}>
-              Retirer
-            </Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              {onRecrop ? (
+                <Button type="button" variant="secondary" onClick={onRecrop} disabled={uploading}>
+                  Recadrer
+                </Button>
+              ) : null}
+              <Button type="button" variant="secondary" onClick={onClear}>
+                Retirer
+              </Button>
+            </div>
           }
         />
       ) : (
@@ -238,6 +294,7 @@ function RegFileField({
           subtitle="5 Mo max"
         />
       )}
+      {below}
     </div>
   );
 }

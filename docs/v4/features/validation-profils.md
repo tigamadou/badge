@@ -45,7 +45,8 @@ l'historique complet est conservé.
 Le catalogue alimente le rejet de profil (portée `PROFILE`/`BOTH`) **et** le rejet
 d'inscription (portée `REGISTRATION`/`BOTH`). Le libellé est **figé** sur
 l'enregistrement au moment de la décision — archiver un motif ne réécrit pas
-l'historique.
+l'historique. Libellé, portée et ordre se modifient après coup dans une modale
+(« Modifier ») ; l'archivage passe par une modale de confirmation.
 
 ## Gate d'inscription et gel
 
@@ -85,9 +86,45 @@ Toutes les décisions sont journalisées (`PROFILE_APPROVED`, `PROFILE_REJECTED`
 ## Écrans
 
 - **Plateforme** : `/platform/profiles` (file), `/platform/profiles/[userId]`
-  (décision + historique), onglet « Motifs de rejet » dans `/platform/settings`.
+  (décision + historique), onglet « Motifs de rejet » de `/platform/settings` (`?tab=reasons`).
 - **Participant** : `/account/profile` (bandeau de statut, historique),
   détail d'inscription (alerte de gel).
 - **Organisation** : détail d'inscription (photo, ligne « Identité » portant l'état de
   vérification plateforme, bouton Approuver désactivé si profil non validé, rejet via le
   catalogue). La pièce d'identité elle-même n'est jamais affichée à l'organisation.
+
+## Photo d'identité
+
+La photo de profil et la photo d'une inscription sont des photos d'identité : ratio **7:9**
+(35 × 45 mm), minimum **210 × 270 px** (`ID_PHOTO_REQUIREMENT` dans
+`src/lib/badge-templates/image-frames.ts`).
+
+- **Chemins contrôlés côté serveur** : envoi du compte (`POST /api/account/upload?kind=photo`),
+  envoi par l'admin d'évènement (`POST …/events/[eventId]/upload`), route historique
+  `POST /api/upload`, `PUT /api/account/profile` et `PATCH …/registrations/[regId]` (snapshot).
+  La clé de photo doit être sous `profile/<userId>/` (compte), ou `events/<eventId>/` / `profile/<userId de l'inscrit>/` (snapshot), sinon `400 INVALID_IMAGE`. Les deux derniers ne revérifient la photo que si sa clé change : **pas de blocage rétroactif**.
+- **Interface** : l'outil de recadrage 7:9 s'ouvre quand l'image n'est pas conforme (bouton
+  « Recadrer » ensuite) ; les règles (fond blanc uni, visage de face et centré, tête nue, photo
+  nette et récente, sans retouche, format et minimum) s'affichent près de l'envoi
+  (`IdPhotoRules`).
+- **Motifs de rejet dédiés** : « Fond non blanc », « Visage non visible ou non centré »,
+  « Photo floue ou sombre », « Couvre-chef ou lunettes de soleil » sont créés par le seed. En
+  production, le staff les ajoute dans les paramètres plateforme (catalogue de motifs, portée
+  `PROFILE`).
+
+## Photo validée comme avatar
+
+La photo de la **dernière soumission `APPROVED`** (et non `User.photo`) remplace les
+initiales dans l'en-tête des espaces `/account`, `/platform`, `/org/[orgId]` et
+`/event/[eventId]` (gabarits opérateur, imprimeur et lecteur compris). Une nouvelle
+soumission en attente ou rejetée ne change pas l'avatar : l'ancienne photo approuvée reste
+affichée.
+
+- Helper serveur `getApprovedPhotoUrl(userId)` (`src/lib/approved-photo.ts`) : renvoie
+  `/api/files/<clé>` ou `null`. Appelé une fois par `layout.tsx` d'espace, après les
+  contrôles d'accès, et passé à la prop `photoUrl` des gabarits.
+- Composant client `UserAvatar` : affiche la photo en cercle (`object-cover`) et revient
+  aux initiales s'il n'y a pas de soumission approuvée ou si l'image échoue (`onError`,
+  ou échec détecté avant l'hydratation).
+- Les photos de profil restent servies publiquement par `/api/files` ; voir la
+  [spec 27](../specs/2026-10-24-27-v4-avatar-photo-validee.md) pour ce choix.

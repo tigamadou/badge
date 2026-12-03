@@ -1,5 +1,8 @@
 "use client";
 
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { PAGE_SIZE_OPTIONS, withListParams } from "@/lib/list-query";
+
 interface PaginationProps {
   page: number;
   totalPages: number;
@@ -7,9 +10,8 @@ interface PaginationProps {
   pageSize: number;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
+  pageSizeOptions?: number[];
 }
-
-const PAGE_SIZE_OPTIONS = [10, 20, 30, 50];
 
 function getPageNumbers(page: number, totalPages: number): (number | "...")[] {
   if (totalPages <= 5) {
@@ -50,6 +52,7 @@ export function Pagination({
   pageSize,
   onPageChange,
   onPageSizeChange,
+  pageSizeOptions = PAGE_SIZE_OPTIONS,
 }: PaginationProps) {
   if (total === 0) return null;
 
@@ -71,7 +74,7 @@ export function Pagination({
           className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${
             page <= 1
               ? "opacity-50 cursor-not-allowed text-slate-600"
-              : "text-slate-600 hover:bg-slate-100 cursor-pointer"
+              : "text-slate-600 hover:bg-mist cursor-pointer"
           }`}
           aria-label="Page précédente"
         >
@@ -91,10 +94,10 @@ export function Pagination({
             <button
               key={p}
               onClick={() => onPageChange(p)}
-              className={`px-3 py-1.5 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${
+              className={`px-3 py-1.5 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy ${
                 p === page
-                  ? "bg-green-600 text-white cursor-pointer"
-                  : "text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  ? "bg-navy text-white cursor-pointer"
+                  : "text-slate-600 hover:bg-mist cursor-pointer"
               }`}
               aria-current={p === page ? "page" : undefined}
             >
@@ -110,7 +113,7 @@ export function Pagination({
           className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${
             page >= totalPages
               ? "opacity-50 cursor-not-allowed text-slate-600"
-              : "text-slate-600 hover:bg-slate-100 cursor-pointer"
+              : "text-slate-600 hover:bg-mist cursor-pointer"
           }`}
           aria-label="Page suivante"
         >
@@ -123,10 +126,10 @@ export function Pagination({
         <select
           value={pageSize}
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+          className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-navy focus:border-transparent"
           aria-label="Nombre de résultats par page"
         >
-          {PAGE_SIZE_OPTIONS.map((size) => (
+          {pageSizeOptions.map((size) => (
             <option key={size} value={size}>
               {size} par page
             </option>
@@ -134,5 +137,31 @@ export function Pagination({
         </select>
       </div>
     </div>
+  );
+}
+
+interface UrlPaginationProps {
+  page: number;
+  totalPages: number;
+  total: number;
+  pageSize: number;
+  pageSizeOptions?: number[];
+}
+
+// Pagination pilotee par l'URL (page / pageSize), pour les listes rendues cote serveur.
+export function UrlPagination(props: UrlPaginationProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const go = (patch: { page?: number; pageSize?: number }) =>
+    router.push(`${pathname}?${withListParams(searchParams.toString(), patch)}`);
+
+  return (
+    <Pagination
+      {...props}
+      onPageChange={(page) => go({ page })}
+      onPageSizeChange={(pageSize) => go({ pageSize, page: 1 })}
+    />
   );
 }

@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { FormSection } from "@/components/ui/FormControls";
 import { DocumentPreview } from "@/components/ui/DocumentPreview";
-import { Alert, Spinner } from "@/components/ui/Feedback";
-import { Icon } from "@/components/ui/Icon";
+import { useCropFlow } from "@/components/ui/ImageCropper";
+import { IdPhotoRules } from "@/components/account/IdPhotoRules";
+import { ID_PHOTO_REQUIREMENT } from "@/lib/badge-templates/image-frames";
+import { toastApiError, toastSuccess } from "@/lib/toast";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 type Props = {
   initial: {
@@ -33,48 +36,53 @@ export default function ProfileForm({ initial, redirectTo }: Props) {
   const [idDocumentType, setIdDocumentType] = useState(initial.idDocumentType ?? "CNI");
   const [idDocumentNumber, setIdDocumentNumber] = useState(initial.idDocumentNumber ?? "");
   const [idDocument, setIdDocument] = useState(initial.idDocument ?? "");
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [navigating, setNavigating] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState(false);
 
+  // Motif F : « Envoi en cours… » sert de loader, la prévisualisation affiche le succès ;
+  // seule l'erreur donne un toast.
   async function uploadFile(file: File, kind: "photo" | "document"): Promise<string | null> {
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await fetch(`/api/account/upload?kind=${kind}`, { method: "POST", body: fd });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(data?.error ?? "Erreur d'upload.");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/account/upload?kind=${kind}`, { method: "POST", body: fd });
+      if (!res.ok) throw res;
+      const data = await res.json();
+      return data.storageKey as string;
+    } catch (err) {
+      await toastApiError(err, "Erreur d'upload.");
       return null;
     }
-    return data.storageKey as string;
   }
 
-  async function handlePhoto(e: ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    setError(null);
+  async function uploadPhoto(file: File) {
     setUploadingPhoto(true);
-    const key = await uploadFile(f, "photo");
+    const key = await uploadFile(file, "photo");
     setUploadingPhoto(false);
     if (key) setPhoto(key);
+  }
+  const photoFlow = useCropFlow(ID_PHOTO_REQUIREMENT, "Recadrer la photo", uploadPhoto);
+
+  async function handlePhoto(e: ChangeEvent<HTMLInputElement>) {
+    const input = e.target;
+    const f = input.files?.[0];
+    await photoFlow.choose(f);
+    // Permet de rechoisir le meme fichier apres un refus.
+    input.value = "";
   }
 
   async function handleDoc(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
-    setError(null);
     setUploadingDoc(true);
     const key = await uploadFile(f, "document");
     setUploadingDoc(false);
     if (key) setIdDocument(key);
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSaving(true);
-    try {
+  const save = useAsyncAction(
+    async () => {
       // On omet les chaines vides : le Zod schema cote API exige min(1) et
       // refuserait sinon. Cela permet une sauvegarde partielle (ex : avant
       // d'avoir upload la photo).
@@ -92,30 +100,32 @@ export default function ProfileForm({ initial, redirectTo }: Props) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data?.error ?? "Erreur de mise à jour.");
-        return;
-      }
-      if (redirectTo) router.push(redirectTo);
-      else router.refresh();
-    } catch {
-      setError("Erreur réseau, réessayez.");
-    } finally {
-      setSaving(false);
-    }
-  }
+      if (!res.ok) throw res;
+    },
+    {
+      error: "Erreur de mise à jour.",
+      // Avec redirectTo, la page d'arrivée montre le résultat : pas de toast.
+      onSuccess: () => {
+        if (redirectTo) {
+          setNavigating(true);
+          router.push(redirectTo);
+        } else {
+          toastSuccess("Profil enregistré.");
+          router.refresh();
+        }
+      },
+    },
+  );
+  const saving = save.pending || navigating;
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-xl border border-slate-200 bg-white px-6">
-      {error && (
-        <div className="pt-6">
-          <Alert tone="err">
-            <Icon name="alert-triangle" size={16} /> {error}
-          </Alert>
-        </div>
-      )}
-
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save.run();
+      }}
+      className="rounded-xl border border-slate-200 bg-white px-6"
+    >
       <FormSection title="Identité" description="Ces informations figureront sur votre badge.">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Input label="Prénom" type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
@@ -130,10 +140,19 @@ export default function ProfileForm({ initial, redirectTo }: Props) {
         />
       </FormSection>
 
-      <FormSection title="Photo" description="JPEG, PNG ou WebP — 5 Mo maximum.">
+      <FormSection title="Photo" description="JPEG, PNG ou WebP — 5 Mo maximum — format photo d'identité 7:9.">
+        <IdPhotoRules />
         {photo ? (
           <div className="mb-3 space-y-1">
             <DocumentPreview storageKey={photo} label="Photo enregistrée" />
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={uploadingPhoto}
+              onClick={() => photoFlow.recrop(`/api/files/${photo}`)}
+            >
+              Recadrer
+            </Button>
             {uploadingPhoto && <p className="text-xs text-slate-500">Envoi en cours…</p>}
           </div>
         ) : null}
@@ -142,9 +161,10 @@ export default function ProfileForm({ initial, redirectTo }: Props) {
           accept="image/jpeg,image/png,image/webp"
           onChange={handlePhoto}
           disabled={uploadingPhoto}
-          className="block text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+          className="block text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-mist file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-navy hover:file:bg-line"
         />
         {uploadingPhoto && <p className="mt-1 text-xs text-slate-500">Envoi en cours…</p>}
+        {photoFlow.cropper}
       </FormSection>
 
       <div className="pt-4 text-xs text-slate-500">
@@ -158,7 +178,7 @@ export default function ProfileForm({ initial, redirectTo }: Props) {
             <select
               value={idDocumentType}
               onChange={(e) => setIdDocumentType(e.target.value)}
-              className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy"
               required
             >
               {ID_DOC_TYPES.map((t) => (
@@ -187,24 +207,14 @@ export default function ProfileForm({ initial, redirectTo }: Props) {
           accept="image/jpeg,image/png,image/webp,application/pdf"
           onChange={handleDoc}
           disabled={uploadingDoc}
-          className="block text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+          className="block text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-mist file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-navy hover:file:bg-line"
         />
         {uploadingDoc && <p className="mt-1 text-xs text-slate-500">Envoi en cours…</p>}
       </FormSection>
 
       <div className="flex justify-end py-6">
-        <Button
-          type="submit"
-          className="flex items-center justify-center gap-2"
-          disabled={saving || uploadingPhoto || uploadingDoc}
-        >
-          {saving ? (
-            <>
-              <Spinner size={16} /> Enregistrement…
-            </>
-          ) : (
-            "Enregistrer"
-          )}
+        <Button type="submit" loading={saving} disabled={uploadingPhoto || uploadingDoc}>
+          Enregistrer
         </Button>
       </div>
     </form>

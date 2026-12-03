@@ -3,12 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { withEventAuth } from "@/lib/with-event-auth";
 import { logActivity } from "@/lib/activity-log";
 import { sendStatusNotification } from "@/lib/mail";
+import { notifyRegistrationDecision } from "@/lib/notifications/triggers";
 
 type Params = { orgId: string; eventId: string; regId: string };
 
-// ADR 2026-06-01 (v2-14 Task 3) : OPERATOR autorise sur `registration.approve` par la matrice.
-// Auparavant `minRole: "ADMIN"` -- divergent de la spec espace-evenement (critere #2).
-export const POST = withEventAuth({ minRole: "OPERATOR" }, async (req, { orgId, eventId, session }, extra) => {
+export const POST = withEventAuth({ permission: "registration.approve" }, async (req, { orgId, eventId, session }, extra) => {
   const { regId } = (await extra.params) as Params;
   const existing = await prisma.registration.findUnique({ where: { id: regId } });
   if (!existing || existing.eventId !== eventId) {
@@ -45,6 +44,8 @@ export const POST = withEventAuth({ minRole: "OPERATOR" }, async (req, { orgId, 
     targetId: regId,
     req,
   });
+
+  await notifyRegistrationDecision(regId, session.user.id, "APPROVED");
 
   try {
     await sendStatusNotification(regId);

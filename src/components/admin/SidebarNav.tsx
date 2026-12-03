@@ -3,6 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "../ui/Icon";
+import {
+  SIDEBAR_COUNT,
+  SIDEBAR_GROUP,
+  SIDEBAR_LINK,
+  SIDEBAR_LINK_ACTIVE,
+} from "../layout/sidebar-classes";
 
 export type { IconName };
 
@@ -11,6 +17,8 @@ export type NavLink = {
   label: string;
   icon: IconName;
   exact?: boolean;
+  // Pastille à droite du libellé quand le compteur est positif (ex. commandes en attente).
+  count?: number;
 };
 export type NavGroup = { group: string };
 export type NavEntry = NavLink | NavGroup;
@@ -22,33 +30,36 @@ function isActive(pathname: string, link: NavLink): boolean {
 
 export function SidebarNav({ items }: { items: NavEntry[] }) {
   const pathname = usePathname();
+  // Une seule entrée active : la plus spécifique (ex. « Poste sur place » sous « Impression »).
+  const links = items.filter((i): i is NavLink => !("group" in i));
+  const activeHref = links
+    .filter((l) => isActive(pathname, l))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <nav className="flex flex-1 flex-col gap-1">
       {items.map((item, i) => {
         if ("group" in item) {
           return (
-            <div
-              key={`g-${i}`}
-              className="px-2.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/45"
-            >
+            <div key={`g-${i}`} className={SIDEBAR_GROUP}>
               {item.group}
             </div>
           );
         }
-        const active = isActive(pathname, item);
+        const active = item.href === activeHref;
         return (
           <Link
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-2.5 rounded-lg border-l-2 px-2.5 py-2 text-sm transition-colors ${
-              active
-                ? "border-green-400 bg-green-500/15 font-medium text-green-400"
-                : "border-transparent text-slate-300 hover:bg-white/10 hover:text-white"
-            }`}
+            className={active ? SIDEBAR_LINK_ACTIVE : SIDEBAR_LINK}
           >
             <Icon name={item.icon} size={18} className="shrink-0" />
-            {item.label}
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {item.count !== undefined && item.count > 0 ? (
+              <span aria-label={`${item.count} en attente`} className={SIDEBAR_COUNT}>
+                {item.count}
+              </span>
+            ) : null}
           </Link>
         );
       })}

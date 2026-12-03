@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHead, CardBody } from "@/components/ui/Card";
 import { Switch } from "@/components/ui/FormControls";
-import { Alert, Spinner } from "@/components/ui/Feedback";
+import { Alert } from "@/components/ui/Feedback";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 export type PublicSettings = {
   smtpHost: string;
@@ -21,14 +22,19 @@ export type PublicSettings = {
 };
 
 export function PlatformSettingsForm({
+  section,
   initial,
+  canEdit = false,
   canEditSecrets = false,
 }: {
+  /** Onglet de /platform/settings : seul le bloc de la section est rendu et enregistre. */
+  section: "smtp" | "recaptcha";
   initial: PublicSettings;
+  /** Clé `settings.update` : sans elle, le formulaire est en lecture seule (aucun bouton d'enregistrement). */
+  canEdit?: boolean;
   /**
-   * ADR 2026-06-01 : smtpPassword et recaptchaSecretKey sont editables uniquement
-   * par SUPER_ADMIN. Pour les autres roles staff, les champs sont desactives et
-   * un avertissement est affiche.
+   * ADR 2026-06-01 : smtpPassword et recaptchaSecretKey relèvent de `settings.secrets.update`.
+   * Sans elle, les champs sont désactivés et un avertissement est affiché.
    */
   canEditSecrets?: boolean;
 }) {
@@ -45,53 +51,59 @@ export function PlatformSettingsForm({
     recaptchaSecretKey: "",
   });
   const [showSecrets, setShowSecrets] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
-  async function save() {
-    setBusy(true);
-    setMsg(null);
-    const payload: Record<string, unknown> = {
-      smtpHost: form.smtpHost,
-      smtpPort: Number(form.smtpPort) || 587,
-      smtpFrom: form.smtpFrom,
-      smtpUser: form.smtpUser,
-      smtpSecure: form.smtpSecure,
-      recaptchaEnabled: form.recaptchaEnabled,
-      recaptchaSiteKey: form.recaptchaSiteKey,
-    };
+  const save = useAsyncAction(
+    async () => {
+    // Le PATCH est partiel : chaque onglet n'envoie que ses propres champs.
+    const payload: Record<string, unknown> =
+      section === "smtp"
+        ? {
+            smtpHost: form.smtpHost,
+            smtpPort: Number(form.smtpPort) || 587,
+            smtpFrom: form.smtpFrom,
+            smtpUser: form.smtpUser,
+            smtpSecure: form.smtpSecure,
+          }
+        : {
+            recaptchaEnabled: form.recaptchaEnabled,
+            recaptchaSiteKey: form.recaptchaSiteKey,
+          };
     // Champs secrets : on n'envoie que si l'admin a saisi une nouvelle valeur,
     // pour conserver l'ancienne valeur cote serveur.
-    if (form.smtpPassword) payload.smtpPassword = form.smtpPassword;
-    if (form.recaptchaSecretKey) payload.recaptchaSecretKey = form.recaptchaSecretKey;
+    if (section === "smtp" && form.smtpPassword) payload.smtpPassword = form.smtpPassword;
+    if (section === "recaptcha" && form.recaptchaSecretKey) payload.recaptchaSecretKey = form.recaptchaSecretKey;
 
     const res = await fetch("/api/platform/settings", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
     });
-    setBusy(false);
-    if (res.ok) {
-      setMsg("Paramètres enregistrés.");
-      // Reset les champs secrets pour eviter de re-soumettre la meme valeur.
-      setForm((f) => ({ ...f, smtpPassword: "", recaptchaSecretKey: "" }));
-      router.refresh();
-    } else {
-      const body = await res.json().catch(() => ({}));
-      setMsg(`Échec de l'enregistrement (${res.status}). ${body.error ?? ""}`.trim());
-    }
-  }
+    if (!res.ok) throw res;
+    },
+    {
+      success: "Paramètres enregistrés.",
+      error: "Échec de l'enregistrement des paramètres.",
+      onSuccess: () => {
+        // Reset les champs secrets pour eviter de re-soumettre la meme valeur.
+        setForm((f) => ({ ...f, smtpPassword: "", recaptchaSecretKey: "" }));
+        router.refresh();
+      },
+    },
+  );
 
   return (
-    <div className="max-w-2xl space-y-4">
-      {!canEditSecrets && (
+    <fieldset disabled={!canEdit} className="m-0 min-w-0 max-w-2xl space-y-4 border-0 p-0">
+      {!canEdit && (
+        <Alert tone="info">Ces paramètres sont affichés en lecture seule : vous n&apos;avez pas le droit de les modifier.</Alert>
+      )}
+      {canEdit && !canEditSecrets && (
         <Alert tone="warn">
-          Les champs <strong>Mot de passe SMTP</strong> et <strong>Secret key reCAPTCHA</strong> sont réservés au rôle
-          SUPER_ADMIN. Vous pouvez modifier les autres paramètres normalement.
+          Le champ <strong>{section === "smtp" ? "Mot de passe SMTP" : "Secret key reCAPTCHA"}</strong> est réservé
+          au super administrateur. Vous pouvez modifier les autres paramètres normalement.
         </Alert>
       )}
-      {msg && <Alert tone="info">{msg}</Alert>}
 
+      {section === "smtp" && (
       <Card>
         <CardHead title="Serveur SMTP" subtitle="Configuration d'envoi des e-mails de la plateforme." />
         <CardBody className="space-y-4">
@@ -102,16 +114,18 @@ export function PlatformSettingsForm({
           <Input label="Expéditeur (From)" type="email" value={form.smtpFrom} onChange={(e) => setForm((f) => ({ ...f, smtpFrom: e.target.value }))} />
           <Input label="Utilisateur SMTP" value={form.smtpUser} onChange={(e) => setForm((f) => ({ ...f, smtpUser: e.target.value }))} />
           <Input
-            label={`Mot de passe SMTP ${initial.smtpPasswordSet ? "(rempli — saisir pour remplacer)" : ""}${canEditSecrets ? "" : " (réservé SUPER_ADMIN)"}`}
+            label={`Mot de passe SMTP ${initial.smtpPasswordSet ? "(rempli — saisir pour remplacer)" : ""}${canEditSecrets ? "" : " (réservé au super administrateur)"}`}
             type={showSecrets ? "text" : "password"}
             value={form.smtpPassword}
             onChange={(e) => setForm((f) => ({ ...f, smtpPassword: e.target.value }))}
-            disabled={!canEditSecrets}
+            disabled={!canEdit || !canEditSecrets}
           />
           <Switch checked={form.smtpSecure} onChange={(v) => setForm((f) => ({ ...f, smtpSecure: v }))} label="TLS (connexion sécurisée)" />
         </CardBody>
       </Card>
+      )}
 
+      {section === "recaptcha" && (
       <Card>
         <CardHead title="reCAPTCHA" subtitle="Protection anti-spam des formulaires publics." />
         <CardBody className="space-y-4">
@@ -122,28 +136,25 @@ export function PlatformSettingsForm({
           />
           <Input label="Site key" value={form.recaptchaSiteKey} onChange={(e) => setForm((f) => ({ ...f, recaptchaSiteKey: e.target.value }))} />
           <Input
-            label={`Secret key ${initial.recaptchaSecretKeySet ? "(rempli — saisir pour remplacer)" : ""}${canEditSecrets ? "" : " (réservé SUPER_ADMIN)"}`}
+            label={`Secret key ${initial.recaptchaSecretKeySet ? "(rempli — saisir pour remplacer)" : ""}${canEditSecrets ? "" : " (réservé au super administrateur)"}`}
             type={showSecrets ? "text" : "password"}
             value={form.recaptchaSecretKey}
             onChange={(e) => setForm((f) => ({ ...f, recaptchaSecretKey: e.target.value }))}
-            disabled={!canEditSecrets}
+            disabled={!canEdit || !canEditSecrets}
           />
         </CardBody>
       </Card>
+      )}
 
       <Switch checked={showSecrets} onChange={setShowSecrets} label="Afficher les valeurs masquées pendant la saisie" />
 
-      <div className="flex justify-end">
-        <Button onClick={save} className="flex items-center justify-center gap-2" disabled={busy}>
-          {busy ? (
-            <>
-              <Spinner size={16} /> Enregistrement…
-            </>
-          ) : (
-            "Enregistrer les paramètres"
-          )}
-        </Button>
-      </div>
-    </div>
+      {canEdit && (
+        <div className="flex justify-end">
+          <Button onClick={save.run} loading={save.pending}>
+            Enregistrer les paramètres
+          </Button>
+        </div>
+      )}
+    </fieldset>
   );
 }

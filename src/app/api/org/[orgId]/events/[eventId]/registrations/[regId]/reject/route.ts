@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { withEventAuth } from "@/lib/with-event-auth";
 import { logActivity } from "@/lib/activity-log";
 import { sendStatusNotification } from "@/lib/mail";
+import { notifyRegistrationDecision } from "@/lib/notifications/triggers";
 
 type Params = { orgId: string; eventId: string; regId: string };
 
@@ -14,8 +15,8 @@ const schema = z.object({
   details: z.string().max(2000).optional(),
 });
 
-// ADR 2026-06-01 (v2-14 Task 3) : OPERATOR autorise sur `registration.reject` par la matrice.
-export const POST = withEventAuth({ minRole: "OPERATOR" }, async (req, { orgId, eventId, session }, extra) => {
+// Le refus partage la permission `registration.approve`.
+export const POST = withEventAuth({ permission: "registration.approve" }, async (req, { orgId, eventId, session }, extra) => {
   const { regId } = (await extra.params) as Params;
   const json = await req.json().catch(() => null);
   const parsed = schema.safeParse(json);
@@ -26,6 +27,10 @@ export const POST = withEventAuth({ minRole: "OPERATOR" }, async (req, { orgId, 
   const existing = await prisma.registration.findUnique({ where: { id: regId } });
   if (!existing || existing.eventId !== eventId) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+  // Un badge imprime est physiquement distribue : le rejet n'a plus de sens.
+  if (existing.badgePrinted) {
+    return NextResponse.json({ error: "BADGE_ALREADY_PRINTED" }, { status: 409 });
   }
 
   const reason = await prisma.rejectionReason.findFirst({
@@ -59,6 +64,8 @@ export const POST = withEventAuth({ minRole: "OPERATOR" }, async (req, { orgId, 
     details: { reason: reason.label, hasDetails: !!parsed.data.details },
     req,
   });
+
+  await notifyRegistrationDecision(regId, session.user.id, "REJECTED");
 
   try {
     await sendStatusNotification(regId);

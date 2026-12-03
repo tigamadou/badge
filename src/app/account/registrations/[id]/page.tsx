@@ -11,6 +11,10 @@ import { KeyValue } from "@/components/ui/JournalBlocks";
 import { Icon } from "@/components/ui/Icon";
 import { DocumentPreview } from "@/components/ui/DocumentPreview";
 import ResubmitButton from "./ResubmitButton";
+import { generateQRCodeDataURL } from "@/lib/qrcode";
+import { registrationVerifyUrl } from "@/lib/registration-qr";
+import { buildBaseUrl } from "@/lib/mail-helpers";
+import { EventCover, eventCoverUrl } from "@/components/event/EventCover";
 
 function formatDate(d: Date): string {
   return new Intl.DateTimeFormat("fr-FR", {
@@ -36,6 +40,7 @@ export default async function RegistrationDetailPage({
       userId: true,
       user: { select: { profileStatus: true } },
       status: true,
+      categoryId: true,
       badgePrinted: true,
       badgePrintedAt: true,
       rejectionReason: true,
@@ -50,7 +55,15 @@ export default async function RegistrationDetailPage({
       snapshotIdDocument: true,
       snapshotIdDocumentType: true,
       snapshotIdDocumentNumber: true,
-      event: { select: { title: true, date: true, location: true } },
+      event: {
+        select: {
+          title: true,
+          date: true,
+          location: true,
+          banner: true,
+          categories: { select: { id: true, name: true, color: true }, orderBy: { number: "asc" } },
+        },
+      },
       category: { select: { name: true, color: true } },
     },
   });
@@ -60,14 +73,29 @@ export default async function RegistrationDetailPage({
     redirect("/account");
   }
 
+  const welcomeQr =
+    registration.status === "APPROVED"
+      ? await generateQRCodeDataURL(
+          registrationVerifyUrl(
+            buildBaseUrl({ BASE_URL: process.env.BASE_URL, NEXTAUTH_URL: process.env.NEXTAUTH_URL }),
+            registration.id,
+          ),
+        )
+      : null;
+
   return (
     <div className="space-y-6">
+      <EventCover
+        bannerUrl={eventCoverUrl(registration.event.banner)}
+        title={registration.event.title}
+        variant="hero"
+      />
       <div>
-        <Link href="/account" className="inline-flex items-center gap-1 text-sm text-green-600 hover:underline">
+        <Link href="/account" className="inline-flex items-center gap-1 text-sm text-navy hover:underline">
           <Icon name="arrow-left" size={14} /> Retour
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold text-slate-900">{registration.event.title}</h1>
+          <h1 className="text-2xl font-bold text-navy">{registration.event.title}</h1>
           <StatusBadge status={registration.status} />
         </div>
         <p className="text-sm text-slate-600">
@@ -82,7 +110,7 @@ export default async function RegistrationDetailPage({
             <p className="mt-1 text-[13px]">
               Vos pièces sont en cours de vérification par la plateforme. Votre inscription sera examinée
               par l&apos;organisateur une fois cette vérification terminée.{" "}
-              <Link href="/account/profile" className="text-green-700 underline">
+              <Link href="/account/profile" className="text-navy underline">
                 Voir mon profil
               </Link>
             </p>
@@ -94,6 +122,18 @@ export default async function RegistrationDetailPage({
         <Alert tone="success">
           <Icon name="check" size={16} /> Badge imprimé le {formatDate(registration.badgePrintedAt!)}.
         </Alert>
+      )}
+
+      {welcomeQr && (
+        <Card>
+          <CardHead title="QR d'accueil" />
+          <CardBody className="flex flex-col items-center gap-2 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={welcomeQr} alt="QR d'accueil" width={200} height={200} />
+            <p className="font-mono text-sm text-slate-900">{registration.id}</p>
+            <p className="text-sm text-slate-600">À présenter à l&apos;accueil, sur votre téléphone ou imprimé.</p>
+          </CardBody>
+        </Card>
       )}
 
       {registration.status === "REJECTED" && (
@@ -111,15 +151,17 @@ export default async function RegistrationDetailPage({
               </div>
             </Alert>
             <p className="text-sm text-slate-600">
-              Vous pouvez corriger les informations de votre profil puis resoumettre votre inscription. Le snapshot
-              soumis sera réécrit avec les valeurs actuelles de votre profil.
+              Vous pouvez corriger les informations de votre profil ou choisir une autre catégorie, puis resoumettre
+              votre inscription. Le snapshot soumis sera réécrit avec les valeurs actuelles de votre profil.
             </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link href="/account/profile" className="text-sm text-green-600 hover:underline">
-                Modifier mon profil
-              </Link>
-              <ResubmitButton registrationId={registration.id} />
-            </div>
+            <Link href="/account/profile" className="inline-block text-sm text-navy hover:underline">
+              Modifier mon profil
+            </Link>
+            <ResubmitButton
+              registrationId={registration.id}
+              currentCategoryId={registration.categoryId}
+              categories={registration.event.categories}
+            />
           </CardBody>
         </Card>
       )}

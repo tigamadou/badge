@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { withStaffAuth } from "@/lib/with-staff-auth";
 import { logActivity } from "@/lib/activity-log";
 import { computeSubscriptionDates } from "@/lib/subscription";
+import { notifySubscriptionChanged } from "@/lib/notifications/triggers";
 
 // La periode est portee par le PLAN : elle pilote les dates de l'abonnement
 // (startDate = maintenant, endDate = +30j / +365j selon plan.period). Le staff
@@ -34,20 +35,22 @@ export const PUT = withStaffAuth<{ orgId: string }>(
     }
     const plan = await prisma.plan.findUnique({
       where: { id: data.planId },
-      select: { id: true, period: true },
+      select: { id: true, name: true, period: true },
     });
     if (!plan) {
       return NextResponse.json({ error: "PLAN_NOT_FOUND" }, { status: 404 });
     }
 
     const existing = await prisma.subscription.findUnique({ where: { orgId } });
-    // Les dates derivent de la periode du plan choisi.
+    // Les dates derivent de la periode du plan choisi (free : essai de 30 jours).
     const { startDate, endDate } = computeSubscriptionDates(plan.period);
     const values = {
       planId: data.planId,
       status: data.status,
       startDate,
       endDate,
+      // Une assignation staff annule tout changement de plan programmé
+      scheduledPlanId: null,
       overrideMaxEvents: data.overrideMaxEvents ?? null,
       overrideMaxParticipantsPerEvent: data.overrideMaxParticipantsPerEvent ?? null,
     };
@@ -66,8 +69,9 @@ export const PUT = withStaffAuth<{ orgId: string }>(
       details: { planId: subscription.planId, status: subscription.status },
       req,
     });
+    await notifySubscriptionChanged(orgId, session.user.id);
 
     return NextResponse.json({ subscription });
   },
-  { minRole: "STAFF_ADMIN" },
+  { permission: "subscriptions.update" },
 );

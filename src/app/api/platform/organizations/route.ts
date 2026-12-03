@@ -2,21 +2,20 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { parseListPage } from "@/lib/list-query";
 import { slugify } from "@/lib/slugify";
 import { withStaffAuth } from "@/lib/with-staff-auth";
 import { logActivity } from "@/lib/activity-log";
+import { computeSubscriptionDates, DEFAULT_PLAN_NAME } from "@/lib/subscription";
 import { sendUserInvitation } from "@/lib/mail";
+import { notifyOrgCreated, notifyOrgMembershipAdded } from "@/lib/notifications/triggers";
 
 export const GET = withStaffAuth(async (req) => {
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q")?.trim() ?? "";
   const archivedParam = searchParams.get("archived");
   const archived = archivedParam === "true";
-  const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10) || 1);
-  const pageSize = Math.min(
-    100,
-    Math.max(1, parseInt(searchParams.get("pageSize") ?? "20", 10) || 20),
-  );
+  const { page, pageSize, skip, take } = parseListPage(searchParams);
 
   const where: Prisma.OrganizationWhereInput = {
     archived,
@@ -46,14 +45,14 @@ export const GET = withStaffAuth(async (req) => {
         },
       },
       orderBy: { name: "asc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+      skip,
+      take,
     }),
     prisma.organization.count({ where }),
   ]);
 
   return NextResponse.json({ organizations, total, page, pageSize });
-});
+}, { permission: "organizations.read" });
 
 // =====================================================
 //  POST /api/platform/organizations - creation organisation + OWNER initial
@@ -166,7 +165,24 @@ export const POST = withStaffAuth(
         data: { userId: owner.id, orgId: org.id, role: "OWNER" },
       });
 
-      return { org, owner, userCreated };
+      // Sans abonnement, l'organisation est bloquee (NO_SUBSCRIPTION) : elle demarre donc
+      // sur le plan par defaut, que le staff pourra changer ensuite.
+      const defaultPlan = await tx.plan.findFirst({
+        where: { name: DEFAULT_PLAN_NAME, archived: false },
+        select: { id: true, name: true, period: true },
+      });
+      const subscription = defaultPlan
+        ? await tx.subscription.create({
+            data: {
+              orgId: org.id,
+              planId: defaultPlan.id,
+              status: "ACTIVE",
+              ...computeSubscriptionDates(defaultPlan.period),
+            },
+          })
+        : null;
+
+      return { org, owner, userCreated, subscription };
     });
 
     await logActivity({
@@ -176,6 +192,25 @@ export const POST = withStaffAuth(
       details: { name, slug: finalSlug },
       req,
     });
+    await notifyOrgCreated(result.org.id, session.user.id);
+    if (result.subscription) {
+      await logActivity({
+        type: "SUBSCRIPTION_CREATED",
+        userId: session.user.id,
+        orgId: result.org.id,
+        targetId: result.subscription.id,
+        details: {
+          planId: result.subscription.planId,
+          status: result.subscription.status,
+          auto: true,
+        },
+        req,
+      });
+    } else {
+      console.warn(
+        `[organizations] plan "${DEFAULT_PLAN_NAME}" introuvable ou archive : l'organisation ${result.org.id} est creee sans abonnement.`,
+      );
+    }
     if (result.userCreated) {
       await logActivity({
         type: "USER_CREATED",
@@ -194,6 +229,13 @@ export const POST = withStaffAuth(
       details: { role: "OWNER" },
       req,
     });
+    await notifyOrgMembershipAdded({
+      userId: result.owner.id,
+      orgId: result.org.id,
+      role: "OWNER",
+      actorId: session.user.id,
+      invitationSent: result.userCreated,
+    });
 
     if (result.userCreated) {
       await sendUserInvitation(result.owner.id, {
@@ -210,5 +252,5 @@ export const POST = withStaffAuth(
       { status: 201 },
     );
   },
-  { minRole: "STAFF_ADMIN" },
+  { permission: "organizations.create" },
 );

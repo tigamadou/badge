@@ -4,11 +4,10 @@ import { prisma } from "@/lib/prisma";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 import { getServerSession } from "next-auth";
+import { makeStaff } from "@/test/factories";
 
 async function asStaff(role: "STAFF_ADMIN" | "STAFF_OBSERVER" = "STAFF_ADMIN") {
-  const u = await prisma.user.create({
-    data: { email: `staff-${role}-${Date.now()}@x`, password: "x", name: "S", isStaff: true, staffRole: role },
-  });
+  const u = await makeStaff(role);
   vi.mocked(getServerSession).mockResolvedValue({
     user: { id: u.id, email: u.email, name: u.name, isStaff: true },
   } as never);
@@ -174,6 +173,43 @@ describe("POST /api/platform/plans — validation, defaults, conflicts", () => {
     const { plan } = await res.json();
     expect(plan.maxEvents).toBeNull();
     expect(plan.maxParticipantsPerEvent).toBeNull();
+  });
+
+  it("creates a plan with a price and logs it", async () => {
+    await asStaff();
+    const { POST } = await import("@/app/api/platform/plans/route");
+    const res = await POST(
+      req("/api/platform/plans", "POST", { name: `priced-${Date.now()}`, price: 15000 }),
+      { params: Promise.resolve({}) },
+    );
+    expect(res.status).toBe(201);
+    const { plan } = await res.json();
+    expect(plan.price).toBe(15000);
+    const log = await prisma.activityLog.findFirst({
+      where: { type: "PLAN_CREATED", targetId: plan.id },
+    });
+    expect((log?.details as { price: number }).price).toBe(15000);
+  });
+
+  it("defaults price to null when omitted", async () => {
+    await asStaff();
+    const { POST } = await import("@/app/api/platform/plans/route");
+    const res = await POST(req("/api/platform/plans", "POST", { name: `noprice-${Date.now()}` }), {
+      params: Promise.resolve({}),
+    });
+    const { plan } = await res.json();
+    expect(plan.price).toBeNull();
+  });
+
+  it("returns 400 VALIDATION for a price below 100", async () => {
+    await asStaff();
+    const { POST } = await import("@/app/api/platform/plans/route");
+    const res = await POST(
+      req("/api/platform/plans", "POST", { name: `lowprice-${Date.now()}`, price: 50 }),
+      { params: Promise.resolve({}) },
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("VALIDATION");
   });
 
   it("returns 409 NAME_TAKEN when the name is already used", async () => {

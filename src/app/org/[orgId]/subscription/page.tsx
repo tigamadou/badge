@@ -1,14 +1,18 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { loadUserContext } from "@/lib/user-context";
-import { hasOrgRole } from "@/lib/auth-helpers";
+import { requireOrgPagePermission } from "@/app/org/[orgId]/_lib/page-access";
+import { memberPermissions } from "@/lib/permissions";
 import { resolveOrgLimits } from "@/lib/subscription";
+import { loadProrataCredit, isRunning, quoteChange, type SubscriptionState } from "@/lib/subscription-changes";
+import type { QuoteView } from "@/components/admin/PlanCatalog";
 import { Card, CardHead, CardBody } from "@/components/ui/Card";
 import { KeyValue } from "@/components/ui/JournalBlocks";
 import { Alert } from "@/components/ui/Feedback";
 import { Icon } from "@/components/ui/Icon";
+import { PlanCatalog } from "@/components/admin/PlanCatalog";
+import { PaymentHistory } from "@/components/admin/PaymentHistory";
+import { PAYMENT_HISTORY_SELECT, toPaymentHistoryItem } from "@/lib/payment-history";
 
 function fmtDate(d: Date | null): string {
   return d ? new Date(d).toLocaleDateString("fr-FR") : "—";
@@ -24,11 +28,7 @@ export default async function OrgSubscriptionPage({
   params: Promise<{ orgId: string }>;
 }) {
   const { orgId } = await params;
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect(`/login?callbackUrl=/org/${orgId}/subscription`);
-  const ctx = await loadUserContext(session.user.id);
-  if (!ctx) redirect("/login");
-  if (!hasOrgRole(ctx, orgId, "MANAGER")) redirect(`/org/${orgId}`);
+  const { ctx } = await requireOrgPagePermission(orgId, "billing.subscription.read", `/org/${orgId}/subscription`);
 
   const org = await prisma.organization.findUnique({
     where: { id: orgId },
@@ -39,7 +39,10 @@ export default async function OrgSubscriptionPage({
           status: true,
           startDate: true,
           endDate: true,
-          plan: { select: { name: true, period: true } },
+          planId: true,
+          scheduledPlanId: true,
+          scheduledPlan: { select: { name: true } },
+          plan: { select: { id: true, name: true, period: true, price: true } },
         },
       },
     },
@@ -48,20 +51,71 @@ export default async function OrgSubscriptionPage({
 
   const limits = await resolveOrgLimits(orgId);
   const sub = org.subscription;
+  const canPay = memberPermissions(ctx, { kind: "org", orgId }).has("billing.subscription.pay");
+
+  const [catalog, payments] = await Promise.all([
+    prisma.plan.findMany({
+      where: { archived: false, price: { not: null } },
+      orderBy: { price: "asc" },
+      select: {
+        id: true,
+        name: true,
+        period: true,
+        price: true,
+        maxEvents: true,
+        maxParticipantsPerEvent: true,
+      },
+    }),
+    prisma.payment.findMany({
+      where: { orgId },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: PAYMENT_HISTORY_SELECT,
+    }),
+  ]);
+
+  const now = new Date();
+  const state: SubscriptionState | null = sub
+    ? {
+        planId: sub.planId,
+        plan: sub.plan,
+        status: sub.status,
+        startDate: sub.startDate,
+        endDate: sub.endDate,
+        scheduledPlanId: sub.scheduledPlanId,
+      }
+    : null;
+  const credit = state && isRunning(state, now) ? await loadProrataCredit(prisma, orgId, state.planId, now) : 0;
+  const quotes: Record<string, QuoteView> = {};
+  for (const plan of catalog) {
+    const q = quoteChange(state, { id: plan.id, name: plan.name, period: plan.period, price: plan.price }, now, credit);
+    quotes[plan.id] = q.allowed
+      ? { allowed: true, mode: q.mode, listPrice: q.listPrice, credit: q.credit, amount: q.amount, daysLeft: q.daysLeft }
+      : {
+          allowed: false,
+          activeUntil: q.activeUntil?.toISOString() ?? null,
+          renewableFrom: q.renewableFrom?.toISOString() ?? null,
+        };
+  }
 
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Abonnement</h1>
+        <h1 className="text-xl font-semibold text-navy">Abonnement</h1>
         <p className="mt-0.5 text-sm text-slate-400">
-          Plan et limites de votre organisation (lecture seule — géré par la plateforme)
+          Plan, limites et paiements de votre organisation
         </p>
       </div>
 
       {!limits.active && (
         <Alert tone="warn">
-          <Icon name="alert-triangle" size={16} /> Votre abonnement n&apos;est pas actif. La création
-          d&apos;événements et les inscriptions sont bloquées. Contactez le support.
+          <Icon name="alert-triangle" size={16} /> Votre abonnement n&apos;est pas actif : la création
+          d&apos;événements et l&apos;accès à certaines pages sont limités. Les événements en cours
+          restent ouverts. Vous pouvez renouveler ci-dessous. En cas de difficulté,{" "}
+          <a href="mailto:contact@badge.app" className="font-medium underline">
+            contactez le support
+          </a>
+          .
         </Alert>
       )}
 
@@ -84,7 +138,29 @@ export default async function OrgSubscriptionPage({
               { label: "Début", value: fmtDate(sub?.startDate ?? null) },
               { label: "Fin", value: sub?.endDate ? fmtDate(sub.endDate) : "Sans échéance" },
               { label: "Actif", value: limits.active ? "Oui" : "Non" },
+              ...(sub?.scheduledPlanId
+                ? [
+                    {
+                      label: "Changement programmé",
+                      value: `${sub.scheduledPlan?.name ?? "—"} le ${fmtDate(sub.endDate)}`,
+                    },
+                  ]
+                : []),
             ]}
+          />
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHead title="Changer de plan" />
+        <CardBody>
+          <PlanCatalog
+            orgId={orgId}
+            plans={catalog.map((p) => ({ ...p, price: p.price as number }))}
+            currentPlanId={sub?.planId ?? null}
+            quotes={quotes}
+            scheduledPlanId={sub?.scheduledPlanId ?? null}
+            canPay={canPay}
           />
         </CardBody>
       </Card>
@@ -98,6 +174,21 @@ export default async function OrgSubscriptionPage({
               { label: "Participants / événement", value: fmtLimit(limits.maxParticipantsPerEvent) },
             ]}
           />
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHead title="Historique des paiements" />
+        <CardBody>
+          <PaymentHistory
+            payments={payments.map(toPaymentHistoryItem)}
+            detailHref={(p) => `/org/${orgId}/payments/${p.id}`}
+          />
+          <p className="mt-3 text-sm">
+            <Link href={`/org/${orgId}/payments`} className="font-medium text-navy hover:underline">
+              Voir tous les paiements
+            </Link>
+          </p>
         </CardBody>
       </Card>
     </div>

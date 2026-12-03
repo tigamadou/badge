@@ -1,3 +1,4 @@
+import { parseListPage } from "@/lib/list-query";
 import { NextResponse } from "next/server";
 import type { Prisma, ActivityType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -38,18 +39,18 @@ const ALLOWED_TYPES: ReadonlySet<ActivityType> = new Set<ActivityType>([
 ]);
 
 export const GET = withEventAuth(
-  { minRole: "OPERATOR", allowArchived: true },
-  async (req, { eventId, session, effectiveRole }) => {
+  { permission: ["event.activity.read", "scan.history.read"], allowArchived: true },
+  async (req, { eventId, session, permissions }) => {
     const url = new URL(req.url);
     const typeParam = url.searchParams.get("type");
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
-    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? "30")));
+    const { page, pageSize, skip, take } = parseListPage(url.searchParams);
 
     const where: Prisma.ActivityLogWhereInput = { eventId };
     if (typeParam && ALLOWED_TYPES.has(typeParam as ActivityType)) {
       where.type = typeParam as ActivityType;
     }
-    if (effectiveRole === "OPERATOR") {
+    // Sans `event.activity.read` : uniquement ses propres scans.
+    if (!permissions.has("event.activity.read")) {
       where.userId = session.user.id;
       where.type = "BADGE_SCANNED";
     }
@@ -58,8 +59,8 @@ export const GET = withEventAuth(
       prisma.activityLog.findMany({
         where,
         orderBy: { createdAt: "desc" },
-        skip: (page - 1) * limit,
-        take: limit,
+        skip,
+        take,
         select: {
           id: true,
           type: true,
@@ -73,6 +74,6 @@ export const GET = withEventAuth(
       prisma.activityLog.count({ where }),
     ]);
 
-    return NextResponse.json({ logs, total, page, limit });
+    return NextResponse.json({ logs, total, page, pageSize });
   },
 );

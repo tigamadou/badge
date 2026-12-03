@@ -6,8 +6,11 @@ import { withOrgAuth } from "@/lib/with-org-auth";
 import { logActivity } from "@/lib/activity-log";
 import { assertCanCreateEvent, SubscriptionError } from "@/lib/subscription";
 import { uniqueEventSlug } from "@/lib/slugify-event";
+import { templateExists } from "@/lib/badge-templates/resolve";
+import { notifyQuotaExceeded } from "@/lib/notifications/triggers";
+import { getEventImageRequirements, rejectionResponse, validateStoredImage } from "@/lib/event-image-compliance";
 
-export const GET = withOrgAuth("AUDITOR", async (req, { orgId }) => {
+export const GET = withOrgAuth("org.events.list", async (req, { orgId }) => {
   const url = new URL(req.url);
   const archived = url.searchParams.get("archived");
   const registrationOpen = url.searchParams.get("registrationOpen");
@@ -45,6 +48,8 @@ const createSchema = z.object({
     .optional(),
   description: z.string().max(5000).nullable().optional(),
   logo: z.string().nullable().optional(),
+  // null ou absent : l'evenement herite du template de l'organisation puis de la plateforme.
+  badgeTemplateId: z.string().min(1).nullable().optional(),
   slug: z
     .string()
     .regex(/^[a-z0-9-]+$/)
@@ -73,8 +78,7 @@ type CatInput = {
   anonymous?: boolean;
 };
 
-// ADR 2026-06-01 (v2-14 Task 2) : MANAGER autorise a creer un event (spec espace-organisation).
-export const POST = withOrgAuth("MANAGER", async (req, { orgId, session }) => {
+export const POST = withOrgAuth("org.events.create", async (req, { orgId, session }) => {
   const json = await req.json().catch(() => null);
   const parsed = createSchema.safeParse(json);
   if (!parsed.success) {
@@ -92,11 +96,13 @@ export const POST = withOrgAuth("MANAGER", async (req, { orgId, session }) => {
     );
   }
 
+  let quotaBypassed = false;
   try {
     await assertCanCreateEvent(orgId);
   } catch (e) {
     if (e instanceof SubscriptionError) {
       if (session.user.isStaff) {
+        quotaBypassed = true;
         await logActivity({
           type: "QUOTA_BYPASS",
           userId: session.user.id,
@@ -110,6 +116,13 @@ export const POST = withOrgAuth("MANAGER", async (req, { orgId, session }) => {
     } else {
       throw e;
     }
+  }
+
+  if (data.badgeTemplateId && !(await templateExists(data.badgeTemplateId))) {
+    return NextResponse.json(
+      { error: "VALIDATION", issues: [{ path: ["badgeTemplateId"], message: "unknown template" }] },
+      { status: 400 },
+    );
   }
 
   const slug = data.slug ?? (await uniqueEventSlug(data.title));
@@ -143,6 +156,18 @@ export const POST = withOrgAuth("MANAGER", async (req, { orgId, session }) => {
     return c;
   });
 
+  // Logo : meme controle que le PATCH (dossier de l'organisation, format du moteur, cadre du template).
+  let logoDimensions: { width: number; height: number } | null = null;
+  if (data.logo) {
+    const requirements = await getEventImageRequirements({ badgeTemplateId: data.badgeTemplateId ?? null, orgId });
+    const verdict = await validateStoredImage(data.logo, requirements.logo ?? null, {
+      engineFormatsOnly: true,
+      allowedPrefixes: [`orgs/${orgId}/`],
+    });
+    if (!verdict.ok) return rejectionResponse(verdict, { slot: "logo" });
+    logoDimensions = { width: verdict.width, height: verdict.height };
+  }
+
   try {
     const event = await prisma.event.create({
       data: {
@@ -154,6 +179,9 @@ export const POST = withOrgAuth("MANAGER", async (req, { orgId, session }) => {
         endDate: data.endDate ? new Date(data.endDate) : null,
         description: data.description ?? null,
         logo: data.logo ?? null,
+        logoWidth: logoDimensions?.width ?? null,
+        logoHeight: logoDimensions?.height ?? null,
+        badgeTemplateId: data.badgeTemplateId ?? null,
         registrationOpen: false,
         categories: {
           create: categoryInputs.map((c) => ({
@@ -177,9 +205,12 @@ export const POST = withOrgAuth("MANAGER", async (req, { orgId, session }) => {
         slug,
         categoriesCount: categoryInputs.length,
         templatesUsed: data.templateIds ?? [],
+        badgeTemplateId: data.badgeTemplateId ?? null,
       },
       req,
     });
+
+    if (quotaBypassed) await notifyQuotaExceeded(orgId, event.id, session.user.id);
 
     return NextResponse.json({ event: { id: event.id, slug: event.slug } }, { status: 201 });
   } catch (err) {

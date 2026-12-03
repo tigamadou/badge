@@ -23,7 +23,7 @@ Systeme generique de gestion de badges pour evenements. L'application gere l'ins
 | ORM | Prisma 6 |
 | Base de donnees | MySQL 8 |
 | Authentification | NextAuth.js (JWT) |
-| PDF | @react-pdf/renderer |
+| PDF / rendu | @tigamadou/pdf-engine 2 + service de rendu Chromium |
 | QR Code | qrcode, html5-qrcode |
 | Email | nodemailer |
 
@@ -31,15 +31,24 @@ Systeme generique de gestion de badges pour evenements. L'application gere l'ins
 
 ### Prerequis
 
-- [Docker](https://docs.docker.com/get-docker/) et Docker Compose
+- [Docker](https://docs.docker.com/get-docker/) et Docker Compose v2
+- `openssl`, `curl`, `nc` (presents par defaut sur macOS et la plupart des Linux)
+- Un jeton GitHub classic de portee `read:packages` (package prive `@tigamadou/pdf-engine`)
+
+### Initialiser un nouveau poste
+
+```bash
+make init
+```
+
+Une seule commande apres le `git clone` : verification des prerequis et des ports,
+ecriture de `NPM_TOKEN` dans `.env` (lu dans le shell ou demande en saisie masquee),
+build et demarrage de la stack, `db push`, seed, puis HTTPS local (`/etc/hosts` + CA
+Caddy, mot de passe admin demande). Detail : [installation v4](docs/v4/installation.md).
 
 ### Lancer en developpement
 
 ```bash
-# Cloner le projet et configurer l'environnement
-cp .env .env.local   # Editer avec vos valeurs
-
-# Demarrer les services
 make dev
 ```
 
@@ -112,15 +121,15 @@ SEED_ADMIN_PASSWORD=<MOT_DE_PASSE_ADMIN>
 
 > Les parametres SMTP et reCAPTCHA configurables dans l'interface (`/admin/settings`) prennent precedence sur les variables d'environnement. Ces dernieres servent de valeurs par defaut au premier demarrage.
 
-> Le rendu PDF des badges utilise la police Montserrat via Google Fonts. La generation requiert un acces sortant vers `fonts.googleapis.com`.
+> Le rendu des badges (PDF, apercu, epreuve) est assure par le service `renderer` (image `ghcr.io/tigamadou/pdf-engine-renderer`, linux/amd64, telechargee avec le meme jeton `read:packages` : `docker login ghcr.io`). La police Montserrat est embarquee : aucun acces sortant n'est requis.
 
 ## Commandes utiles
 
 | Commande | Description |
 |----------|-------------|
+| `make init` | Initialiser un poste de developpement neuf |
 | `make dev` | Demarrer en developpement |
 | `make prod` | Demarrer en production |
-| `make deploy` | Deployer sur le serveur |
 | `make db-push` | Appliquer le schema Prisma |
 | `make db-seed` | Seed minimal (4 staff + 1 participant historique) |
 | `make db-seed-demo` | Seed demonstration (10 orgs, 30 events, 200 participants) -- dev uniquement |
