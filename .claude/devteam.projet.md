@@ -14,7 +14,14 @@ Toutes les commandes de build, test, lint et génération passent par des cibles
 ## agent_env
 
 - `make agent-up LOT=<lot> PROFIL=<profils> BASE=<branche>`, `make agent-down LOT=<lot>`, `make agent-status`.
-- Worktree `../badge-wt-<lot>` ; projet Compose `badge-ag-<lot>` (surcouche `docker-compose.agent.yml`).
+- Worktree `../badge-wt-<lot>` sur la branche `<BASE>-<lot>` ; projet Compose `badge-ag-<lot>` (surcouche
+  `docker-compose.agent.yml`). Moteur du kit configuré par `devteam.agent.conf` et les adaptateurs de
+  `scripts/devteam-adaptateurs/`.
+- Au démarrage, `app` pousse le schéma Prisma dans la base du lot (`prisma db push`) ; `worker` attend que `app` soit
+  sain ; `app` et `worker` lisent le `.env` du dépôt principal (adaptateur `envfile`).
+- `agent-down` arrête les conteneurs et garde worktree, branche et bases ; après un changement de
+  `docker-compose.agent.yml`, `agent-down` puis `agent-up` pour recréer les conteneurs. Nettoyage manuel d'un lot
+  fusionné : `make db-drop-agent LOT=<lot>`, `git worktree remove`, `git branch -d`.
 - Worktree d'intégration `../badge-wt-integration` sur `feature/<slug>`.
 - Profil `complet` : app, worker et Mailpit propres à l'agent ; MySQL, RustFS et le renderer sont ceux de la stack
   principale (partagés).
@@ -24,10 +31,13 @@ Toutes les commandes de build, test, lint et génération passent par des cibles
 
 ## isolation
 
-- Ressources isolées par lot : base `badge_<lot>`, base de test `badge_<lot>_test`, buckets `badge-<lot>` et
-  `badge-<lot>-test`, Mailpit propre, port de l'app réservé à l'agent. Le serveur MySQL, RustFS et le renderer sont
+- Ressources isolées par lot : base `badge_<lot>` (tirets du lot remplacés par `_`), base de test `badge_<lot>_test`, buckets
+  `badge-<lot>` et `badge-<lot>-test`, Mailpit propre, port de l'app réservé à l'agent dans la plage 3790-3799
+  (publié sur `127.0.0.1`). Le serveur MySQL, RustFS et le renderer sont
   partagés (une base et un bucket par agent, jamais un service dupliqué).
 - Garde-fou : `src/test-guard.ts`
+- Avec `AGENT_LOT`, le garde-fou n'accepte que `badge_<lot>_test` (ni `badge`, ni `badge_test`, ni un autre lot) ;
+  l'adaptateur `mysql` refuse aussi `badge` et les noms en `_test`.
 
 ## cibles
 
@@ -65,6 +75,8 @@ Toutes lancées depuis le worktree : `make test-cible T=<chemins>`, `make covera
 
 - Document : `devteam.agent.conf`
 - Jeton e2e : 1
+- Plafond d'agents simultanés, coûts et marge : dans ce document (`plafond:` de `DEVTEAM_RESSOURCES`) ; le surcoût du
+  seul e2e à la fois est réservé une fois dans la marge.
 
 ## generes_migrations
 

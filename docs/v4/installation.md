@@ -248,27 +248,62 @@ Voir `docs/v4/features/templates-badges.md` pour le format du manifeste.
 
 ## Stacks d'agents
 
-> **En cours de remplacement** : `scripts/agent-stack.sh` a ete retire au profit de
-> l'environnement d'agent du plugin devteam (`make agent-up` / `agent-down` / `agent-status`,
-> en cours d'installation, voir `/devteam:conformite`). Les elements ci-dessous propres a Badge
-> sont conserves pour lui.
-
 Pour paralleliser le travail de sous-agents, chacun dispose d'un worktree et d'une **stack
-legere** : `app`, `worker` et `agent-mailpit` lui sont propres ; MySQL, RustFS et le renderer
-sont ceux de la stack principale, qui doit tourner (`make dev`). Surcouche :
-`docker-compose.agent.yml` ; configuration locale du worktree : `.agent.env` (non versionne),
-lu par le `Makefile` (`DEV_COMPOSE`, `DB_NAME`, `DB_HOST`, `S3_TEST_BUCKET`).
+legere** : `app`, `worker` et `agent-mailpit` lui sont propres (profil `complet`) ; MySQL,
+RustFS et le renderer sont ceux de la stack principale, qui doit tourner (`make dev`). Le
+moteur est celui du plugin devteam (`scripts/devteam/**`, `make/devteam-agent.mk` : fichiers
+du kit, jamais modifies a la main) ; les valeurs de Badge sont dans `devteam.agent.conf` et
+`scripts/devteam-adaptateurs/`.
 
 | Commande | Description |
 |----------|-------------|
-| `make db-drop-agent LOT=<lot>` | Supprime les bases `badge_<lot>` et `badge_<lot>_test` (destructif, apres fusion) |
+| `make agent-up LOT=<lot> PROFIL=complet BASE=<branche>` | Cree le worktree `../badge-wt-<lot>` sur la branche `<BASE>-<lot>`, reserve les ressources du lot et demarre le projet Compose `badge-ag-<lot>` (idempotent). Refuse (code 75, « pas de place ») si le budget machine est atteint : reessayer plus tard |
+| `make agent-down LOT=<lot>` | Arrete les conteneurs de l'agent et libere ses ports. Conserve le worktree, la branche, les bases et le fichier `.agent.env` |
+| `make agent-status` | Lots actifs, budget memoire total, utilise et libre |
+| `make db-drop-agent LOT=<lot>` | Supprime les bases `badge_<lot>` et `badge_<lot>_test` (destructif, apres fusion du lot ; `<lot>` en minuscules et chiffres) |
 
-Dans le worktree, toutes les commandes `make` visent la stack de l'agent (base `badge_<lot>`,
-tests sur `badge_<lot>_test` et le bucket `badge-<lot>-test`). Limites : 3 stacks au plus
-(environ 1,5 Go de RAM chacune, surtout le serveur Next), images `badge-app` et `badge-worker`
-reutilisees (construites par la stack principale), `NPM_TOKEN` requis dans `.env`. L'agent ne
-rejoint pas le reseau par defaut de la stack principale (le Caddy principal y resout `app`) :
-MySQL et RustFS sont joints par `host.docker.internal`, le renderer par le reseau `badge_rendu`.
+**Configuration.** `devteam.agent.conf` (racine) liste les profils et leurs services, les
+fichiers Compose (`docker-compose.dev.yml` + `docker-compose.agent.yml`), les services de la
+stack principale requis et les ressources isolees par lot. Il est aussi le seul endroit du
+budget memoire (cout d'un agent, stack principale, marge, plafond d'agents) : ne pas recopier
+ces chiffres dans la documentation. Un seul `make e2e` complet a la fois (jeton e2e : 1) :
+son surcout est reserve une fois dans la marge, pas par agent.
+
+**Ressources par lot** (`DEVTEAM_RESSOURCES`, un adaptateur par type dans
+`scripts/devteam-adaptateurs/`) :
+
+| Adaptateur | Effet |
+|------------|-------|
+| `mysql:badge_{lot}` | Cree la base `badge_<lot>` (les tirets du lot deviennent `_`) ; refuse `badge` et tout nom en `_test` |
+| `port:3790-3799` | Reserve un port libre de la plage pour l'app de l'agent, publie sur `127.0.0.1` |
+| `plafond:4` | Nombre maximal d'environnements d'agent simultanes |
+| `envfile:.env` | `app` et `worker` de l'agent lisent le `.env` du depot principal (le worktree n'a pas le sien) |
+
+Les adaptateurs ecrivent le fichier `.agent.env` du worktree (non versionne), lu par le
+`Makefile` : des qu'il definit `AGENT_LOT`, `DEV_COMPOSE`, `DB_HOST` et `S3_TEST_BUCKET`
+visent la stack de l'agent. Dans le worktree, toutes les commandes `make` travaillent donc sur
+la base `badge_<lot>`, les tests sur `badge_<lot>_test` et le bucket `badge-<lot>-test`.
+
+**Garde-fou par lot.** Avec `AGENT_LOT`, `src/test-guard.ts` n'accepte que la base
+`badge_<lot>_test` : ni `badge`, ni `badge_test`, ni la base d'un autre lot.
+
+**Demarrage de l'agent.** La base du lot est creee vide : au demarrage, `app` pousse le schema
+Prisma (`prisma db push`) avant de lancer le serveur de dev, et `worker` attend que `app` soit
+sain. Le premier `agent-up` d'un lot prend donc une trentaine de secondes. L'agent ne rejoint
+pas le reseau par defaut de la stack principale (le Caddy principal y resout `app`) : MySQL et
+RustFS sont joints par `host.docker.internal`, le renderer par le reseau `badge_rendu`. Images
+`badge-app` et `badge-worker` reutilisees (construites par la stack principale), `NPM_TOKEN`
+requis dans `.env`.
+
+**Apres une modification de `docker-compose.agent.yml`**, `agent-up` ne recree pas les
+conteneurs d'un lot deja actif (il refuse : lot deja actif). Faire `make agent-down LOT=<lot>`
+puis `make agent-up LOT=<lot> PROFIL=complet BASE=<branche>` : le worktree et les bases sont
+conserves, seuls les conteneurs sont recrees.
+
+**Nettoyage d'un lot termine** (manuel, apres fusion, avec accord) : `make agent-down`, puis
+`make db-drop-agent LOT=<lot>` (bases), `git worktree remove ../badge-wt-<lot>` et
+`git branch -d <BASE>-<lot>`. Les buckets RustFS `badge-<lot>` et `badge-<lot>-test` ne sont pas
+supprimes automatiquement.
 
 ## Jeton du registre
 

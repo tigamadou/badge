@@ -17,7 +17,7 @@ mission devteam (le contrat n'est pas encore rempli).
 
 ## Exécution
 
-- **Branche** : `chore/installation-devteam` (branche courante) · **Base** : `development`.
+- **Branche** : `chore/installation-devteam` (branche courante) · **Base** : `development` (pour la vérification de l'environnement `essai`, la base retenue a été `chore/installation-devteam`, la branche courante).
 - Exécution séquentielle (`superpowers:subagent-driven-development` ou à la main), dans le dépôt principal, stack de
   dev démarrée (`make dev`).
 - Aucun commit sans demande explicite du développeur ; message d'une ligne au format Conventional Commits, en français
@@ -26,14 +26,14 @@ mission devteam (le contrat n'est pas encore rempli).
 
 ## Avancement
 
-Statut : 🔄 en cours · Prochaine tâche : 5
+Statut : ✅ terminé · Prochaine tâche : aucune
 
 - [x] **Tâche 1** Configuration et adaptateurs (`devteam.agent.conf`, `scripts/devteam-adaptateurs/`)
 - [x] **Tâche 2** Kit, ensemble `agent` (`kit.sh appliquer`)
 - [x] **Tâche 3** Surcouche Compose et dérivation dans le Makefile
 - [x] **Tâche 4** Garde-fou de test par lot (`src/test-guard.ts`)
 - [x] **Tâche 5** Mesure du budget et chiffres dans `devteam.agent.conf`
-- [ ] **Tâche 6** Documentation (installation, fichier projet)
+- [x] **Tâche 6** Documentation (installation, fichier projet)
 - [x] **Tâche 7** Vérification de bout en bout et nouveau diagnostic
 
 > Reprise : (vide)
@@ -128,9 +128,9 @@ couverture 100 % sur `src/lib/**` et `src/app/api/**`. Toutes les commandes pass
 
 ### Tâche 6 : documentation
 
-- [ ] `docs/v4/installation.md`, section « Stacks d'agents » : retirer l'encart « En cours de remplacement », décrire
+- [x] `docs/v4/installation.md`, section « Stacks d'agents » : retirer l'encart « En cours de remplacement », décrire
   `make agent-up` / `agent-down` / `agent-status`, `devteam.agent.conf`, les adaptateurs, le garde-fou par lot.
-- [ ] `.claude/devteam.projet.md` : vérifier que les sections `agent_env`, `isolation` et `budget` décrivent ce qui a
+- [x] `.claude/devteam.projet.md` : vérifier que les sections `agent_env`, `isolation` et `budget` décrivent ce qui a
   été construit (ports, plafond, noms de ressources).
 
 ### Tâche 7 : vérification de bout en bout
