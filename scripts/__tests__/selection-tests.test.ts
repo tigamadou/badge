@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -223,6 +223,46 @@ describe("selection-tests.sh : exclusions de couverture", () => {
   });
 });
 
+describe("selection-tests.sh : couverture et motifs glob", () => {
+  it("echappe les metacaracteres glob (routes dynamiques, groupes, catch-all)", () => {
+    const r = selection([
+      "src/app/api/org/[orgId]/route.ts",
+      "src/app/api/x/[...slug]/route.ts",
+      "src/app/api/(groupe)/y/route.ts",
+    ]);
+    expect(r.couverture).toBe(
+      [
+        "src/app/api/(groupe)/y/route.ts",
+        "src/app/api/org/[orgId]/route.ts",
+        "src/app/api/x/[...slug]/route.ts",
+      ]
+        .map((f) => f.replace(/[[\](){}*?!]/g, "\\$&"))
+        .join(" "),
+    );
+    expect(r.couverture).toContain("src/app/api/org/\\[orgId\\]/route.ts");
+    // `sources` reste en chemins litteraux (arguments de `vitest related`, pas des motifs).
+    expect(r.sources).toContain("src/app/api/org/[orgId]/route.ts");
+  });
+
+  it("garde les exclusions du script alignees sur coverage.exclude de vitest.config.ts", () => {
+    const config = readFileSync(path.resolve(__dirname, "../../vitest.config.ts"), "utf8");
+    const bloc = /exclude: \[\s*([\s\S]*?)\n {6}\],/.exec(config.slice(config.indexOf("coverage:")));
+    expect(bloc).not.toBeNull();
+    const motifs = [...bloc![1].matchAll(/^\s*"([^"]+)",?\s*$/gm)].map((m) => m[1]);
+    expect(motifs.length).toBeGreaterThanOrEqual(5);
+    for (const motif of motifs) {
+      // Chemin concret qui correspond au motif (les \\[ du fichier TS deviennent des [ litteraux).
+      const concret = motif
+        .replace(/\\\\([[\]])/g, "$1")
+        .replace(/\/\*\*$/, "/x.ts")
+        .replace(/\*\*/g, "x")
+        .replace(/\*/g, "x");
+      const r = selection([concret]);
+      expect(r.couverture, `exclusion non reprise par le script : ${motif}`).toBe("");
+    }
+  });
+});
+
 describe("selection-tests.sh : passage complet", () => {
   it.each([
     "prisma/schema.prisma",
@@ -303,5 +343,11 @@ describe("selection-tests.sh : arguments", () => {
   it("refuse l'absence de base et les options inconnues", () => {
     expect(spawnSync("bash", [SCRIPT], { cwd: repo }).status).toBe(2);
     expect(spawnSync("bash", [SCRIPT, "--zzz", "base"], { cwd: repo }).status).toBe(2);
+  });
+
+  it("echoue (code non nul, rien sur la sortie) si la base n'existe pas", () => {
+    const r = spawnSync("bash", [SCRIPT, "origin/inconnue"], { cwd: repo, encoding: "utf8" });
+    expect(r.status).not.toBe(0);
+    expect(r.stdout).toBe("");
   });
 });

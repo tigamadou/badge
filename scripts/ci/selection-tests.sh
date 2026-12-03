@@ -48,6 +48,8 @@ est_page_publique() {
 
 # Fichier couvert par la porte de vitest.config.ts : include src/lib/** et src/app/api/**, moins
 # ses exclusions et les fichiers de test (pas du code a couvrir).
+# Les exclusions sont dupliquees depuis vitest.config.ts ; un test (selection-tests.test.ts) verifie
+# qu'elles restent alignees.
 est_couvert() {
   case "$1" in
     src/lib/*|src/app/api/*) ;;
@@ -123,6 +125,12 @@ e2e/fixtures/*|.github/workflows/*|Dockerfile*|docker-compose*.yml|docker/*)
   fi
 done <<< "$fichiers"
 
+# --coverage.include prend un motif glob : on echappe les metacaracteres pour que les routes
+# dynamiques ([orgId], (groupe), [...x]) ne soient pas lues comme des motifs.
+echappe_glob() {
+  sed 's/[][(){}*?!]/\\&/g'
+}
+
 # Ecrit une liste triee, sans doublon, separee par des espaces.
 liste() {
   [ "$#" -gt 0 ] || return 0
@@ -155,6 +163,6 @@ fi
 echo "complet=false"
 echo "lint=$lint"
 echo "vitest=$vitest"
-echo "couverture=$(liste ${couverture[@]+"${couverture[@]}"})"
+echo "couverture=$(liste ${couverture[@]+"${couverture[@]}"} | echappe_glob)"
 echo "sources=$(liste ${sources[@]+"${sources[@]}"})"
 echo "e2e=$e2e_valeur"

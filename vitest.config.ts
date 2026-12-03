@@ -22,6 +22,8 @@ export default defineConfig({
       provider: "v8",
       // Perimetre v4-02 : lib (unitaire) + routes API (integration).
       include: ["src/lib/**", "src/app/api/**"],
+      // Ces exclusions sont reprises dans scripts/ci/selection-tests.sh (fonction est_couvert) pour la
+      // couverture ciblee ; scripts/__tests__/selection-tests.test.ts echoue si les deux divergent.
       exclude: [
         "src/lib/**/__tests__/**",
         // prisma.ts : singleton client Prisma trivial (instanciation), rien a tester.
