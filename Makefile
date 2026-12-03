@@ -34,9 +34,15 @@ PREPROD_COMPOSE=docker compose -f docker-compose.preprod.yml
 # exister avant tout `up`. Idempotent.
 NET=badge_web
 
-# Stack de dev. Dans le worktree d'un agent, `.agent.env` (ecrit par l'environnement
-# d'agent) surcharge DEV_COMPOSE, DB_HOST et DB_NAME.
+# Stack de dev. Dans le worktree d'un agent, `.agent.env` (ecrit par le moteur devteam,
+# `make agent-up`) fournit AGENT_LOT, DB_NAME et AGENT_PORT ; la stack de l'agent
+# (projet Compose, hote MySQL, bucket de test) en est derivee ici.
 -include .agent.env
+ifdef AGENT_LOT
+DEV_COMPOSE ?= docker compose -p badge-ag-$(AGENT_LOT) -f docker-compose.dev.yml -f docker-compose.agent.yml
+DB_HOST ?= host.docker.internal:33060
+S3_TEST_BUCKET ?= badge-$(AGENT_LOT)-test
+endif
 DEV_COMPOSE ?= docker compose -f docker-compose.dev.yml
 # Base de test : toujours `<base de dev>_test`, jamais la base de dev (garde-fou
 # dans src/test-setup.ts). Le serveur MySQL est celui de la stack de dev.
