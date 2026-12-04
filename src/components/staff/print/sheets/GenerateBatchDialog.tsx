@@ -82,7 +82,7 @@ export function BatchFooter({
 }) {
   return (
     <>
-      <Button type="button" variant="secondary" onClick={onCancel}>
+      <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>
         Annuler
       </Button>
       <Button type="button" disabled={!canSubmit} loading={pending} onClick={onSubmit}>
@@ -145,7 +145,8 @@ export function GenerateBatchDialog({
     { error: "Échec du lancement de la génération.", onSuccess: setReport },
   );
 
-  const close = report ? onDone : onClose;
+  // Fermer pendant l'envoi perdrait le bilan alors que les planches sont mises en file.
+  const close = report ? onDone : submit.pending ? () => {} : onClose;
 
   return (
     <Dialog
