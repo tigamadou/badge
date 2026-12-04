@@ -29,12 +29,12 @@ describe("seedNotifications", () => {
   });
   afterEach(() => teardownWorld(ctx));
 
-  it("couvre les 18 types hors impression et les 4 portees", async () => {
+  it("couvre les 19 types hors impression et les 4 portees", async () => {
     const rows = await prisma.notification.findMany();
     const types = new Set(rows.map((r) => r.type));
     const expected = (await import("@prisma/client")).NotificationType;
     const wanted = Object.values(expected).filter((t) => !PRINT_NOTIFICATION_TYPES.includes(t as NotificationType));
-    expect(wanted).toHaveLength(18);
+    expect(wanted).toHaveLength(19);
     expect([...types].sort()).toEqual([...wanted].sort());
     expect(new Set(rows.map((r) => r.scope))).toEqual(new Set(["PLATFORM", "ORG", "EVENT", "PARTICIPANT"]));
   });
