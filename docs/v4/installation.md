@@ -72,10 +72,32 @@ sa CA interne (`tls internal`). Le HTTP est redirige vers HTTPS.
 | `renderer` | -- (jamais publie) | -- | Service de rendu des badges (Chromium) : PDF, document fige, epreuve PNG. Image `ghcr.io/tigamadou/pdf-engine-renderer`, tag egal a la version du moteur, **linux/amd64** (emulee par Rosetta sur Mac Apple Silicon). Reseau compose interne `rendu`, joint par `app` via `RENDERER_URL=http://renderer:3000`. Premier telechargement : `docker login ghcr.io` (jeton `read:packages`). |
 | `mailpit` | 8025 | `https://mail.badge.local` | Capture d'emails |
 | `rustfs` | 9001 | `https://s3.badge.local` | Console RustFS (stockage S3, `rustfsadmin` / `rustfsadmin`) |
+| `ftp` | -- (jamais publie) | -- | Serveur FTP de test des sauvegardes (`badge` / `badge`). Reseau compose interne `sauvegardes` (`badge_sauvegardes`), hote `ftp` port 21, joint par `app` et `worker` seulement. |
 | `caddy` | 80 / 443 | -- | Reverse proxy dev HTTPS |
 
 Les ports directs (`localhost:3785`, `localhost:8080`, `localhost:8025`)
 restent exposes en parallele.
+
+## Sauvegardes : outillage (FTP de test et mysqldump)
+
+**Client MySQL.** Les images `app` et `worker` (`Dockerfile.dev`, et stage `runner` de `Dockerfile`) installent
+`mysql-client` et `mariadb-connector-c` (Alpine 3.24 : client **MariaDB** 11.8, `mysqldump` de MariaDB). Le second
+paquet est obligatoire : il fournit le plugin `caching_sha2_password` de MySQL 8 (sans lui : `Plugin
+caching_sha2_password could not be loaded`). Le client verifie le certificat TLS par defaut, or celui de MySQL est
+auto-signe : ajouter **`--skip-ssl-verify-server-cert`**. Commande mesuree (code 0, dump complet et reimportable) :
+`mysqldump -h mysql -u<user> -p<mdp> --skip-ssl-verify-server-cert --single-transaction --routines --triggers <base>`.
+
+**Serveur FTP.** Service `ftp` (`delfer/alpine-ftp-server`, vsftpd, image multi-arch figee par son condensat ;
+pure-ftpd, amd64 seul, plante sous Rosetta), compte `badge` / `badge` (identifiants de test), FTP simple (pas de FTPS :
+l'image l'impose des qu'il est configure ; les e2e n'en ont pas besoin). Ports passifs 30000-30009. Il n'est **jamais
+publie** : aucune cle `ports:`, reseau interne `sauvegardes`. Le volume `ftp_data_dev` grossit a chaque sauvegarde ;
+le vider (stack arretee) : `docker volume rm badge_ftp_data_dev`. La racine FTP d'un compte est son dossier :
+`/badge-<AGENT_LOT>` pour un agent, `/badge-dev` hors agent et en CI (dossier cree par le client a la premiere ecriture).
+
+**Apres une modification de `Dockerfile.dev` ou de `docker-compose.dev.yml`** : geste manuel du developpeur, depuis le
+depot principal, `make dev-build` puis `make dev` (images, service `ftp`, reseau `badge_sauvegardes`), puis
+`make agent-down` / `make agent-up` de chaque lot actif. Tant que ce n'est pas fait, `agent-up` refuse (`ftp` fait
+partie des services d'infrastructure requis).
 
 ## HTTPS local
 
@@ -266,7 +288,7 @@ appliquee sans perte au premier `make db-migrate` (voir `DEPLOYMENT.md`).
 
 Pour paralleliser le travail de sous-agents, chacun dispose d'un worktree et d'une **stack
 legere** : `app`, `worker` et `agent-mailpit` lui sont propres (profil `complet`) ; MySQL,
-RustFS et le renderer sont ceux de la stack principale, qui doit tourner (`make dev`). Le
+RustFS, le renderer et le FTP de test sont ceux de la stack principale, qui doit tourner (`make dev`). Le
 moteur est celui du plugin devteam (`scripts/devteam/**`, `make/devteam-agent.mk` : fichiers
 du kit, jamais modifies a la main) ; les valeurs de Badge sont dans `devteam.agent.conf` et
 `scripts/devteam-adaptateurs/`.
@@ -310,7 +332,7 @@ la base `badge_<lot>`, les tests sur `badge_<lot>_test` et le bucket `badge-<lot
 (`scripts/db/migrer.sh`) avant de lancer le serveur de dev, et `worker` attend que `app` soit
 sain. Le premier `agent-up` d'un lot prend donc une trentaine de secondes. L'agent ne rejoint
 pas le reseau par defaut de la stack principale (le Caddy principal y resout `app`) : MySQL et
-RustFS sont joints par `host.docker.internal`, le renderer par le reseau `badge_rendu`. Images
+RustFS sont joints par `host.docker.internal`, le renderer par le reseau `badge_rendu`, le FTP de test par le reseau interne `badge_sauvegardes` (partage : un dossier distant par agent, `/badge-<lot>`). Images
 `badge-app` et `badge-worker` reutilisees (construites par la stack principale), `NPM_TOKEN`
 requis dans `.env`.
 
@@ -354,7 +376,7 @@ cinq jobs paralleles bloquants :
 2. **typecheck** — `yarn tsc --noEmit`.
 3. **migrations-check** — service MySQL 8, `make migrations-check` : echoue si `schema.prisma` a change sans migration (les migrations sont rejouees dans une base fantome puis comparees au schema).
 4. **unit-integration** — service MySQL 8, `prisma migrate deploy`, Vitest (les seuils 100% font gate). Le service de rendu y est remplace par un faux exporteur (`src/test-setup.ts`) : aucune image Chromium.
-5. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`), `prisma db seed`, build Next + `yarn start`, Playwright (rapport uploade en artefact si echec).
+5. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`) + `ftp` (`delfer/alpine-ftp-server`, hote `ftp` resolu par `/etc/hosts`, port 21, `badge` / `badge`, comme en dev ; client `mysqldump` garanti sur le runner), `prisma db seed`, build Next + `yarn start`, Playwright (rapport uploade en artefact si echec).
 
 ### Passage complet ou cible
 
