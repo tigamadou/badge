@@ -562,6 +562,24 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "updatedAt": "2026-11-13"
   },
   {
+    "id": "platform/pages",
+    "route": "/platform/pages",
+    "space": "platform",
+    "title": "Pages publiques",
+    "audience": "staff",
+    "access": "site_pages.read",
+    "updatedAt": "2026-12-04"
+  },
+  {
+    "id": "platform/pages/detail",
+    "route": "/platform/pages/[key]",
+    "space": "platform",
+    "title": "Détail d'une page publique",
+    "audience": "staff",
+    "access": "site_pages.read",
+    "updatedAt": "2026-12-04"
+  },
+  {
     "id": "platform/payments",
     "route": "/platform/payments",
     "space": "platform",
