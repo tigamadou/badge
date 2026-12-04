@@ -69,6 +69,15 @@ describe("markRead", () => {
     expect((await get()).lastReadAt).toEqual(T(20));
   });
 
+  it("appels concurrents (rendus simultanes de la page) : aucune erreur, une seule ligne", async () => {
+    const { request, organizer } = await seed();
+    const calls = Array.from({ length: 30 }, (_, i) => markRead(request.id, organizer.id, T((i % 20) + 1)));
+    await expect(Promise.all(calls)).resolves.toBeDefined();
+    const rows = await prisma.printRequestRead.findMany({ where: { requestId: request.id, userId: organizer.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].lastReadAt).toEqual(T(20));
+  });
+
   it("sans date : maintenant", async () => {
     const { request, organizer } = await seed();
     const before = Date.now();
