@@ -67,7 +67,7 @@ Statut : ⬜ à faire · Prochaine tâche : 7
 - [x] **Tâche 4** Page de maintenance (503, `Retry-After`, non indexée)
 - [x] **Tâche 5** Onglet « Maintenance » des paramètres et formulaire
 - [x] **Tâche 6** Bandeau dans les quatre shells
-- [ ] **Tâche 7** e2e, doc de page, doc de fonctionnalité, contrôle visuel
+- [~] **Tâche 7** e2e, doc de page, doc de fonctionnalité, contrôle visuel
 - [ ] **Tâche 8** Vérification du lot
 
 > Reprise : statut 503 par réécriture à vérifier en e2e (tâche 7) ; repli route si 200.

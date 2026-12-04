@@ -228,7 +228,7 @@ describe("bandeau de maintenance et lien Voir le site", () => {
       event={event}
       permissions={[...systemRolePermissions("ADMIN")]}
       isStaffMode={false}
-      user={{ ...user, isStaff: false }}
+      user={user}
     >
       x
     </EventShell>
