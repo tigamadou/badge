@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { cleanupBillingPlans, createTestPlan } from "../helpers/billing";
-import { disconnectDb } from "../helpers/db";
+import { cleanupE2ETestData, createTestOrgWithOwner, disconnectDb } from "../helpers/db";
+import { loginAs } from "../helpers/auth";
 
 // Rendu (smoke) des pages publiques marketing / legales du route group (marketing).
 // Ces pages sont statiques et sans authentification : on verifie que chacune se rend
@@ -132,4 +133,58 @@ test.describe("Pages publiques — /tarifs (plans de la base)", () => {
       expect(m.doc).toBeLessThanOrEqual(m.inner);
     });
   }
+});
+
+test.describe("Site public — en-tête et footer selon la session", () => {
+  test.afterAll(async () => {
+    await cleanupE2ETestData();
+    await disconnectDb();
+  });
+
+  test("anonyme : Se connecter dans l'en-tête, pas Mon espace", async ({ page }) => {
+    await page.goto("/");
+    const banner = page.getByRole("banner");
+    await expect(banner.getByRole("link", { name: "Se connecter" })).toBeVisible();
+    await expect(banner.getByRole("link", { name: "Mon espace" })).toHaveCount(0);
+  });
+
+  test("le footer ne propose ni vérification ni galerie des écrans", async ({ page }) => {
+    await page.goto("/");
+    const footer = page.getByRole("contentinfo");
+    await expect(footer.getByRole("link", { name: "Se connecter" })).toBeVisible();
+    await expect(footer.getByText("Vérifier un badge")).toHaveCount(0);
+    await expect(footer.getByText("Galerie des écrans")).toHaveCount(0);
+  });
+
+  test("connecté : reste sur l'accueil, Mon espace mène à son espace", async ({ page }) => {
+    const { orgId, owner } = await createTestOrgWithOwner({ scope: "site-pub-home" });
+    await loginAs(page, owner);
+
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/$/);
+    const banner = page.getByRole("banner");
+    await expect(banner.getByRole("link", { name: "Mon espace" })).toBeVisible();
+    await expect(banner.getByRole("link", { name: "Se connecter" })).toHaveCount(0);
+
+    for (const path of ["/tarifs", "/a-propos"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+    }
+
+    await page.goto("/");
+    await banner.getByRole("link", { name: "Mon espace" }).click();
+    await page.waitForURL(`**/org/${orgId}`);
+  });
+
+  test("connecté, mobile : Mon espace dans le menu", async ({ page }) => {
+    const { owner } = await createTestOrgWithOwner({ scope: "site-pub-mobile" });
+    await loginAs(page, owner);
+    await page.setViewportSize({ width: 360, height: 800 });
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Menu" }).click();
+    const nav = page.getByRole("navigation", { name: "Navigation mobile" });
+    await expect(nav.getByRole("link", { name: "Mon espace" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Se connecter" })).toHaveCount(0);
+  });
 });
