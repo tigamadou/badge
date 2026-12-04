@@ -147,6 +147,30 @@ Un évènement peut compter des milliers de badges : le rendu prend plusieurs mi
 - `?printRequestId=` (lien « Générer les planches » de la page d'une commande) garde le
   formulaire prérempli à la racine, puis renvoie vers « Générées ».
 
+### Génération groupée (spec 46)
+
+Dans « À traiter » et « Générées », le staff avec `print.sheets.generate` coche des commandes
+(`OrderQueueTable` : case par ligne non active, « Tout cocher » = page affichée, sélection par
+identifiant conservée d'une page à l'autre, purgée au rafraîchissement quand une ligne devient
+active ou quitte la file) puis « Générer la sélection » (plafond 500, bloqué côté écran). « Tout
+générer » n'existe que dans « À traiter » : il envoie `ALL_PENDING`, résolu côté serveur sur
+toute la file (aucun identifiant côté client, aucun plafond). `GenerateBatchDialog` : gabarit,
+nombre de commandes, annonce des planches remplacées (`DONE`/`FAILED`) avec confirmation
+explicite, puis bilan.
+
+`POST /api/platform/print/sheets/batch` (`print.sheets.generate`) :
+`{ layoutId, selection: { mode: "IDS", requestIds: [1..500] } | { mode: "ALL_PENDING" } }`.
+Réponse `200` `{ queued, skipped, results[] }` : par commande `{ requestId, reference, status:
+"QUEUED", generationId }` ou `{ …, status: "SKIPPED", reason, message }` ; `reason` est un code de
+`GenerationError` (`GENERATION_IN_PROGRESS`, `PRINT_REQUEST_NOT_FOUND`, `PRINT_REQUEST_NOT_ADVANCE`,
+`PRINT_REQUEST_NOT_PAID`, `EMPTY_SELECTION`, `BADGE_TOO_LARGE`…), `EVENT_IMAGES_NONCOMPLIANT` ou
+`INTERNAL_ERROR` (message générique, détail journalisé côté serveur). `400 VALIDATION`, `404
+LAYOUT_NOT_FOUND` (gabarit inconnu ou archivé, avant tout traitement). `src/lib/print-sheets/batch.ts`
+traite les commandes **séquentiellement** en appelant `createGeneration({ selection: { mode:
+"REQUEST" }, printRequestId })` : mêmes validations, même audit (`PRINT_SHEETS_GENERATED`, une
+entrée par planche) et même évènement de fil ; un refus n'arrête pas les suivantes. Le bilan ne
+renvoie ni `registrationIds` ni `layoutSnapshot`. Le worker génère toujours une planche à la fois.
+
 Une commande n'a qu'**une planche** (`PrintSheetGeneration.printRequestId` unique). Regénérer
 remet la même ligne en `PENDING` (gabarit, sélection, compteurs, erreur et tentatives remis à
 zéro) et le worker écrase le PDF sous la clé stable `print-sheets/orders/{requestId}.pdf` ; un
@@ -209,7 +233,7 @@ laisser une à moitié faite.
 | Voir les gabarits | `print.layouts.read` | `SUPER_ADMIN`, `STAFF_ADMIN`, `STAFF_PRINTER`, `STAFF_OBSERVER` |
 | Créer, modifier, archiver un gabarit | `print.layouts.manage` | `SUPER_ADMIN`, `STAFF_ADMIN` |
 | Voir les sous-pages Planches, aperçu, téléchargement (`/api/files/print-sheets/…`) | `print.sheets.read` | `SUPER_ADMIN`, `STAFF_ADMIN`, `STAFF_PRINTER` |
-| Lancer ou regénérer une génération (libre ou par commande) | `print.sheets.generate` | `SUPER_ADMIN`, `STAFF_ADMIN`, `STAFF_PRINTER` |
+| Lancer ou regénérer une génération (libre, par commande ou groupée) | `print.sheets.generate` | `SUPER_ADMIN`, `STAFF_ADMIN`, `STAFF_PRINTER` |
 | Télécharger un ZIP d'export | `badge.print` sur l'évènement | `SUPER_ADMIN`, `STAFF_ADMIN`, `STAFF_PRINTER`, rôles d'évènement porteurs |
 
 `STAFF_SUPPORT` et `STAFF_OBSERVER` n'ont pas l'entrée de menu « Planches » ni l'accès direct
