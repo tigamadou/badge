@@ -92,12 +92,12 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Contrat amont, fabriques et calcul d'échéance (`schedule.ts`) · `feature/sauvegardes-site-public-sauvegardes-reglages`
-  - [ ] Vérifier le schéma, les permissions, la matrice et l'infra fusionnés contre les hypothèses du plan
-  - [ ] `src/test/factories-backups.ts` (`makeBackupSettings`)
-  - [ ] `schedule.ts` : `nextRunAt`, `periodStart`, `formatBeninDateTime`, tests
+- [x] **Tâche 1** Contrat amont, fabriques et calcul d'échéance (`schedule.ts`) · `feature/sauvegardes-site-public-sauvegardes-reglages`
+  - [x] Vérifier le schéma, les permissions, la matrice et l'infra fusionnés contre les hypothèses du plan
+  - [x] `src/test/factories-backups.ts` (`makeBackupSettings`)
+  - [x] `schedule.ts` : `nextRunAt`, `periodStart`, `formatBeninDateTime`, tests
 - [ ] **Tâche 2** Lecture, vue publique et écriture des réglages (`settings.ts`)
 - [ ] **Tâche 3** Client FTP (`ftp.ts`) et faux client
 - [ ] **Tâche 4** Route `GET` / `PATCH /api/platform/backups/settings`
@@ -107,7 +107,7 @@ Statut : ⬜ à faire · Prochaine tâche : 1
 - [ ] **Tâche 8** e2e et contrôle visuel
 - [ ] **Tâche 9** Vérification du lot
 
-> Reprise : (vide)
+> Reprise : (vide) Schéma vérifié : weekday et dayOfMonth non nullables (défaut 1), hour défaut 2, id singleton ; permissions et libellés d'audit présents ; basic-ftp installé ; FTP de test = FTP simple (pas de FTPS), dossier distant /badge-<lot>.
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
