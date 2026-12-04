@@ -60,7 +60,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 7
+Statut : ⬜ à faire · Prochaine tâche : 8
 
 - [x] **Tâche 1** Lecture légère de la file « À traiter » · `feature/sauvegardes-site-public-planches-groupees`
   - [x] Test `order-queue-refs.test.ts` écrit et vu en échec
@@ -78,7 +78,7 @@ Statut : ⬜ à faire · Prochaine tâche : 7
   - [x] Tests de rendu écrits et vus en échec
   - [x] Composants et pages « À traiter » / « Générées » adaptés, tests verts
 - [x] **Tâche 6** Documentation (docs de page, doc fonctionnelle, `make generate`)
-- [ ] **Tâche 7** e2e `print-sheets-batch.spec.ts`, adaptation de `print-sheets.spec.ts`, contrôle visuel
+- [x] **Tâche 7** e2e `print-sheets-batch.spec.ts`, adaptation de `print-sheets.spec.ts`, contrôle visuel
 - [ ] **Tâche 8** Vérification du lot
 
 > Reprise : (vide)
