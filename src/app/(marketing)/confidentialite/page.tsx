@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/marketing/LegalLayout";
+import { buildSitePageMetadata } from "@/lib/site-pages/metadata";
 
-export const metadata: Metadata = {
-  title: "Badge — Politique de confidentialité",
-  description: "Comment Badge protège et traite les données personnelles, conformément au RGPD.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSitePageMetadata("privacy");
+}
 
 export default function ConfidentialitePage() {
   return (

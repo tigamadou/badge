@@ -9,12 +9,11 @@ import { BrowserMock } from "@/components/marketing/BrowserMock";
 import { ScannerMock } from "@/components/marketing/ScannerMock";
 import { PricingCards } from "@/components/marketing/PricingCards";
 import { displayFont, btnPrimaryLg, btnSecondaryLg, btnOnNavy, btnGhostNavy } from "@/components/marketing/styles";
+import { buildSitePageMetadata } from "@/lib/site-pages/metadata";
 
-export const metadata: Metadata = {
-  title: "Badge — Inscriptions, badges & contrôle d'accès pour vos événements",
-  description:
-    "Collectez les inscriptions, modérez-les, générez des badges PDF avec QR code et contrôlez chaque entrée par scan, depuis une seule plateforme.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSitePageMetadata("home");
+}
 
 const FEATURES: { icon: IconName; title: string; desc: string }[] = [
   { icon: "user-check", title: "Inscriptions en ligne", desc: "Formulaires publics personnalisables par événement, avec catégories, champs sur mesure et protection anti-spam." },
