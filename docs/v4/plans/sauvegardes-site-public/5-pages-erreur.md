@@ -36,7 +36,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 3
+Statut : ⬜ à faire · Prochaine tâche : 4
 
 - [x] **Tâche 1** Composants `ErrorScreen`, `RetryButton`, `MySpaceLink` et détection de session · `feature/sauvegardes-site-public-pages-erreur`
   - [x] Tests de rendu et de la détection de session (faux `fetch`), vus échouer
@@ -44,9 +44,9 @@ Statut : ⬜ à faire · Prochaine tâche : 3
 - [x] **Tâche 2** Page `not-found.tsx` et e2e `not-found.spec.ts`
   - [x] Spec e2e (visiteur, connecté, métadonnées, `notFound()` des espaces), vue échouer
   - [x] `src/app/not-found.tsx`, e2e vert
-- [ ] **Tâche 3** Pages `error.tsx` et `global-error.tsx`
-  - [ ] Tests (« Réessayer », aucun détail technique, noindex), vus échouer
-  - [ ] Implémentation, tests verts
+- [x] **Tâche 3** Pages `error.tsx` et `global-error.tsx`
+  - [x] Tests (« Réessayer », aucun détail technique, noindex), vus échouer
+  - [x] Implémentation, tests verts
 - [ ] **Tâche 4** Contrôle visuel (404, 500 forcée localement) et non-régression des e2e qui attendent une 404
 - [ ] **Tâche 5** Vérification du lot
 
