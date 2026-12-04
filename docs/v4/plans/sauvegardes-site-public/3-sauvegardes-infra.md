@@ -61,7 +61,7 @@ travail », arbitrages 9.5 compris ; elle fait autorité). Plan de la mission `s
 
 ## Avancement
 
-Statut : 🟡 en cours · Prochaine tâche : 5
+Statut : 🟡 en cours · Prochaine tâche : 6
 
 - [x] **Tâche 1** Vérifier le client MySQL d'Alpine contre MySQL 8 · `feature/sauvegardes-site-public-sauvegardes-infra`
   - [x] Mesurer : version d'Alpine, paquet fourni, connexion `caching_sha2_password` (cache plein et vide)
@@ -70,7 +70,7 @@ Statut : 🟡 en cours · Prochaine tâche : 5
 - [x] **Tâche 2** Dépendances `basic-ftp` et `tar-stream`
 - [x] **Tâche 3** Client MySQL dans les images (`Dockerfile`, `Dockerfile.dev`)
 - [x] **Tâche 4** Service `ftp` (stack principale, agents)
-- [ ] **Tâche 5** CI : service `ftp` et client MySQL du job `e2e`
+- [x] **Tâche 5** CI : service `ftp` et client MySQL du job `e2e`
 - [ ] **Tâche 6** Documentation `docs/v4/installation.md`
 - [ ] **Tâche 7** `devteam.agent.conf` : `ftp` dans `DEVTEAM_SERVICES_INFRA`
 - [ ] **Tâche 8** Vérification du lot
