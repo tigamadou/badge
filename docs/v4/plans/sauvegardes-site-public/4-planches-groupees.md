@@ -60,11 +60,11 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Lecture légère de la file « À traiter » · `feature/sauvegardes-site-public-planches-groupees`
-  - [ ] Test `order-queue-refs.test.ts` écrit et vu en échec
-  - [ ] `listOrderRefsToGenerate()` dans `order-queue.ts`, test vert
+- [x] **Tâche 1** Lecture légère de la file « À traiter » · `feature/sauvegardes-site-public-planches-groupees`
+  - [x] Test `order-queue-refs.test.ts` écrit et vu en échec
+  - [x] `listOrderRefsToGenerate()` dans `order-queue.ts`, test vert
 - [ ] **Tâche 2** Génération par lot : `batch.ts`
   - [ ] Tests `batch.test.ts` écrits et vus en échec
   - [ ] `createBatchGenerations`, types et constante `BATCH_MAX_REQUESTS`, tests verts
