@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getApprovedPhotoUrl } from "@/lib/approved-photo";
 import { AccountNav } from "@/components/public/AccountNav";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { UserAvatar } from "@/components/layout/UserAvatar";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { PageDocButton } from "@/components/page-docs/PageDocButton";
@@ -41,6 +42,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
             <span className="hidden text-slate-600 sm:inline">{user.name}</span>
             <PageDocButton />
             <NotificationBell scope={{ kind: "participant" }} />
+            <ViewSiteLink />
             <UserAvatar name={user.name} photoUrl={photoUrl} />
             <LogoutButton
               label="Se déconnecter"

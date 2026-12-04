@@ -135,6 +135,43 @@ describe("menu clair des shells d'évènement", () => {
   });
 });
 
+describe("lien Voir le site", () => {
+  const before = (html: string) => {
+    const bell = html.indexOf('data-testid="bell"');
+    const link = html.indexOf('aria-label="Voir le site"');
+    expect(bell).toBeGreaterThan(-1);
+    expect(link).toBeGreaterThan(bell);
+    return link;
+  };
+
+  it("StaffShell : après la cloche, avant le nom", () => {
+    const html = renderToStaticMarkup(
+      <StaffShell user={{ ...user, roleName: "Observateur" }} permissions={systemRolePermissions("STAFF_OBSERVER")} pendingPrintRequests={0}>
+        <p>x</p>
+      </StaffShell>,
+    );
+    expect(before(html)).toBeLessThan(html.indexOf(user.name));
+  });
+
+  it("OrgShell : après la cloche", () => {
+    const html = renderToStaticMarkup(
+      <OrgShell org={org} user={{ ...user, isStaff: false }} orgs={[org]} permissions={[...systemRolePermissions("OWNER")]}>
+        <p>x</p>
+      </OrgShell>,
+    );
+    before(html);
+  });
+
+  it("EventShell : après la cloche", () => {
+    const html = renderToStaticMarkup(
+      <EventShell org={org} event={event} permissions={[...systemRolePermissions("VIEWER")]} isStaffMode={false} user={user}>
+        <p>x</p>
+      </EventShell>,
+    );
+    before(html);
+  });
+});
+
 describe("ancrage de la documentation", () => {
   it("StaffShell : plus de lien Documentation, bouton avant la cloche", () => {
     const html = renderToStaticMarkup(

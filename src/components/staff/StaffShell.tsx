@@ -3,6 +3,7 @@ import { hasAnySettingsTab } from "@/lib/platform-settings-tabs";
 import type { Permission } from "@/lib/permissions/catalog";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { AppShell } from "@/components/layout/AppShell";
+import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { UserAvatar } from "@/components/layout/UserAvatar";
 import { SIDEBAR_BRAND, SIDEBAR_LINK, SIDEBAR_ROLE_LABEL } from "@/components/layout/sidebar-classes";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -85,6 +86,7 @@ export function StaffShell({
           </span>
           <PageDocButton />
           <NotificationBell scope={{ kind: "platform" }} />
+          <ViewSiteLink />
           <div className="flex items-center gap-2">
             <span className="hidden text-sm text-slate-600 sm:inline">{user.name}</span>
             <UserAvatar name={user.name} photoUrl={photoUrl ?? null} size={30} />

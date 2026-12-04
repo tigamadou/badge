@@ -138,7 +138,7 @@ Le module porte lui-même `vi.setConfig` (délais de 60 s) et `vi.mock("next-aut
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 6
+Statut : ⬜ à faire · Prochaine tâche : 7
 
 - [x] **Tâche 1** Schéma Prisma, migration et entrée `EMAIL_BY_TYPE` · `feature/sauvegardes-site-public-socle`
   - [x] Test d'intégration du schéma (rouge)
@@ -155,9 +155,9 @@ Statut : ⬜ à faire · Prochaine tâche : 6
 - [x] **Tâche 5** Menus : retrait de « Documentation », entrées « Sauvegardes » et « Pages »
   - [x] Tests des menus mis à jour (rouges)
   - [x] `StaffShell.tsx`, `org-nav.ts`, `event-nav.ts`, `AccountNav.tsx`
-- [ ] **Tâche 6** Lien « Voir le site » dans les quatre espaces
-  - [ ] Test de `ViewSiteLink` et des shells (rouges)
-  - [ ] `ViewSiteLink.tsx`, quatre en-têtes
+- [x] **Tâche 6** Lien « Voir le site » dans les quatre espaces
+  - [x] Test de `ViewSiteLink` et des shells (rouges)
+  - [x] `ViewSiteLink.tsx`, quatre en-têtes
 - [ ] **Tâche 7** Documentation : architecture, rôles et permissions, docs de page
 - [ ] **Tâche 8** e2e : menus et « Voir le site »
 - [ ] **Tâche 9** Vérification du lot
