@@ -445,6 +445,15 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "updatedAt": "2026-11-13"
   },
   {
+    "id": "platform/backups",
+    "route": "/platform/backups",
+    "space": "platform",
+    "title": "Sauvegardes",
+    "audience": "staff",
+    "access": "backups.read",
+    "updatedAt": "2026-12-04"
+  },
+  {
     "id": "platform/badge-templates",
     "route": "/platform/badge-templates",
     "space": "platform",
