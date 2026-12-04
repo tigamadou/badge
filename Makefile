@@ -7,7 +7,7 @@
         preprod-db-reset preprod-reload-demo \
         backup-prod rollback-prod migrate-uploads-clear smoke-tests smoke-tests-preprod \
         test test-db test-unit test-coverage test-all ci test-e2e test-e2e-ui lint docs-check docs-stamp typecheck build logs \
-        db-push db-seed db-studio db-generate db-reset migrate-roles \
+        db-migrate shadow-db migration adaptateur-mysql-check db-push db-seed db-studio db-generate db-reset migrate-roles \
         validate-badge-templates migrate-badge-template-refs migrate-installed-templates migrate-installed-templates-preprod migrate-installed-templates-prod \
         validate-badge-templates-preprod validate-badge-templates-prod \
         verify-engine verify-engine-preprod verify-engine-prod export-engine-corpus export-engine-corpus-prod \
@@ -49,6 +49,11 @@ DEV_COMPOSE ?= docker compose -f docker-compose.dev.yml
 DB_HOST ?= mysql:3306
 DB_NAME ?= badge
 TEST_DATABASE_URL ?= mysql://root:password@$(DB_HOST)/$(DB_NAME)_test
+# Base fantome des migrations (`make migration`, `make migrations-check`) : `<base>_shadow`,
+# distincte de la base de dev et de la base de test ; creee a la demande par `make shadow-db`.
+SHADOW_DATABASE_URL ?= mysql://root:password@$(DB_HOST)/$(DB_NAME)_shadow
+# Connexion de service pour creer la base fantome (`db execute` refuse la base systeme `mysql`) : la base de dev.
+ADMIN_DATABASE_URL ?= mysql://root:password@$(DB_HOST)/$(DB_NAME)
 # Bucket de test : separe du bucket de dev (cree par storage.ts au premier usage).
 S3_TEST_BUCKET ?= badge-test
 
@@ -128,7 +133,7 @@ init-env:
 	fi
 
 # Le CMD du conteneur app refait `yarn install` + `prisma generate` avant `next dev` :
-# attendre qu'il reponde evite de lancer `db push` pendant que node_modules bouge.
+# attendre qu'il reponde evite de lancer la migration pendant que node_modules bouge.
 init-wait:
 	@echo "Attente du demarrage de l'app (premier lancement : plusieurs minutes)..."
 	@i=0; \
@@ -176,7 +181,7 @@ prod-logs:
 
 # Pas de seed `minimal` ni de demo en production : `make db-seed` est reserve au
 # developpement. Le service compose `init` (lance a chaque `up`, donc par
-# scripts/deploy/remote-deploy.sh) pousse le schema puis lance le seed `reference`
+# scripts/deploy/remote-deploy.sh) applique les migrations puis lance le seed `reference`
 # (spec 42) : SUPER_ADMIN initial (SEED_SUPER_ADMIN_*) si absent, donnees de reference
 # seulement dans les tables vides, jamais modifiees.
 prod-db-push:
@@ -186,7 +191,7 @@ prod-db-push:
 prod-db-reset:
 	@echo "WARNING: This will ERASE all production data!"
 	@read -p "Type 'yes' to confirm: " confirm && [ "$$confirm" = "yes" ] || (echo "Cancelled." && exit 1)
-	docker exec badge-app prisma db push --force-reset
+	docker exec badge-app prisma migrate reset --force --skip-seed
 	@echo "Production database reset (schema vide, aucun seed)."
 
 # ============================================================
@@ -212,7 +217,7 @@ preprod-db-push:
 preprod-db-reset:
 	@echo "WARNING: This will ERASE all PREPROD data (not production)."
 	@read -p "Type 'yes' to confirm: " confirm && [ "$$confirm" = "yes" ] || (echo "Cancelled." && exit 1)
-	docker exec badge-app-preprod prisma db push --force-reset
+	docker exec badge-app-preprod prisma migrate reset --force --skip-seed
 	@echo "Preprod database reset (schema vide, aucun seed)."
 
 # Reset + seed minimal + seed de demo (meme service que le deploiement en preprod).
@@ -418,11 +423,26 @@ rollback-prod:
 # (TEST_DATABASE_URL), jamais sur la base de dev : le worker peut rester demarre.
 FILE ?=
 
-# Base de test : creee au besoin par `prisma db push` et mise au schema, comme en CI
-# (pas de seed : la suite prepare ses propres donnees).
+# Base de test : creee au besoin et mise au niveau des migrations par `migrate deploy`, comme en CI
+# (pas de seed : la suite prepare ses propres donnees). Une base creee par l'ancien `db push`
+# (etat `sans-historique`) est recreee par `migrate reset` ; base absente : creee par `migrate deploy` ; serveur injoignable : echec explicite.
 test-db:
 	@case "$(TEST_DATABASE_URL)" in *_test) ;; *) echo "TEST_DATABASE_URL doit viser une base en _test"; exit 1;; esac
-	$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) app npx prisma db push --skip-generate --accept-data-loss
+	@etat=$$($(DEV_COMPOSE) exec -T -e DATABASE_URL=$(TEST_DATABASE_URL) app sh scripts/db/migrer.sh --etat 2>/dev/null); code=$$?; \
+	if [ $$code -ne 0 ]; then \
+		serveur="$(TEST_DATABASE_URL)"; serveur="$${serveur%/*}/mysql"; \
+		if $(DEV_COMPOSE) exec -T -e DATABASE_URL="$$serveur" app sh scripts/db/migrer.sh --etat >/dev/null 2>&1; then \
+			etat=vide; \
+		else \
+			echo "test-db : migrer.sh --etat a echoue (code $$code) et le serveur MySQL est injoignable ou refuse la connexion"; exit 1; \
+		fi; \
+	fi; \
+	if [ "$$etat" = "sans-historique" ]; then \
+		echo "test-db : base de test creee par db push, recreation via migrate reset"; \
+		$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) app npx prisma migrate reset --force --skip-seed; \
+	else \
+		$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) app npx prisma migrate deploy; \
+	fi
 
 test: test-db
 	$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) -e S3_BUCKET=$(S3_TEST_BUCKET) app yarn vitest run $(FILE)
@@ -556,11 +576,46 @@ logs:
 # « Property 'x' does not exist on type 'PrismaClient' » alors que `make typecheck` passe.
 # La generation hote est silencieuse et non bloquante : elle echoue sans casser la cible
 # si les node_modules de l'hote sont absents (installation 100% conteneur).
-db-push:
-	$(DEV_COMPOSE) exec app npx prisma db push
+db-migrate:
+	$(DEV_COMPOSE) exec app sh scripts/db/migrer.sh
 	@# Le worker a son propre node_modules, donc son propre client Prisma.
 	@$(DEV_COMPOSE) restart worker >/dev/null 2>&1 || true
 	@./node_modules/.bin/prisma generate >/dev/null 2>&1 && echo "Client Prisma regenere aussi sur l'hote (types IDE)." || true
+
+# Cree la base fantome <base>_shadow si absente (idempotent).
+shadow-db:
+	@case "$(SHADOW_DATABASE_URL)" in *_shadow) ;; *) echo "SHADOW_DATABASE_URL doit viser une base en _shadow"; exit 1;; esac
+	@echo "CREATE DATABASE IF NOT EXISTS $(DB_NAME)_shadow;" | $(DEV_COMPOSE) exec -T app \
+		npx prisma db execute --url "$(ADMIN_DATABASE_URL)" --stdin
+
+# Ecrit prisma/migrations/<horodatage>_<NOM>/migration.sql a relire (diff migrations -> schema.prisma,
+# sans `migrate dev` : la base fantome est passee en option, schema.prisma reste inchange).
+# Le diff est ecrit dans un fichier temporaire du conteneur : le dossier n'est cree que s'il y a un changement.
+# Usage : make migration NOM=<nom>
+migration: shadow-db
+	@echo "$(NOM)" | grep -Eq '^[a-z0-9_]+$$' || { echo "Usage : make migration NOM=<nom> (minuscules, chiffres, _)"; exit 1; }
+	@d=prisma/migrations/$$(date -u +%Y%m%d%H%M%S)_$(NOM); \
+	$(DEV_COMPOSE) exec app sh -c "npx prisma migrate diff --from-migrations prisma/migrations \
+		--to-schema-datamodel prisma/schema.prisma --shadow-database-url '$(SHADOW_DATABASE_URL)' --script > /tmp/migration.sql \
+		|| exit 1; \
+		if grep -q '^-- This is an empty migration' /tmp/migration.sql || ! grep -q '[^[:space:]]' /tmp/migration.sql; then exit 3; fi; \
+		mkdir -p $$d && cp /tmp/migration.sql $$d/migration.sql"; \
+	rc=$$?; \
+	if [ $$rc -eq 3 ]; then echo "migration : aucun changement de schema a migrer"; exit 1; fi; \
+	[ $$rc -eq 0 ] || { echo "migration : echec du diff"; exit 1; }; \
+	echo "Migration ecrite : $$d/migration.sql (a relire, a completer si donnees a migrer), puis make db-migrate."
+
+# Verifie les noms refuses par l'adaptateur devteam mysql (le controle de nom precede tout appel docker).
+adaptateur-mysql-check:
+	@for n in badge badge_x_test badge_x_shadow badge_shadow; do \
+		DEVTEAM_PROJET_PRINCIPAL=x scripts/devteam-adaptateurs/mysql.sh variables x $$n >/dev/null 2>&1 \
+		&& { echo "adaptateur mysql : $$n aurait du etre refuse"; exit 1; } || true; done
+	@DEVTEAM_PROJET_PRINCIPAL=x scripts/devteam-adaptateurs/mysql.sh variables x badge_x >/dev/null \
+		|| { echo "adaptateur mysql : badge_x aurait du etre accepte"; exit 1; }
+	@echo "adaptateur mysql : refus et acceptation conformes"
+
+# Nom historique conserve pour les appels documentes (`init`, `ci`) : meme effet que db-migrate.
+db-push: db-migrate
 
 # Renseigne roleId depuis les colonnes d'enum (staff, membres d'org et d'evenement).
 # Idempotent ; ARGS=--dry-run pour previsualiser. Dev uniquement dans ce chantier.
@@ -587,7 +642,7 @@ db-generate:
 	@./node_modules/.bin/prisma generate >/dev/null 2>&1 && echo "Client Prisma regenere aussi sur l'hote (types IDE)." || true
 
 db-reset:
-	$(DEV_COMPOSE) exec app npx prisma db push --force-reset
+	$(DEV_COMPOSE) exec app npx prisma migrate reset --force --skip-seed
 	$(DEV_COMPOSE) exec app npx prisma db seed
 
 # ============================================================
@@ -612,11 +667,11 @@ logs-prod:
 
 # Supprime les bases d'une stack d'agent (destructif, apres fusion de son lot).
 # Usage : make db-drop-agent LOT=2a  (ou 2a-b : les tirets du lot deviennent _ dans le nom de base)
-# Refuse comme l'adaptateur mysql les lots dont la base serait reservee (badge, ou nom en _test).
+# Refuse comme l'adaptateur mysql les lots dont la base serait reservee (badge, nom en _test ou _shadow).
 db-drop-agent:
 	@echo "$(LOT)" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$$' || { echo "LOT=<lot> requis (minuscules, chiffres, tirets entre segments)"; exit 1; }
-	@case "badge_$(subst -,_,$(LOT))" in *_test|badge) echo "LOT=$(LOT) refuse : nom de base reserve"; exit 1;; esac
-	docker compose -f docker-compose.dev.yml exec mysql mysql -uroot -ppassword -e "DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT)); DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT))_test;"
+	@case "badge_$(subst -,_,$(LOT))" in *_test|*_shadow|badge) echo "LOT=$(LOT) refuse : nom de base reserve"; exit 1;; esac
+	docker compose -f docker-compose.dev.yml exec mysql mysql -uroot -ppassword -e "DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT)); DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT))_test; DROP DATABASE IF EXISTS badge_$(subst -,_,$(LOT))_shadow;"
 
 # Kit et cibles standard devteam (voir .claude/devteam.projet.md).
 -include make/devteam.mk

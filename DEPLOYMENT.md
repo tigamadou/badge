@@ -79,7 +79,8 @@ Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) :
   `backups/pre-deploy-<tag>-<date>.sql.gz` (7 dernières gardées) si elle tourne ; `pull` des
   images ; en prod, validation du `Caddyfile`.
 - **Bascule** : anciens compose et fichier d'environnement gardés en `.prev`, nouveaux installés ;
-  en préprod, base rechargée avec la démo ; `docker compose up -d --wait` de **toute** la stack
+  en préprod, base recréée par `prisma migrate reset` puis rechargée avec la démo ;
+  `docker compose up -d --wait` de **toute** la stack
   (premier lancement compris) ; tag noté dans `.deployed-tag` ; migration des rôles (idempotente) ;
   en prod, `Caddyfile` réécrit sur place et Caddy rechargé ; nettoyage des images.
 
@@ -101,6 +102,7 @@ Le job passe en rouge, GitHub prévient par e-mail, les logs sont dans le job.
 depuis. Le retour automatique repose sur une règle : **un changement de schéma destructif
 (suppression ou renommage de colonne) se déploie en deux versions** — la première cesse d'utiliser
 la colonne, la seconde la supprime. Sinon l'ancienne version ne démarre pas sur la base mise à jour.
+La migration SQL correspondante est relue avant fusion.
 
 ### Retour arrière manuel et restauration
 
@@ -146,10 +148,42 @@ Ou directement : `docker exec -it badge-db mysql -u root -p badge`.
 
 ### Initialisation : service `init`
 
-À chaque démarrage, `init` (image `tools`) pousse le schéma Prisma
-(`prisma db push --accept-data-loss`, **seul endroit** où il est synchronisé) puis lance le seed
-en mode `reference` (spec 42). `init` attend MySQL, RustFS et le service de rendu sains ; `app`
-attend sa fin.
+À chaque démarrage, `init` (image `tools`) applique le schéma par
+[`scripts/db/migrer.sh`](scripts/db/migrer.sh) (`prisma migrate deploy`, **seul endroit** où le
+schéma est appliqué) puis lance le seed en mode `reference` (spec 42). `init` attend MySQL, RustFS
+et le service de rendu sains ; `app` attend sa fin. Un échec du script arrête `init` avant le seed :
+`app` ne démarre pas et la base n'est jamais réinitialisée.
+
+Jamais `prisma db push`, `--accept-data-loss` ni `--force-reset` sur une base qui contient des
+données.
+
+#### Premier déploiement après la bascule vers les migrations
+
+La production a été créée par `db push` : ses tables existent sans table `_prisma_migrations`.
+`init` le constate, vérifie que le schéma réel correspond à `prisma/schema.prisma`, marque la
+migration de base `prisma/migrations/<horodatage>_base/` comme appliquée, puis lance
+`migrate deploy` (rien à appliquer). Aucun geste manuel, aucune perte. Relancé, `init` ne fait
+rien de plus ; sur une base vide, `migrate deploy` crée tout.
+
+**La préproduction ne valide pas la bascule** : `seed-demo` y recrée la base avant `up`, la
+bascule « marquer appliquée » n'y est jamais exercée. La production est le seul environnement qui
+la vit.
+
+**Contrainte : la release de bascule ne contient que la migration de base.** Aucune autre
+migration ne doit exister dans `prisma/migrations/` avant que préproduction et production aient
+basculé. Sinon le script **refuse** la bascule (« bascule refusée, prisma/migrations contient
+d'autres migrations que la base », code 4) : rien n'est marqué, `init` échoue. Même refus, code 3,
+si le schéma réel diffère de `schema.prisma` (« le schéma de la base diffère de
+prisma/schema.prisma ») : le développeur tranche à la main, jamais en forçant. La sauvegarde
+`pre-deploy-*.sql.gz` faite par `remote-deploy.sh` reste le filet de la production.
+
+#### Créer une migration (développement)
+
+1. Modifier `prisma/schema.prisma`, puis `make migration NOM=<nom>` : écrit
+   `prisma/migrations/<horodatage>_<nom>/migration.sql` sans l'appliquer.
+2. Relire le SQL en PR (le compléter à la main pour une migration de données), l'appliquer en
+   local (`make db-push` ou `make db-migrate`), puis `make migrations-check` doit être vert.
+3. La migration est déployée avec la release suivante, par `init`.
 
 - **SUPER_ADMIN initial** créé **si la base n'en contient aucun**, à partir de
   `SEED_SUPER_ADMIN_EMAIL` et `SEED_SUPER_ADMIN_PASSWORD` (6 caractères minimum). Après le premier
@@ -170,7 +204,8 @@ Ne jamais lancer le seed `minimal` en prod : il réécrit le SMTP depuis l'envir
 ### Préprod rechargée à chaque déploiement
 
 **Destructif : toute donnée saisie à la main en préprod est perdue à chaque déploiement.** Le
-service `seed-demo` remet la base à zéro, lance le seed minimal puis le seed de démo (qui vide le
+service `seed-demo` remet la base à zéro (`prisma migrate reset --force --skip-seed` : base
+recréée, migrations réappliquées, le compte de la base doit donc pouvoir la recréer), lance le seed minimal puis le seed de démo (qui vide le
 préfixe `demo/` du stockage). À la main : `make preprod-reload-demo`. Comptes de démo
 `*@demo.local` et `admin2@badge.local`, mot de passe de démo public (`123456`) : aucune donnée
 réelle en préprod. Le seed de démo refuse de tourner si `BADGE_ENV` ne vaut pas `dev` ou `preprod`.

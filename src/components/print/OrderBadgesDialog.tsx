@@ -32,13 +32,17 @@ export function OrderBadgesDialog({ open, onClose, fetchUrl }: { open: boolean; 
   const [data, setData] = useState<Result | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // Recherche inchangée (dont le montage) : ne pas revenir à la page 1, un changement de page
+  // fait entre-temps serait annulé.
   useEffect(() => {
+    const next = q.trim();
+    if (next === search) return;
     const id = setTimeout(() => {
-      setSearch(q.trim());
+      setSearch(next);
       setPage(1);
     }, 300);
     return () => clearTimeout(id);
-  }, [q]);
+  }, [q, search]);
 
   useEffect(() => {
     if (!open) return;

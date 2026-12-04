@@ -4,10 +4,11 @@ import type { ThreadAudience } from "./thread";
 
 // Ne recule jamais : une lecture plus ancienne que la dernière enregistrée est ignorée.
 export async function markRead(requestId: string, userId: string, at: Date = new Date()): Promise<void> {
-  await prisma.printRequestRead.upsert({
-    where: { requestId_userId: { requestId, userId } },
-    create: { requestId, userId, lastReadAt: at },
-    update: {},
+  // Pas d'upsert : sur MySQL Prisma le fait en deux requetes, et deux rendus simultanes de la page
+  // (prefetch + navigation) violent l'unicite. skipDuplicates produit un INSERT IGNORE atomique.
+  await prisma.printRequestRead.createMany({
+    data: [{ requestId, userId, lastReadAt: at }],
+    skipDuplicates: true,
   });
   await prisma.printRequestRead.updateMany({
     where: { requestId, userId, lastReadAt: { lt: at } },

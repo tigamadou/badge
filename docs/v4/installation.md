@@ -19,7 +19,7 @@ make init
 | 2 | `init-env` | Garantit `NPM_TOKEN` dans `.env` : valeur existante, sinon variable du shell, sinon saisie masquee (voir « Jeton du registre »). N'ecrit que cette ligne. |
 | 3 | `dev-build` | Build de l'image dev et demarrage de la stack. |
 | 4 | `init-wait` | Attend que l'app reponde sur `localhost:3785` (5 min max ; le premier `yarn install` est long). |
-| 5 | `db-push` puis `db-seed` | Schema Prisma et donnees de dev (dont les templates de badge). |
+| 5 | `db-migrate` (alias `db-push`) puis `db-seed` | Migrations Prisma et donnees de dev (dont les templates de badge). |
 | 6 | `dev-https` puis `dev-https-check` | `/etc/hosts` + CA Caddy (mot de passe admin demande), puis verification. |
 
 Compte cree par le seed minimal (`make db-seed`) : `admin@badge.local` (SUPER_ADMIN, dev
@@ -195,18 +195,23 @@ Toutes les commandes tournent dans le conteneur dev (`make dev` prealable).
 | Commande | Description |
 |----------|-------------|
 | `make test [FILE=chemin]` | Suite Vitest complete (unitaire lib + integration API), ou un seul fichier, sur la **base de test** `badge_test` et le bucket `badge-test` (jamais la base de dev). |
-| `make test-db` | Cree et met au schema la base de test (`prisma db push`) ; appele par `make test`, `test-unit` et `test-coverage`. |
+| `make test-db` | Cree la base de test et applique les migrations (`prisma migrate deploy`, comme en CI) ; une base creee par l'ancien `db push` est recreee ; appele par `make test`, `test-unit` et `test-coverage`. |
 | `make test-unit` | Sous-ensemble unitaire cible sur `src/lib`. |
 | `make test-coverage` | Vitest + rapport de couverture V8. **Seuils 100%** (lignes/branches/fonctions/statements) sur `src/lib/**` et `src/app/api/**` = gate (`vitest.config.ts`). |
 | `make test-e2e [FILE=chemin]` | Playwright (chromium systeme) dans le conteneur, contre `http://localhost:3000`. Le worker doit tourner (les specs qui lisent Mailpit en dependent). |
 | `make test-e2e-ui` | Playwright mode UI depuis l'hote (fenetre Electron ; app sur `localhost:3785`). |
 | `make test-all` | `lint` + `typecheck` + `test` + `test-e2e`, s'arrete au premier echec. |
-| `make ci` | Memes checks que la CI GitHub : `db-push` + `lint` + `typecheck` + `test-coverage` (seuils 100 %) + `test-e2e`. |
+| `make db-migrate` (alias `make db-push`) | Applique les migrations a la base de dev ou d'agent par `scripts/db/migrer.sh` ; relance le worker. |
+| `make migration NOM=<nom>` | Ecrit `prisma/migrations/<horodatage>_<nom>/migration.sql` (diff entre les migrations et `schema.prisma`, via la base fantome) a relire. |
+| `make migrations-check` | Echoue si `schema.prisma` et `prisma/migrations` divergent. |
+| `make shadow-db` | Cree la base fantome `<base>_shadow` (`badge_shadow`) si absente. |
+| `make db-reset` | Remise a zero de la base de dev par `prisma migrate reset` puis seed (destructif). |
+| `make ci` | Memes checks que la CI GitHub : `db-migrate` + `lint` + `typecheck` + `test-coverage` (seuils 100 %) + `test-e2e`. |
 
 > **Worker d'emails** (spec 23) : les emails passent par une queue MySQL traitee par le service
 > `worker`. Variables `JOB_POLL_INTERVAL_MS` (defaut 2000, 500 en dev) et
 > `JOB_EMAIL_CONCURRENCY` (defaut 5). Diagnostic :
-> `docker compose -f docker-compose.dev.yml logs -f worker`. `make db-push` relance le
+> `docker compose -f docker-compose.dev.yml logs -f worker`. `make db-migrate` (ou `make db-push`) relance le
 > worker (il a son propre client Prisma). Voir `docs/v4/features/queue-emails.md`.
 
 > **Base de test** : Vitest tourne sur `<base de dev>_test` (`badge_test`), que
@@ -246,6 +251,17 @@ Voir `docs/v4/features/templates-badges.md` pour le format du manifeste.
 `app` (cf. commentaire de la cible `test-e2e` dans le `Makefile`) ; le stockage objet
 (RustFS) doit tourner (`make dev` le demarre) pour les tests d'upload.
 
+## Changer le schema
+
+1. Modifier `prisma/schema.prisma`.
+2. `make migration NOM=<nom>` ecrit la migration dans `prisma/migrations/`.
+3. Relire le SQL et le completer si des donnees doivent etre migrees.
+4. `make db-migrate`, puis `make migrations-check` (doit etre vert).
+5. Commiter ensemble le schema et la migration.
+
+Ne jamais editer une migration deja fusionnee. Une base creee par l'ancien `db push` est marquee
+appliquee sans perte au premier `make db-migrate` (voir `DEPLOYMENT.md`).
+
 ## Stacks d'agents
 
 Pour paralleliser le travail de sous-agents, chacun dispose d'un worktree et d'une **stack
@@ -260,7 +276,7 @@ du kit, jamais modifies a la main) ; les valeurs de Badge sont dans `devteam.age
 | `make agent-up LOT=<lot> PROFIL=complet BASE=<branche>` | Cree le worktree `../badge-wt-<lot>` sur la branche `<BASE>-<lot>`, reserve les ressources du lot et demarre le projet Compose `badge-ag-<lot>` (idempotent). Refuse (code 75, « pas de place ») si le budget machine est atteint : reessayer plus tard |
 | `make agent-down LOT=<lot>` | Supprime les conteneurs de l'agent et leurs volumes anonymes (`compose down -v`) et libere ses ports. Conserve le worktree, la branche, les bases et le fichier `.agent.env` |
 | `make agent-status` | Lots actifs, budget memoire total, utilise et libre |
-| `make db-drop-agent LOT=<lot>` | Supprime les bases `badge_<lot>` et `badge_<lot>_test` (destructif, apres fusion du lot ; `<lot>` en minuscules, chiffres et tirets, les tirets devenant `_` dans le nom de base) |
+| `make db-drop-agent LOT=<lot>` | Supprime les bases `badge_<lot>`, `badge_<lot>_test` et la base fantome `badge_<lot>_shadow` (destructif, apres fusion du lot ; `<lot>` en minuscules, chiffres et tirets, les tirets devenant `_` dans le nom de base) |
 
 **Configuration.** `devteam.agent.conf` (racine) liste les profils et leurs services, les
 fichiers Compose (`docker-compose.dev.yml` + `docker-compose.agent.yml`), les services de la
@@ -284,11 +300,14 @@ Les adaptateurs ecrivent le fichier `.agent.env` du worktree (non versionne), lu
 visent la stack de l'agent. Dans le worktree, toutes les commandes `make` travaillent donc sur
 la base `badge_<lot>`, les tests sur `badge_<lot>_test` et le bucket `badge-<lot>-test`.
 
+**Base fantome.** Chaque lot dispose aussi de `badge_<lot>_shadow` (creee par `make shadow-db`), utilisee par
+`make migration` et `make migrations-check` ; l'adaptateur `mysql` refuse les noms en `_shadow`.
+
 **Garde-fou par lot.** Avec `AGENT_LOT`, `src/test-guard.ts` n'accepte que la base
 `badge_<lot>_test` : ni `badge`, ni `badge_test`, ni la base d'un autre lot.
 
-**Demarrage de l'agent.** La base du lot est creee vide : au demarrage, `app` pousse le schema
-Prisma (`prisma db push`) avant de lancer le serveur de dev, et `worker` attend que `app` soit
+**Demarrage de l'agent.** La base du lot est creee vide : au demarrage, `app` applique les migrations
+(`scripts/db/migrer.sh`) avant de lancer le serveur de dev, et `worker` attend que `app` soit
 sain. Le premier `agent-up` d'un lot prend donc une trentaine de secondes. L'agent ne rejoint
 pas le reseau par defaut de la stack principale (le Caddy principal y resout `app`) : MySQL et
 RustFS sont joints par `host.docker.internal`, le renderer par le reseau `badge_rendu`. Images
@@ -329,12 +348,13 @@ un fichier versionné. Trois emplacements :
 Le workflow `.github/workflows/ci.yml` s'execute sur chaque **push** vers `development`, sur toute **pull
 request** et a la demande (`workflow_dispatch`). Un job **selection** ouvre le workflow : il lit les fichiers
 modifies par rapport a la branche cible (`scripts/ci/selection-tests.sh`, spec 44) et decide ce que lancent les
-quatre jobs paralleles bloquants :
+cinq jobs paralleles bloquants :
 
 1. **lint** — `yarn lint` (ESLint, 0 erreur ; warnings au niveau baseline toleres).
 2. **typecheck** — `yarn tsc --noEmit`.
-3. **unit-integration** — service MySQL 8, `prisma db push`, Vitest (les seuils 100% font gate). Le service de rendu y est remplace par un faux exporteur (`src/test-setup.ts`) : aucune image Chromium.
-4. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`), `prisma db seed`, build Next + `yarn start`, Playwright (rapport uploade en artefact si echec).
+3. **migrations-check** — service MySQL 8, `make migrations-check` : echoue si `schema.prisma` a change sans migration (les migrations sont rejouees dans une base fantome puis comparees au schema).
+4. **unit-integration** — service MySQL 8, `prisma migrate deploy`, Vitest (les seuils 100% font gate). Le service de rendu y est remplace par un faux exporteur (`src/test-setup.ts`) : aucune image Chromium.
+5. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`), `prisma db seed`, build Next + `yarn start`, Playwright (rapport uploade en artefact si echec).
 
 ### Passage complet ou cible
 

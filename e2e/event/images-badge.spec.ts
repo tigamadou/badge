@@ -98,8 +98,12 @@ test.describe("Event — Images du badge", () => {
 
     await page.goto(`/event/${eventId}/settings`);
     await page.getByRole("button", { name: "Recadrer" }).first().click();
+    const uploaded = page.waitForResponse((res) => res.url().includes("/upload?purpose=logo") && res.ok());
     await confirmCrop(page);
-    await page.getByRole("button", { name: /^enregistrer$/i }).first().click();
+    await uploaded;
+    const save = page.getByRole("button", { name: /^enregistrer$/i }).first();
+    await expect(save).toBeEnabled();
+    await save.click();
 
     await expect(async () => {
       const fresh = await getDb().event.findUniqueOrThrow({ where: { id: eventId } });

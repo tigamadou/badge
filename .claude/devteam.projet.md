@@ -17,7 +17,7 @@ Toutes les commandes de build, test, lint et génération passent par des cibles
 - Worktree `../badge-wt-<lot>` sur la branche `<BASE>-<lot>` ; projet Compose `badge-ag-<lot>` (surcouche
   `docker-compose.agent.yml`). Moteur du kit configuré par `devteam.agent.conf` et les adaptateurs de
   `scripts/devteam-adaptateurs/`.
-- Au démarrage, `app` pousse le schéma Prisma dans la base du lot (`prisma db push`) ; `worker` attend que `app` soit
+- Au démarrage, `app` applique les migrations (`scripts/db/migrer.sh`) dans la base du lot ; `worker` attend que `app` soit
   sain ; `app` et `worker` lisent le `.env` du dépôt principal (adaptateur `envfile`).
 - `agent-down` arrête les conteneurs et garde worktree, branche et bases ; après un changement de
   `docker-compose.agent.yml`, `agent-down` puis `agent-up` pour recréer les conteneurs. Nettoyage manuel d'un lot
@@ -31,7 +31,8 @@ Toutes les commandes de build, test, lint et génération passent par des cibles
 
 ## isolation
 
-- Ressources isolées par lot : base `badge_<lot>` (tirets du lot remplacés par `_`), base de test `badge_<lot>_test`, buckets
+- Ressources isolées par lot : base `badge_<lot>` (tirets du lot remplacés par `_`), base de test `badge_<lot>_test`, base fantôme des migrations `badge_<lot>_shadow` (même dérivation ; l'adaptateur
+  `mysql` refuse aussi les noms en `_shadow`, que `src/test-guard.ts` ne concerne pas), buckets
   `badge-<lot>` et `badge-<lot>-test`, Mailpit propre, port de l'app réservé à l'agent dans la plage 3790-3799
   (publié sur `127.0.0.1`). Le serveur MySQL, RustFS et le renderer sont
   partagés (une base et un bucket par agent, jamais un service dupliqué).
@@ -56,8 +57,9 @@ Toutes lancées depuis le worktree : `make test-cible T=<chemins>`, `make covera
 - `generate` : `make docs-stamp PAGES="<docs touchées>"` ; `PAGES` obligatoire, **jamais `all`** (cela
   tamponnerait des docs obsolètes sans relecture).
 - `check-generated` : `make docs-check`.
-- `migrations-check` : `npx prisma validate` dans le conteneur app (schéma fusionné valide ; pas encore de
-  migrations versionnées).
+- `migrations-check` : `prisma validate` puis `prisma migrate diff --from-migrations prisma/migrations
+  --to-schema-datamodel prisma/schema.prisma --shadow-database-url <base fantôme> --exit-code` (échoue si le schéma a
+  changé sans migration). `make migration NOM=<nom>` écrit la migration à relire ; `make shadow-db` crée la base fantôme.
 - `e2e-fixtures` : `make db-seed` ; `e2e` : `make test-e2e`.
 
 ## branches
@@ -91,9 +93,12 @@ Toutes lancées depuis le worktree : `make test-cible T=<chemins>`, `make covera
 - Générés : `src/content/page-docs/index.generated.ts`, `src/content/page-docs/manifest.generated.ts`
 - En conflit sur un fichier généré : prendre un côté, `make generate PAGES="<docs touchées>"`, puis
   `make check-generated`.
-- Migrations : `prisma/schema.prisma` appliqué par `prisma db push` (pas de migrations versionnées pour l'instant).
-  Un modèle Prisma appartient à **un seul lot actif** ; un modèle partagé remonte dans un lot amont.
-  `make migrations-check` à chaque fusion.
+- Migrations : `prisma/migrations/` (migration de base + migrations versionnées, relues en PR), appliquées par
+  `scripts/db/migrer.sh` (`make db-migrate`, alias `make db-push`) ; jamais de `db push` ni de `--accept-data-loss`.
+  Un changement de `prisma/schema.prisma` s'accompagne de `make migration NOM=<nom>`. Un modèle Prisma appartient à
+  **un seul lot actif** ; un modèle partagé remonte dans un lot amont. `make migrations-check` à chaque fusion.
+  Deux lots qui ajoutent chacun une migration : l'ordre des horodatages décide ; en cas de conflit, régénérer la
+  seconde (`make migration`) après fusion de la première.
 
 ## taches_planifiees
 
