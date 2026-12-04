@@ -9,6 +9,7 @@ import type { NotificationContent, NotifyInput } from "./types";
 
 // Matrice de la spec 24 : true = un email part par la queue en plus de la notification.
 export const EMAIL_BY_TYPE: Record<NotificationType, boolean> = {
+  BACKUP_FAILED: true,
   REGISTRATION_CREATED: true,
   REGISTRATION_RESUBMITTED: true,
   REGISTRATION_APPROVED: false,

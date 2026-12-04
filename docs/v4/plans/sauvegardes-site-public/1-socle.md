@@ -138,12 +138,12 @@ Le module porte lui-même `vi.setConfig` (délais de 60 s) et `vi.mock("next-aut
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Schéma Prisma, migration et entrée `EMAIL_BY_TYPE` · `feature/sauvegardes-site-public-socle`
-  - [ ] Test d'intégration du schéma (rouge)
-  - [ ] Modèles, enums, champs ; `make migration` ; relecture ; `make db-migrate`
-  - [ ] `notify.ts` : `BACKUP_FAILED` ; `test-setup.ts` : vidage des trois tables ; vert, `make migrations-check`
+- [x] **Tâche 1** Schéma Prisma, migration et entrée `EMAIL_BY_TYPE` · `feature/sauvegardes-site-public-socle`
+  - [x] Test d'intégration du schéma (rouge)
+  - [x] Modèles, enums, champs ; `make migration` ; relecture ; `make db-migrate`
+  - [x] `notify.ts` : `BACKUP_FAILED` ; `test-setup.ts` : vidage des trois tables ; vert, `make migrations-check`
 - [ ] **Tâche 2** Permissions : catalogue, domaines, rôles système
   - [ ] Tests (comptes 61/103, cinq clés `SUPER_ADMIN` seul, libellés de domaine) rouges
   - [ ] Catalogue, `labels.ts`, `system-roles.ts`, `catalog-usage.test.ts`

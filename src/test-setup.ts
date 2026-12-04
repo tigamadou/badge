@@ -49,5 +49,8 @@ beforeEach(async () => {
   await prisma.role.deleteMany();
   await prisma.printProduct.deleteMany();
   await prisma.userPermissionOverride.deleteMany();
+  await prisma.backup.deleteMany();
+  await prisma.backupSettings.deleteMany();
+  await prisma.sitePage.deleteMany();
   await prisma.user.deleteMany();
 });
