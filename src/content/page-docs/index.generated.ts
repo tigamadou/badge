@@ -155,7 +155,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Commande d'impression",
     "audience": "organisateur",
     "access": "print.request",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "event/print/edit",
@@ -649,7 +649,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Commande d'impression",
     "audience": "staff",
     "access": "print.requests.read",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "platform/print/orders/onsite",
