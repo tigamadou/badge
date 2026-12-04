@@ -41,19 +41,18 @@ elle fait autorité). Plan de la mission `migrations-e2e`, lot 4 sur 7.
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⏳ en attente de la décision du lead dev sur l'écart au critère 5.2 (2/7 échecs à froid en local, 404 du serveur de dev Turbopack, absent en CI build+start) · Prochaine tâche : aucune
 
-- [ ] **Tâche 1** Diagnostic : reproduction locale à froid et trace CI · `feature/migrations-e2e-pagination`
-  - [ ] Reproduire localement (app redémarrée, un seul passage, trace activée)
-  - [ ] Lire la trace CI d'un échec (artefact `test-results/` de `traces-ci`)
-  - [ ] Conclure : défaut de l'app ou attente du test (cause documentée dans l'issue et en tête du commit)
-- [ ] **Tâche 2** Correctif, branche A (défaut de l'app) ou branche B (attente du test)
-  - [ ] Branche choisie : (à noter)
-  - [ ] Test d'abord, correctif, test vert
-- [ ] **Tâche 3** Doc de la page si le comportement visible change (branche A seulement, sinon « sans objet »)
-- [ ] **Tâche 4** Vérification du lot
+- [x] **Tâche 1** Diagnostic : reproduction locale à froid et trace CI · `feature/migrations-e2e-pagination`
+  - [x] Reproduire localement (1 échec à froid capturé : `toBeVisible` « 45 résultats », dialogue sur « La liste n'a pas pu être chargée. »)
+  - [x] Lire la trace : l'API des badges (`…/registrations?scope=items&page=1&pageSize=10`) et `…/messages` répondent 404 au premier chargement du serveur de dev à froid (route Turbopack pas encore servie) ; la CI exécute `yarn build` + `yarn start`, donc non concernée
+  - [x] Conclure : aucun défaut de l'app (branche A écartée, aucun test qui échoue) ; l'échec `aria-current` « 1 » au lieu de « 2 » n'a jamais été reproduit sans casse volontaire, aucune trace CI ne le montre
+- [x] **Tâche 2** Correctif : branche B abandonnée (l'attente `waitForResponse` n'apportait rien, `toHaveText` s'auto-attend) ; test inchangé
+  - [x] Assertion non vide prouvée : `onPageChange` cassé temporairement, échec `aria-current` reçu « 1 » attendu « 2 » ; casse annulée, non commitée
+- [x] **Tâche 3** Doc de la page : sans objet (aucun changement visible)
+- [x] **Tâche 4** Vérification du lot : périmètre limité au plan ; 7 passages à froid `--retries 0` sur la version d'origine : 5 verts, 2 échecs `toBeVisible` dont un capturé (404 serveur de dev ci-dessus) ; série précédente de 3 verts avec l'attente de réponse
 
-> Reprise : (vide)
+> Reprise : plan non déclaré terminé tant que le lead dev n'a pas accepté (ou refusé) l'écart au critère 5.2 ; aucun contournement ajouté (ni retry, ni délai fixe).
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
