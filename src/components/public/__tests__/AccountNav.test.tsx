@@ -41,11 +41,10 @@ describe("AccountNav", () => {
     expect(html).not.toContain("green-");
   });
 
-  it("ajoute l'entrée Documentation avec libellé court Docs sous sm", () => {
+  it("n'a plus d'entrée Documentation", () => {
     currentPath = "/account";
     const html = renderToStaticMarkup(<AccountNav />);
-    const tag = linkTag(html, "/account/docs");
-    expect(tag).not.toContain("hidden sm:inline-flex");
-    expect(html).toMatch(/<span class="sm:hidden">Docs<\/span><span class="hidden sm:inline">Documentation<\/span>/);
+    expect(html).not.toContain("/account/docs");
+    expect(html).not.toContain("Documentation");
   });
 });

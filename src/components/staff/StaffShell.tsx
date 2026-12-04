@@ -20,7 +20,6 @@ export function buildStaffNav(permissions: ReadonlySet<Permission>, pendingPrint
   return [
     ...link("platform.access", { href: "/platform", label: "Tableau de bord", icon: "layout-dashboard", exact: true }),
     ...link("platform.access", { href: "/platform/notifications", label: "Notifications", icon: "bell" }),
-    ...link("platform.access", { href: "/platform/docs", label: "Documentation", icon: "file" }),
     ...link("organizations.read", { href: "/platform/organizations", label: "Organisations", icon: "building-2" }),
     ...link("profiles.read", { href: "/platform/profiles", label: "Profils", icon: "user-check" }),
     ...link("plans.read", { href: "/platform/plans", label: "Plans", icon: "credit-card" }),
@@ -38,6 +37,8 @@ export function buildStaffNav(permissions: ReadonlySet<Permission>, pendingPrint
       ...(hasAnySettingsTab(permissions)
         ? [{ href: "/platform/settings", label: "Paramètres", icon: "settings" } satisfies NavLink]
         : []),
+      ...link("backups.read", { href: "/platform/backups", label: "Sauvegardes", icon: "hard-drive" }),
+      ...link("site_pages.read", { href: "/platform/pages", label: "Pages", icon: "file" }),
       ...link("activity.read", { href: "/platform/activity", label: "Journal", icon: "scroll-text" }),
       ...link("platform.roles.manage", { href: "/platform/roles", label: "Rôles", icon: "shield" }),
     ]),

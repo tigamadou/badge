@@ -136,39 +136,35 @@ describe("menu clair des shells d'évènement", () => {
 });
 
 describe("ancrage de la documentation", () => {
-  it("StaffShell : lien Documentation vers /platform/docs, bouton avant la cloche", () => {
+  it("StaffShell : plus de lien Documentation, bouton avant la cloche", () => {
     const html = renderToStaticMarkup(
       <StaffShell user={{ ...user, roleName: "Observateur" }} permissions={systemRolePermissions("STAFF_OBSERVER")} pendingPrintRequests={0}>
         <p>x</p>
       </StaffShell>,
     );
-    expect(html).toContain('href="/platform/docs"');
-    expect(html).toContain("Documentation");
-    // Visible de tout porteur de platform.access : hors du groupe Plateforme, juste après Notifications.
-    expect(html.indexOf("/platform/docs")).toBeGreaterThan(html.indexOf("/platform/notifications"));
-    expect(html.indexOf("/platform/docs")).toBeLessThan(html.indexOf(">Impression<"));
+    expect(html).not.toContain('href="/platform/docs"');
     expect(html.indexOf('data-testid="doc-button"')).toBeGreaterThan(-1);
     expect(html.indexOf('data-testid="doc-button"')).toBeLessThan(html.indexOf('data-testid="bell"'));
   });
 
-  it.each(["OWNER", "MANAGER", "AUDITOR"] as const)("OrgShell %s : lien Documentation", (role) => {
+  it.each(["OWNER", "MANAGER", "AUDITOR"] as const)("OrgShell %s : plus de lien Documentation", (role) => {
     const html = renderToStaticMarkup(
       <OrgShell org={org} user={{ ...user, isStaff: false }} orgs={[org]} permissions={[...systemRolePermissions(role)]}>
         <p>x</p>
       </OrgShell>,
     );
-    expect(html).toContain('href="/org/o1/docs"');
+    expect(html).not.toContain('href="/org/o1/docs"');
     expect(html.indexOf('data-testid="doc-button"')).toBeGreaterThan(-1);
     expect(html.indexOf('data-testid="doc-button"')).toBeLessThan(html.indexOf('data-testid="bell"'));
   });
 
-  it("EventShell : lien Documentation, bouton avant la cloche", () => {
+  it("EventShell : plus de lien Documentation, bouton avant la cloche", () => {
     const html = renderToStaticMarkup(
       <EventShell org={org} event={event} permissions={[...systemRolePermissions("VIEWER")]} isStaffMode={false} user={user}>
         <p>x</p>
       </EventShell>,
     );
-    expect(html).toContain('href="/event/e1/docs"');
+    expect(html).not.toContain('href="/event/e1/docs"');
     expect(html.indexOf('data-testid="doc-button"')).toBeGreaterThan(-1);
     expect(html.indexOf('data-testid="doc-button"')).toBeLessThan(html.indexOf('data-testid="bell"'));
   });

@@ -52,7 +52,7 @@ describe("EventShell", () => {
     const html = render("ADMIN");
     expect(labels(html)).toEqual([
       "Tableau de bord", "Notifications", "Inscriptions", "Badges", "Impression", "Poste sur place", "Catégories",
-      "Scanner", "Membres", "Documentation", "Paramètres", "Journal",
+      "Scanner", "Membres", "Paramètres", "Journal",
     ]);
     expect(html).toContain("data-group");
     expect(html).not.toContain("ADMIN</span>");
@@ -60,12 +60,13 @@ describe("EventShell", () => {
 
   it("PRINTER : Notifications et Badges seulement, pas de groupe Administration", () => {
     const html = render("PRINTER");
-    expect(labels(html)).toEqual(["Notifications", "Badges", "Documentation"]);
+    expect(labels(html)).toEqual(["Notifications", "Badges"]);
+    expect(labels(html)).not.toContain("Documentation");
     expect(html).not.toContain("data-group");
   });
 
   it("VIEWER : tableau de bord, notifications, vue d'ensemble", () => {
-    expect(labels(render("VIEWER"))).toEqual(["Tableau de bord", "Notifications", "Vue d&#x27;ensemble", "Documentation"]);
+    expect(labels(render("VIEWER"))).toEqual(["Tableau de bord", "Notifications", "Vue d&#x27;ensemble"]);
   });
 
   it("compteur sur Impression", () => {
