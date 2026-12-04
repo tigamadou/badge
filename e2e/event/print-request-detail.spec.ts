@@ -265,8 +265,12 @@ test.describe("Event — Détail d'une commande d'impression", () => {
     await expect(dialog.getByRole("row")).toHaveCount(11);
     await dialog.getByLabel("Nombre de résultats par page").selectOption("20");
     await expect(dialog.getByRole("row")).toHaveCount(21);
+    const firstRowPage1 = await dialog.getByRole("row").nth(1).innerText();
     await dialog.getByRole("button", { name: "Page suivante" }).click();
     await expect(dialog.locator('button[aria-current="page"]')).toHaveText("2");
+    // Page 2 : 20 lignes de données (+ en-tête), au contenu différent de la page 1.
+    await expect(dialog.getByRole("row")).toHaveCount(21);
+    await expect(dialog.getByRole("row").nth(1)).not.toHaveText(firstRowPage1);
 
     const last = (await getDb().registration.findFirstOrThrow({ where: { id: registrationIds[0] } })).snapshotLastName;
     await dialog.getByLabel("Rechercher un badge").fill(last);
