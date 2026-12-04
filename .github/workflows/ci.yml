@@ -2,7 +2,7 @@ name: CI
 
 # Declenche sur chaque push vers `development`, sur toute pull request et a la demande.
 # Un job `selection` decide d'abord quoi lancer (scripts/ci/selection-tests.sh, spec 44), puis
-# 4 jobs paralleles bloquants : lint, typecheck, unit-integration (vraie MySQL), e2e (stack complete),
+# 5 jobs paralleles bloquants : lint, typecheck, migrations-check (schema = migrations), unit-integration (vraie MySQL), e2e (stack complete),
 # agreges par le job `ci-ok`, seul check requis en protection de branche (devteam).
 # Tout lancer : push sur development, PR vers main, lancement manuel, label `ci:complet`, ou fichier
 # transversal modifie. Les autres PR sont ciblees sur les fichiers qu'elles modifient.
@@ -102,6 +102,43 @@ jobs:
       - run: yarn install --frozen-lockfile
       - run: yarn prisma generate
       - run: yarn tsc --noEmit
+
+  # Schema et migrations alignes (spec 45) : echoue si schema.prisma a change sans migration.
+  # Prisma rejoue les migrations dans une base fantome jetable (service MySQL de ce job), puis
+  # compare le resultat au schema. Meme commande que `make migrations-check`.
+  migrations-check:
+    needs: selection
+    if: needs.selection.outputs.lint == 'true'
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: badge_shadow
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ppassword"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      # Non utilisee par la commande (--from-migrations), mais exigee par le schema (env("DATABASE_URL")).
+      DATABASE_URL: mysql://root:password@127.0.0.1:3306/badge_shadow
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: corepack enable
+      # Jeton read:packages (secret du depot) pour installer @tigamadou/pdf-engine.
+      - run: '[ -n "$NPM_TOKEN" ] || { echo "::error::secret NPM_TOKEN manquant (read:packages)"; exit 1; }'
+      - run: yarn install --frozen-lockfile
+      - run: yarn prisma generate
+      - run: >-
+          yarn prisma migrate diff --from-migrations prisma/migrations
+          --to-schema-datamodel prisma/schema.prisma
+          --shadow-database-url mysql://root:password@127.0.0.1:3306/badge_shadow --exit-code
 
   unit-integration:
     needs: selection
@@ -297,13 +334,13 @@ jobs:
   # Ne relance rien, il lit leur resultat (quelques secondes).
   ci-ok:
     if: always()
-    needs: [selection, lint, typecheck, unit-integration, e2e]
+    needs: [selection, lint, typecheck, migrations-check, unit-integration, e2e]
     runs-on: ubuntu-latest
     steps:
       - env:
           SELECTION: ${{ needs.selection.result }}
           COMPLET: ${{ needs.selection.outputs.complet }}
-          RESULTATS: ${{ needs.lint.result }} ${{ needs.typecheck.result }} ${{ needs.unit-integration.result }} ${{ needs.e2e.result }}
+          RESULTATS: ${{ needs.lint.result }} ${{ needs.typecheck.result }} ${{ needs.migrations-check.result }} ${{ needs.unit-integration.result }} ${{ needs.e2e.result }}
         run: |
           [ "$SELECTION" = success ] || { echo "::error::la selection des tests a echoue ($SELECTION)"; exit 1; }
           # Sorties vides ou invalides = selection cassee, meme si le job est vert.
