@@ -36,11 +36,11 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Composants `ErrorScreen`, `RetryButton`, `MySpaceLink` et détection de session · `feature/sauvegardes-site-public-pages-erreur`
-  - [ ] Tests de rendu et de la détection de session (faux `fetch`), vus échouer
-  - [ ] Implémentation, tests verts
+- [x] **Tâche 1** Composants `ErrorScreen`, `RetryButton`, `MySpaceLink` et détection de session · `feature/sauvegardes-site-public-pages-erreur`
+  - [x] Tests de rendu et de la détection de session (faux `fetch`), vus échouer
+  - [x] Implémentation, tests verts
 - [ ] **Tâche 2** Page `not-found.tsx` et e2e `not-found.spec.ts`
   - [ ] Spec e2e (visiteur, connecté, métadonnées, `notFound()` des espaces), vue échouer
   - [ ] `src/app/not-found.tsx`, e2e vert
