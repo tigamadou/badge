@@ -31,7 +31,7 @@ fait autorité). Plan de la mission `migrations-e2e`, lot 7 sur 7.
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 4
+Statut : ✅ terminé
 
 - [x] **Tâche 1** `prisma/migrations/*` transversal dans la sélection · `feature/migrations-e2e-migrations-ci`
   - [x] Cas de test ajoutés (rouge)
@@ -41,7 +41,7 @@ Statut : ⬜ à faire · Prochaine tâche : 4
 - [x] **Tâche 3** Job `migrations-check` agrégé par `ci-ok`, validation actionlint
   - [x] Job, `needs` et résultats de `ci-ok`
   - [x] actionlint vert, commande Prisma exécutée en local
-- [ ] **Tâche 4** Vérification du lot
+- [x] **Tâche 4** Vérification du lot
 
 > Reprise : (vide)
 
