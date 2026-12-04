@@ -60,26 +60,26 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé
 
-- [ ] **Tâche 1** Lecture légère de la file « À traiter » · `feature/sauvegardes-site-public-planches-groupees`
-  - [ ] Test `order-queue-refs.test.ts` écrit et vu en échec
-  - [ ] `listOrderRefsToGenerate()` dans `order-queue.ts`, test vert
-- [ ] **Tâche 2** Génération par lot : `batch.ts`
-  - [ ] Tests `batch.test.ts` écrits et vus en échec
-  - [ ] `createBatchGenerations`, types et constante `BATCH_MAX_REQUESTS`, tests verts
-- [ ] **Tâche 3** Route de lot et matrice de permissions
-  - [ ] Tests de route et `permission-matrix-planches-groupees.test.ts` écrits et vus en échec
-  - [ ] Route `POST /api/platform/print/sheets/batch`, tests verts
-- [ ] **Tâche 4** Aides d'écran sans DOM (`batch-summary.ts`)
-  - [ ] Tests écrits et vus en échec
-  - [ ] Fonctions implémentées, tests verts
-- [ ] **Tâche 5** Sélection dans `OrderQueueTable` et `GenerateBatchDialog`
-  - [ ] Tests de rendu écrits et vus en échec
-  - [ ] Composants et pages « À traiter » / « Générées » adaptés, tests verts
-- [ ] **Tâche 6** Documentation (docs de page, doc fonctionnelle, `make generate`)
-- [ ] **Tâche 7** e2e `print-sheets-batch.spec.ts`, adaptation de `print-sheets.spec.ts`, contrôle visuel
-- [ ] **Tâche 8** Vérification du lot
+- [x] **Tâche 1** Lecture légère de la file « À traiter » · `feature/sauvegardes-site-public-planches-groupees`
+  - [x] Test `order-queue-refs.test.ts` écrit et vu en échec
+  - [x] `listOrderRefsToGenerate()` dans `order-queue.ts`, test vert
+- [x] **Tâche 2** Génération par lot : `batch.ts`
+  - [x] Tests `batch.test.ts` écrits et vus en échec
+  - [x] `createBatchGenerations`, types et constante `BATCH_MAX_REQUESTS`, tests verts
+- [x] **Tâche 3** Route de lot et matrice de permissions
+  - [x] Tests de route et `permission-matrix-planches-groupees.test.ts` écrits et vus en échec
+  - [x] Route `POST /api/platform/print/sheets/batch`, tests verts
+- [x] **Tâche 4** Aides d'écran sans DOM (`batch-summary.ts`)
+  - [x] Tests écrits et vus en échec
+  - [x] Fonctions implémentées, tests verts
+- [x] **Tâche 5** Sélection dans `OrderQueueTable` et `GenerateBatchDialog`
+  - [x] Tests de rendu écrits et vus en échec
+  - [x] Composants et pages « À traiter » / « Générées » adaptés, tests verts
+- [x] **Tâche 6** Documentation (docs de page, doc fonctionnelle, `make generate`)
+- [x] **Tâche 7** e2e `print-sheets-batch.spec.ts`, adaptation de `print-sheets.spec.ts`, contrôle visuel
+- [x] **Tâche 8** Vérification du lot
 
 > Reprise : (vide)
 
@@ -474,7 +474,7 @@ base e2e peut contenir des commandes qui n'appartiennent pas au test.
   `make e2e FILE=e2e/platform/print-sheets.spec.ts` (non-régression des planches). Corriger l'app ou le test selon
   la cause (jamais de `retry`, de délai fixe, ni de timeout allongé pour masquer une instabilité ; un flux de rendu
   lent s'attend sur un état observable : toast, état de la ligne).
-- [ ] **Étape 3** : relever le temps de la route de lot sur 50 commandes (essai manuel de la route, hors e2e, base du
+- [x] **Étape 3** : relever le temps de la route de lot sur 50 commandes (essai manuel de la route, hors e2e, base du
   lot) et le noter dans le rapport (risque « Tout générer » synchrone, voir Signalements). Cocher l'Avancement ;
   commit d'une ligne (`test(planches): e2e de la generation groupee`).
 
@@ -484,15 +484,15 @@ base e2e peut contenir des commandes qui n'appartiennent pas au test.
 
 **Fichiers :** aucun nouveau (corrections éventuelles dans les fichiers du lot).
 
-- [ ] `make lint` et `make typecheck` verts.
-- [ ] Tests ciblés du lot : `make test-cible T="src/lib/print-sheets src/components/staff/print/sheets src/app/api/platform/print/sheets/batch src/app/api/platform/__tests__/permission-matrix-planches-groupees.test.ts src/app/api/__tests__/api-platform-print-sheets.test.ts"`.
-- [ ] `make coverage-diff BASE=feature/sauvegardes-site-public` : 100 % du code modifié (`batch.ts`, `order-queue.ts`,
+- [x] `make lint` et `make typecheck` verts.
+- [x] Tests ciblés du lot : `make test-cible T="src/lib/print-sheets src/components/staff/print/sheets src/app/api/platform/print/sheets/batch src/app/api/platform/__tests__/permission-matrix-planches-groupees.test.ts src/app/api/__tests__/api-platform-print-sheets.test.ts"`.
+- [x] `make coverage-diff BASE=feature/sauvegardes-site-public` : 100 % du code modifié (`batch.ts`, `order-queue.ts`,
   `batch/route.ts`).
-- [ ] `make check-generated` (docs des pages à jour) ; `make migrations-check` : sans objet (aucun changement de
+- [x] `make check-generated` (docs des pages à jour) ; `make migrations-check` : sans objet (aucun changement de
   `prisma/schema.prisma`).
-- [ ] e2e du lot (`make e2e-fixtures` puis `make e2e FILE=e2e/platform/print-sheets-batch.spec.ts` et
+- [x] e2e du lot (`make e2e-fixtures` puis `make e2e FILE=e2e/platform/print-sheets-batch.spec.ts` et
   `make e2e FILE=e2e/platform/print-sheets.spec.ts`), avec le jeton e2e du superviseur, un seul e2e à la fois.
-- [ ] Périmètre : `make devteam-perimetre LOT=planches-groupees PLAN=docs/v4/plans/sauvegardes-site-public/4-planches-groupees.md BASE=origin/feature/sauvegardes-site-public` ;
+- [x] Périmètre : `make devteam-perimetre LOT=planches-groupees PLAN=docs/v4/plans/sauvegardes-site-public/4-planches-groupees.md BASE=origin/feature/sauvegardes-site-public` ;
   attendu : « Périmètre OK » (une ligne `HORS PÉRIMÈTRE` est corrigée ou signalée, jamais le plan modifié pour la faire disparaître).
-- [ ] Rapport final : `Statut: DONE|PARTIAL|BLOCKED`, tâches, commits, commandes et résultats, points à signaler
+- [x] Rapport final : `Statut: DONE|PARTIAL|BLOCKED`, tâches, commits, commandes et résultats, points à signaler
   (temps de « Tout générer » à 50 commandes, cas « sans `print.sheets.generate` » couvert en e2e ou en composant).

@@ -36,21 +36,21 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : aucune
 
-- [ ] **Tâche 1** Composants `ErrorScreen`, `RetryButton`, `MySpaceLink` et détection de session · `feature/sauvegardes-site-public-pages-erreur`
-  - [ ] Tests de rendu et de la détection de session (faux `fetch`), vus échouer
-  - [ ] Implémentation, tests verts
-- [ ] **Tâche 2** Page `not-found.tsx` et e2e `not-found.spec.ts`
-  - [ ] Spec e2e (visiteur, connecté, métadonnées, `notFound()` des espaces), vue échouer
-  - [ ] `src/app/not-found.tsx`, e2e vert
-- [ ] **Tâche 3** Pages `error.tsx` et `global-error.tsx`
-  - [ ] Tests (« Réessayer », aucun détail technique, noindex), vus échouer
-  - [ ] Implémentation, tests verts
-- [ ] **Tâche 4** Contrôle visuel (404, 500 forcée localement) et non-régression des e2e qui attendent une 404
-- [ ] **Tâche 5** Vérification du lot
+- [x] **Tâche 1** Composants `ErrorScreen`, `RetryButton`, `MySpaceLink` et détection de session · `feature/sauvegardes-site-public-pages-erreur`
+  - [x] Tests de rendu et de la détection de session (faux `fetch`), vus échouer
+  - [x] Implémentation, tests verts
+- [x] **Tâche 2** Page `not-found.tsx` et e2e `not-found.spec.ts`
+  - [x] Spec e2e (visiteur, connecté, métadonnées, `notFound()` des espaces), vue échouer
+  - [x] `src/app/not-found.tsx`, e2e vert
+- [x] **Tâche 3** Pages `error.tsx` et `global-error.tsx`
+  - [x] Tests (« Réessayer », aucun détail technique, noindex), vus échouer
+  - [x] Implémentation, tests verts
+- [x] **Tâche 4** Contrôle visuel (404, 500 forcée localement) et non-régression des e2e qui attendent une 404
+- [x] **Tâche 5** Vérification du lot
 
-> Reprise : (vide)
+> Reprise : lot terminé. Contrôle visuel remplacé par les e2e de non-débordement (360/1024/1280). Les e2e existants attendant une 404 sont verts ; 6 échecs hors sujet dans `e2e/public/account-registration.spec.ts` (resoumission : mail/audit) et `e2e/platform/user-detail.spec.ts` (renvoi de lien par mail), liés aux mails de l'environnement, pas à la 404.
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine

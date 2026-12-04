@@ -19,7 +19,7 @@ services:
       BADGE_ENV: dev
       NPM_TOKEN: ${NPM_TOKEN}
       RENDERER_URL: http://renderer:3000
-    networks: [default, rendu]
+    networks: [default, rendu, sauvegardes]
     depends_on:
       mysql:
         condition: service_healthy
@@ -50,7 +50,7 @@ services:
       NPM_TOKEN: ${NPM_TOKEN}
       JOB_POLL_INTERVAL_MS: "500"
       RENDERER_URL: http://renderer:3000
-    networks: [default, rendu]
+    networks: [default, rendu, sauvegardes]
     depends_on:
       mysql:
         condition: service_healthy
@@ -132,6 +132,30 @@ services:
       timeout: 5s
       retries: 10
 
+  # Serveur FTP de test des sauvegardes (identifiants de test badge/badge). JAMAIS publie : aucune cle
+  # `ports:`, reseau interne `sauvegardes` joint par app et worker (et par les agents, reseau badge_sauvegardes).
+  # FTP simple seulement (e2e). vsftpd (image multi-arch, native sur Apple Silicon : pure-ftpd, amd64 seul,
+  # plante sous Rosetta). Pas de FTPS : cette image l impose des qu elle est configuree.
+  # Image figee par son condensat (le projet ne publie que `latest`).
+  ftp:
+    image: delfer/alpine-ftp-server@sha256:b27013e7436cea343826ba7edb77aa3a8b2d22df14e366b82d10a3b0b5ecc880
+    restart: unless-stopped
+    networks: [sauvegardes]
+    environment:
+      USERS: "badge|badge|/home/badge"
+      MIN_PORT: "30000"
+      MAX_PORT: "30009"
+      # Racine FTP = dossier du compte (sinon / est la racine du conteneur, non inscriptible).
+      CONF_chroot_local_user: "YES"
+      CONF_allow_writeable_chroot: "YES"
+    volumes:
+      - ftp_data_dev:/home/badge
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "21"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   caddy:
     image: caddy:2-alpine
     ports:
@@ -149,12 +173,15 @@ services:
 networks:
   rendu:
     internal: true
+  sauvegardes:
+    internal: true
 
 volumes:
   mysql_data:
   caddy_data_dev:
   caddy_config_dev:
   rustfs_data_dev:
+  ftp_data_dev:
 
 secrets:
   # Jeton du registre GitHub Packages, lu dans l'environnement de l'hote (.env du

@@ -51,22 +51,22 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé · Prochaine tâche : aucune
 
-- [ ] **Tâche 1** En-tête public : « Mon espace » si connecté, layout qui lit la session · `feature/sauvegardes-site-public-site-public`
-  - [ ] Tests de `PublicSiteHeader` (anonyme / connecté) et du layout
-  - [ ] Implémenter la prop `signedIn` et la lecture de session du layout
-- [ ] **Tâche 2** Accueil sans redirection
-  - [ ] Adapter `__tests__/page.test.tsx` (plus de mock de session ni de `redirect`)
-  - [ ] Retirer session, contexte et `redirect` de `page.tsx`
-- [ ] **Tâche 3** Footer : retrait de « Vérifier un badge » et « Galerie des écrans »
-  - [ ] Test `PublicSiteFooter`
-  - [ ] Retirer les deux entrées
-- [ ] **Tâche 4** `/styleguide` en 404 en production
-  - [ ] Test du layout (production / développement)
-  - [ ] `src/app/styleguide/layout.tsx`
-- [ ] **Tâche 5** e2e : accueil connecté, « Mon espace », footer, styleguide
-- [ ] **Tâche 6** Vérification du lot
+- [x] **Tâche 1** En-tête public : « Mon espace » si connecté, layout qui lit la session · `feature/sauvegardes-site-public-site-public`
+  - [x] Tests de `PublicSiteHeader` (anonyme / connecté) et du layout
+  - [x] Implémenter la prop `signedIn` et la lecture de session du layout
+- [x] **Tâche 2** Accueil sans redirection
+  - [x] Adapter `__tests__/page.test.tsx` (plus de mock de session ni de `redirect`)
+  - [x] Retirer session, contexte et `redirect` de `page.tsx`
+- [x] **Tâche 3** Footer : retrait de « Vérifier un badge » et « Galerie des écrans »
+  - [x] Test `PublicSiteFooter`
+  - [x] Retirer les deux entrées
+- [x] **Tâche 4** `/styleguide` en 404 en production
+  - [x] Test du layout (production / développement)
+  - [x] `src/app/styleguide/layout.tsx`
+- [x] **Tâche 5** e2e : accueil connecté, « Mon espace », footer, styleguide
+- [x] **Tâche 6** Vérification du lot
 
 > Reprise : (vide)
 

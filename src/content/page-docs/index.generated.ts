@@ -685,7 +685,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Planches générées",
     "audience": "staff",
     "access": "print.sheets.read",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "platform/print/sheets/pending",
@@ -694,7 +694,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Planches à traiter",
     "audience": "staff",
     "access": "print.sheets.read",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "platform/profiles",
