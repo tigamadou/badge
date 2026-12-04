@@ -107,4 +107,26 @@ describe("POST /api/platform/print/sheets/batch", () => {
     expect(res.status).toBe(403);
     expect(await prisma.printSheetGeneration.count({ where: { printRequestId: order.id } })).toBe(0);
   });
+
+  it("relance une erreur inattendue", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/print-sheets/batch", async (orig) => ({
+      ...(await orig<typeof import("@/lib/print-sheets/batch")>()),
+      createBatchGenerations: vi.fn().mockRejectedValue(new Error("boom")),
+    }));
+    await asStaff();
+    const { POST: fresh } = await import("@/app/api/platform/print/sheets/batch/route");
+    await expect(
+      fresh(
+        new NextRequest("http://localhost/api/platform/print/sheets/batch", {
+          method: "POST",
+          body: JSON.stringify({ layoutId, selection: { mode: "ALL_PENDING" } }),
+          headers: { "content-type": "application/json" },
+        }),
+        { params: Promise.resolve({}) },
+      ),
+    ).rejects.toThrow("boom");
+    vi.doUnmock("@/lib/print-sheets/batch");
+    vi.resetModules();
+  });
 });
