@@ -92,7 +92,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : 🟡 en cours · Prochaine tâche : 6
+Statut : 🟡 en cours · Prochaine tâche : 7
 
 - [x] **Tâche 1** Contrat amont, fabriques et calcul d'échéance (`schedule.ts`) · `feature/sauvegardes-site-public-sauvegardes-reglages`
   - [x] Vérifier le schéma, les permissions, la matrice et l'infra fusionnés contre les hypothèses du plan
@@ -102,7 +102,7 @@ Statut : 🟡 en cours · Prochaine tâche : 6
 - [x] **Tâche 3** Client FTP (`ftp.ts`) et faux client
 - [x] **Tâche 4** Route `GET` / `PATCH /api/platform/backups/settings`
 - [x] **Tâche 5** Route `POST /api/platform/backups/test-ftp` et matrice de permissions
-- [ ] **Tâche 6** Page `/platform/backups` : blocs 1 et 2
+- [x] **Tâche 6** Page `/platform/backups` : blocs 1 et 2
 - [ ] **Tâche 7** Doc de page et `make generate`
 - [ ] **Tâche 8** e2e et contrôle visuel
 - [ ] **Tâche 9** Vérification du lot
