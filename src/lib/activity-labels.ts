@@ -12,12 +12,13 @@ export function logKind(t: ActivityType): LogKind {
     s === "USER_REGISTERED" ||
     s === "ORG_RESTORED" ||
     s === "EVENT_RESTORED" ||
-    s === "PRINT_CREDIT_EARNED"
+    s === "PRINT_CREDIT_EARNED" ||
+    s === "BACKUP_REQUESTED"
   )
     return "creation";
   if (s.endsWith("_DELETED") || s.endsWith("_ARCHIVED") || s === "MEMBERSHIP_REMOVED" || s === "USER_BLOCKED")
     return "suppression";
-  if (s === "BADGE_SCANNED" || s === "PRINT_SHEETS_GENERATED" || s.endsWith("_PRINTED") || s.endsWith("_EXPORTED")) return "acces";
+  if (s === "BADGE_SCANNED" || s === "BACKUP_DOWNLOADED" || s === "PRINT_SHEETS_GENERATED" || s.endsWith("_PRINTED") || s.endsWith("_EXPORTED")) return "acces";
   if (
     s.endsWith("_UPDATED") ||
     s === "REGISTRATION_SNAPSHOT_REFRESHED" ||
@@ -66,6 +67,14 @@ const DESCRIPTIONS: Partial<Record<ActivityType, string>> = {
   PAYMENT_INITIATED: "Paiement initié",
   PAYMENT_APPROVED: "Paiement approuvé",
   PAYMENT_FAILED: "Paiement échoué",
+  BACKUP_SETTINGS_UPDATED: "Réglages de sauvegarde modifiés",
+  BACKUP_FTP_TESTED: "Connexion au serveur de sauvegarde testée",
+  BACKUP_REQUESTED: "Sauvegarde lancée",
+  BACKUP_DOWNLOADED: "Sauvegarde téléchargée",
+  BACKUP_DELETED: "Sauvegarde supprimée",
+  BACKUP_FAILED: "Sauvegarde en échec",
+  SITE_PAGE_UPDATED: "Page publique modifiée",
+  MAINTENANCE_UPDATED: "Mode maintenance modifié",
   PRINT_LAYOUT_CREATED: "Gabarit d'impression créé",
   PRINT_LAYOUT_UPDATED: "Gabarit d'impression modifié",
   PRINT_LAYOUT_ARCHIVED: "Gabarit d'impression archivé",

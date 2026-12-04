@@ -138,7 +138,7 @@ Le module porte lui-même `vi.setConfig` (délais de 60 s) et `vi.mock("next-aut
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 3
+Statut : ⬜ à faire · Prochaine tâche : 4
 
 - [x] **Tâche 1** Schéma Prisma, migration et entrée `EMAIL_BY_TYPE` · `feature/sauvegardes-site-public-socle`
   - [x] Test d'intégration du schéma (rouge)
@@ -147,9 +147,9 @@ Statut : ⬜ à faire · Prochaine tâche : 3
 - [x] **Tâche 2** Permissions : catalogue, domaines, rôles système
   - [x] Tests (comptes 61/103, cinq clés `SUPER_ADMIN` seul, libellés de domaine) rouges
   - [x] Catalogue, `labels.ts`, `system-roles.ts`, `catalog-usage.test.ts`
-- [ ] **Tâche 3** Libellés du journal et message de notification
-  - [ ] Tests `activity-labels` et `messages-backups` rouges
-  - [ ] `activity-labels.ts`, `messages.ts`
+- [x] **Tâche 3** Libellés du journal et message de notification
+  - [x] Tests `activity-labels` et `messages-backups` rouges
+  - [x] `activity-labels.ts`, `messages.ts`
 - [ ] **Tâche 4** Extraction du moteur de la matrice de permissions
   - [ ] `permission-matrix.shared.ts` ; `permission-matrix.test.ts` devient consommateur ; tout vert à l'identique
 - [ ] **Tâche 5** Menus : retrait de « Documentation », entrées « Sauvegardes » et « Pages »
