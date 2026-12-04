@@ -20,6 +20,7 @@ test.describe("Org — Menu et gardes par permission", () => {
     await expect(nav(page, "Membres").first()).toBeVisible();
     await expect(nav(page, "Rôles")).toHaveCount(0);
     await expect(nav(page, "Paramètres")).toHaveCount(0);
+    await expect(nav(page, "Documentation")).toHaveCount(0);
   });
 
   test("AUDITOR : consultation, ni Abonnement ni Paiements", async ({ page }) => {
