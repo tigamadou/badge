@@ -61,21 +61,23 @@ travail », arbitrages 9.5 compris ; elle fait autorité). Plan de la mission `s
 
 ## Avancement
 
-Statut : 🟡 en cours · Prochaine tâche : 3
+Statut : 🟡 en cours · Prochaine tâche : 5
 
 - [x] **Tâche 1** Vérifier le client MySQL d'Alpine contre MySQL 8 · `feature/sauvegardes-site-public-sauvegardes-infra`
   - [x] Mesurer : version d'Alpine, paquet fourni, connexion `caching_sha2_password` (cache plein et vide)
   - [x] Mesurer : `mysqldump --single-transaction --routines --triggers` complet
   - [x] Écrire la décision dans « Décision de la tâche 1 » (ce plan)
 - [x] **Tâche 2** Dépendances `basic-ftp` et `tar-stream`
-- [ ] **Tâche 3** Client MySQL dans les images (`Dockerfile`, `Dockerfile.dev`)
-- [ ] **Tâche 4** Service `ftp` (stack principale, agents)
+- [x] **Tâche 3** Client MySQL dans les images (`Dockerfile`, `Dockerfile.dev`)
+- [x] **Tâche 4** Service `ftp` (stack principale, agents)
 - [ ] **Tâche 5** CI : service `ftp` et client MySQL du job `e2e`
 - [ ] **Tâche 6** Documentation `docs/v4/installation.md`
 - [ ] **Tâche 7** `devteam.agent.conf` : `ftp` dans `DEVTEAM_SERVICES_INFRA`
 - [ ] **Tâche 8** Vérification du lot
 
 > Reprise : (vide)
+>
+> Écart tâche 4 : pure-ftpd (amd64 seul) plante sous Rosetta (`mmap failed`) ; remplacé par `delfer/alpine-ftp-server` (vsftpd, multi-arch, figé par condensat), FTP simple, pas de FTPS (l image l impose dès qu il est configuré), santé `nc -z`, racine FTP = `/home/badge` (chroot). Paquets client : `mysql-client mariadb-connector-c`.
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
