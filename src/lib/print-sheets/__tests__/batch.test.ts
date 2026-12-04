@@ -116,7 +116,7 @@ describe("createBatchGenerations", () => {
     expect(after.every((g) => g.status === "PENDING")).toBe(true);
   });
 
-  it("ALL_PENDING lit la file « À traiter » sans plafond", async () => {
+  it("ALL_PENDING lit la file « À traiter » sans plafond et écarte les planches en attente ou en cours", async () => {
     expect(BATCH_MAX_REQUESTS).toBe(500);
     const ids: string[] = [];
     for (let i = 0; i < 30; i++) {
@@ -127,6 +127,10 @@ describe("createBatchGenerations", () => {
     await makePrintGeneration({ eventId, printRequestId: failed.id, data: { status: "FAILED" } });
     const done = await makeOrderWithItems(eventId, orgId, "PAID", 1);
     await makePrintGeneration({ eventId, printRequestId: done.id, data: { status: "DONE" } });
+    for (const status of ["PENDING", "RUNNING"] as const) {
+      const busy = await makeOrderWithItems(eventId, orgId, "PAID", 1);
+      await makePrintGeneration({ eventId, printRequestId: busy.id, data: { status } });
+    }
     await makeOrderWithItems(eventId, orgId, "PAID", 1, { type: "ONSITE" });
     await makeOrderWithItems(eventId, orgId, "SUBMITTED", 1);
 
