@@ -53,11 +53,11 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Contrats du socle et bibliothèque `maintenance-mode` (décision, exceptions, cache, lecture tolérante) · `feature/sauvegardes-site-public-maintenance`
-  - [ ] Vérifier les contrats du socle contre le code fusionné
-  - [ ] Tests puis `src/lib/maintenance-mode.ts`
+- [x] **Tâche 1** Contrats du socle et bibliothèque `maintenance-mode` (décision, exceptions, cache, lecture tolérante) · `feature/sauvegardes-site-public-maintenance`
+  - [x] Vérifier les contrats du socle contre le code fusionné
+  - [x] Tests puis `src/lib/maintenance-mode.ts`
 - [ ] **Tâche 2** Routes : lecture interne et `PATCH /api/platform/settings/maintenance`, matrice de permissions
   - [ ] Route interne `GET /api/internal/maintenance`
   - [ ] Route de réglage et `permission-matrix-maintenance.test.ts`
