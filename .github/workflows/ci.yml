@@ -152,9 +152,9 @@ jobs:
       - run: '[ -n "$NPM_TOKEN" ] || { echo "::error::secret NPM_TOKEN manquant (read:packages)"; exit 1; }'
       - run: yarn install --frozen-lockfile
       - run: yarn prisma generate
-      # Cree le schema sur la MySQL de service (les tests d'integration font leur propre seed
-      # via deleteMany + create ; pas besoin de db-seed global).
-      - run: yarn prisma db push --skip-generate
+      # Applique les migrations versionnees sur la MySQL de service (les tests d'integration font
+      # leur propre seed via deleteMany + create ; pas besoin de db-seed global).
+      - run: yarn prisma migrate deploy
       # Complet : seuils coverage 100% (vitest.config.ts) = gate, un trou fait echouer le job.
       # Cible : seulement les tests lies aux fichiers modifies ; la couverture (memes seuils) est
       # mesuree sur les seuls fichiers modifies de src/lib et src/app/api. `set -f` : les noms de
@@ -259,7 +259,7 @@ jobs:
       - run: '[ -n "$NPM_TOKEN" ] || { echo "::error::secret NPM_TOKEN manquant (read:packages)"; exit 1; }'
       - run: yarn install --frozen-lockfile
       - run: yarn prisma generate
-      - run: yarn prisma db push --skip-generate
+      - run: yarn prisma migrate deploy
       - run: yarn prisma db seed
       # Navigateur Playwright (chromium) + dependances systeme.
       - run: yarn playwright install --with-deps chromium
