@@ -38,8 +38,8 @@ export function buildStaffNav(permissions: ReadonlySet<Permission>, pendingPrint
       ...(hasAnySettingsTab(permissions)
         ? [{ href: "/platform/settings", label: "Paramètres", icon: "settings" } satisfies NavLink]
         : []),
-      ...link("backups.read", { href: "/platform/backups", label: "Sauvegardes", icon: "hard-drive" }),
-      ...link("site_pages.read", { href: "/platform/pages", label: "Pages", icon: "file" }),
+      ...link("backups.read", { href: "/platform/backups", label: "Sauvegardes", icon: "hard-drive", prefetch: false }),
+      ...link("site_pages.read", { href: "/platform/pages", label: "Pages", icon: "file", prefetch: false }),
       ...link("activity.read", { href: "/platform/activity", label: "Journal", icon: "scroll-text" }),
       ...link("platform.roles.manage", { href: "/platform/roles", label: "Rôles", icon: "shield" }),
     ]),

@@ -19,7 +19,7 @@ sources:
   - src/components/ui/Labels.tsx
   - src/components/ui/StatCard.tsx
   - src/components/ui/StatusBadge.tsx
-sourceHash: sha256:873db4a0fd6b48876226403af48bc5acebf3be83dc724e5c2665208cf8560463
+sourceHash: sha256:666f31e117dba17ba5f6bb939b7fee8cd7689f16a52caa65c5d9ea3ca0eca9ad
 updatedAt: 2026-12-04
 ---
 

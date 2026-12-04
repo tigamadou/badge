@@ -202,3 +202,13 @@ describe("StaffShell : palette claire", () => {
     expect(html).toContain(`data-c="w-full ${SIDEBAR_LINK}"`);
   });
 });
+
+describe("buildStaffNav : préchargement", () => {
+  it("Sauvegardes et Pages ne sont pas préchargées tant que leurs pages n'existent pas", () => {
+    const nav = buildStaffNav(systemRolePermissions("SUPER_ADMIN"), 0);
+    for (const href of ["/platform/backups", "/platform/pages"]) {
+      const entry = nav.find((e) => "href" in e && e.href === href);
+      expect(entry && "prefetch" in entry ? entry.prefetch : undefined).toBe(false);
+    }
+  });
+});
