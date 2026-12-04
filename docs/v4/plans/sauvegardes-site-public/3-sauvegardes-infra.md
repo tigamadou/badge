@@ -61,12 +61,12 @@ travail », arbitrages 9.5 compris ; elle fait autorité). Plan de la mission `s
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : 🟡 en cours · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Vérifier le client MySQL d'Alpine contre MySQL 8 · `feature/sauvegardes-site-public-sauvegardes-infra`
-  - [ ] Mesurer : version d'Alpine, paquet fourni, connexion `caching_sha2_password` (cache plein et vide)
-  - [ ] Mesurer : `mysqldump --single-transaction --routines --triggers` complet
-  - [ ] Écrire la décision dans « Décision de la tâche 1 » (ce plan)
+- [x] **Tâche 1** Vérifier le client MySQL d'Alpine contre MySQL 8 · `feature/sauvegardes-site-public-sauvegardes-infra`
+  - [x] Mesurer : version d'Alpine, paquet fourni, connexion `caching_sha2_password` (cache plein et vide)
+  - [x] Mesurer : `mysqldump --single-transaction --routines --triggers` complet
+  - [x] Écrire la décision dans « Décision de la tâche 1 » (ce plan)
 - [ ] **Tâche 2** Dépendances `basic-ftp` et `tar-stream`
 - [ ] **Tâche 3** Client MySQL dans les images (`Dockerfile`, `Dockerfile.dev`)
 - [ ] **Tâche 4** Service `ftp` (stack principale, agents)
@@ -83,7 +83,22 @@ de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours,
 
 ### Décision de la tâche 1
 
-(à remplir par la tâche 1 : version d'Alpine, nom et version du paquet, options de connexion exigées, verdict)
+Mesuré le 2026-12-04 contre `mysql:8` (8.4.13), Alpine 3.24.4 (`node:22-alpine`).
+
+- Avant installation : `mysqldump: not found` (l'image n'a pas le client).
+- Paquet `mysql-client` 11.8.10-r0 = client **MariaDB** (programmes `mysql`, `mysqldump` dépréciés au profit de
+  `mariadb`, `mariadb-dump`, toujours présents). **Il ne suffit pas seul** : `caching_sha2_password` échoue
+  (`Plugin caching_sha2_password could not be loaded … No such file`), à cache chaud comme froid. Le plugin vient du
+  paquet **`mariadb-connector-c`** 3.4.6-r0 : il faut installer `mysql-client mariadb-connector-c`.
+- Avec les deux paquets : connexion TLS (TLS_AES_256_GCM_SHA384) OK, cache chaud et froid (`FLUSH PRIVILEGES`) OK.
+  Le client MariaDB **vérifie le certificat par défaut** : le certificat auto-signé de MySQL est refusé
+  (`ERROR 2026 … self-signed certificate in certificate chain`). Option exigée :
+  **`--skip-ssl-verify-server-cert`** (TLS conservé, certificat non vérifié). `--skip-ssl` passe aussi.
+- `mysqldump -h mysql -uroot -ppassword --skip-ssl-verify-server-cert --single-transaction --routines --triggers badge_test`
+  : code 0, 73569 octets, 40 `CREATE TABLE` (la base n'a pas de trigger) ; réimport dans une base jetable : 40 tables
+  sur 40, base jetable supprimée.
+- **Verdict : OK**, avec les paquets `mysql-client` et `mariadb-connector-c` et l'option
+  `--skip-ssl-verify-server-cert` (à transmettre à `sauvegardes-execution`).
 
 ## Fichiers du lot (exclusifs)
 
