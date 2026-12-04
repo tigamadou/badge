@@ -348,12 +348,13 @@ un fichier versionné. Trois emplacements :
 Le workflow `.github/workflows/ci.yml` s'execute sur chaque **push** vers `development`, sur toute **pull
 request** et a la demande (`workflow_dispatch`). Un job **selection** ouvre le workflow : il lit les fichiers
 modifies par rapport a la branche cible (`scripts/ci/selection-tests.sh`, spec 44) et decide ce que lancent les
-quatre jobs paralleles bloquants :
+cinq jobs paralleles bloquants :
 
 1. **lint** — `yarn lint` (ESLint, 0 erreur ; warnings au niveau baseline toleres).
 2. **typecheck** — `yarn tsc --noEmit`.
-3. **unit-integration** — service MySQL 8, `prisma migrate deploy` (et controle `make migrations-check`), Vitest (les seuils 100% font gate). Le service de rendu y est remplace par un faux exporteur (`src/test-setup.ts`) : aucune image Chromium.
-4. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`), `prisma db seed`, build Next + `yarn start`, Playwright (rapport uploade en artefact si echec).
+3. **migrations-check** — service MySQL 8, `make migrations-check` : echoue si `schema.prisma` a change sans migration (les migrations sont rejouees dans une base fantome puis comparees au schema).
+4. **unit-integration** — service MySQL 8, `prisma migrate deploy`, Vitest (les seuils 100% font gate). Le service de rendu y est remplace par un faux exporteur (`src/test-setup.ts`) : aucune image Chromium.
+5. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`), `prisma db seed`, build Next + `yarn start`, Playwright (rapport uploade en artefact si echec).
 
 ### Passage complet ou cible
 

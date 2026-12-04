@@ -425,10 +425,18 @@ FILE ?=
 
 # Base de test : creee au besoin et mise au niveau des migrations par `migrate deploy`, comme en CI
 # (pas de seed : la suite prepare ses propres donnees). Une base creee par l'ancien `db push`
-# (etat `sans-historique`) est recreee par `migrate reset` ; toute autre erreur echoue sans reset.
+# (etat `sans-historique`) est recreee par `migrate reset` ; base absente : creee par `migrate deploy` ; serveur injoignable : echec explicite.
 test-db:
 	@case "$(TEST_DATABASE_URL)" in *_test) ;; *) echo "TEST_DATABASE_URL doit viser une base en _test"; exit 1;; esac
-	@etat=$$($(DEV_COMPOSE) exec -T -e DATABASE_URL=$(TEST_DATABASE_URL) app sh scripts/db/migrer.sh --etat 2>/dev/null) || etat=vide; \
+	@etat=$$($(DEV_COMPOSE) exec -T -e DATABASE_URL=$(TEST_DATABASE_URL) app sh scripts/db/migrer.sh --etat 2>/dev/null); code=$$?; \
+	if [ $$code -ne 0 ]; then \
+		serveur="$(TEST_DATABASE_URL)"; serveur="$${serveur%/*}/mysql"; \
+		if $(DEV_COMPOSE) exec -T -e DATABASE_URL="$$serveur" app sh scripts/db/migrer.sh --etat >/dev/null 2>&1; then \
+			etat=vide; \
+		else \
+			echo "test-db : migrer.sh --etat a echoue (code $$code) et le serveur MySQL est injoignable ou refuse la connexion"; exit 1; \
+		fi; \
+	fi; \
 	if [ "$$etat" = "sans-historique" ]; then \
 		echo "test-db : base de test creee par db push, recreation via migrate reset"; \
 		$(DEV_COMPOSE) exec -e DATABASE_URL=$(TEST_DATABASE_URL) app npx prisma migrate reset --force --skip-seed; \
