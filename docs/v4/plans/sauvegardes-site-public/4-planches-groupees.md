@@ -65,9 +65,9 @@ Statut : ⬜ à faire · Prochaine tâche : 2
 - [x] **Tâche 1** Lecture légère de la file « À traiter » · `feature/sauvegardes-site-public-planches-groupees`
   - [x] Test `order-queue-refs.test.ts` écrit et vu en échec
   - [x] `listOrderRefsToGenerate()` dans `order-queue.ts`, test vert
-- [ ] **Tâche 2** Génération par lot : `batch.ts`
-  - [ ] Tests `batch.test.ts` écrits et vus en échec
-  - [ ] `createBatchGenerations`, types et constante `BATCH_MAX_REQUESTS`, tests verts
+- [x] **Tâche 2** Génération par lot : `batch.ts`
+  - [x] Tests `batch.test.ts` écrits et vus en échec
+  - [x] `createBatchGenerations`, types et constante `BATCH_MAX_REQUESTS`, tests verts
 - [ ] **Tâche 3** Route de lot et matrice de permissions
   - [ ] Tests de route et `permission-matrix-planches-groupees.test.ts` écrits et vus en échec
   - [ ] Route `POST /api/platform/print/sheets/batch`, tests verts
