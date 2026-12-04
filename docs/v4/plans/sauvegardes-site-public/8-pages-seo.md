@@ -66,11 +66,11 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Registre des huit pages, limites, règle d'environnement · `feature/sauvegardes-site-public-pages-seo`
-  - [ ] Vérifier le contrat du socle (modèle, permissions, `ActivityType`, matrice) contre le code fusionné
-  - [ ] `registry.ts`, `limits.ts`, `env.ts` et leurs tests
+- [x] **Tâche 1** Registre des huit pages, limites, règle d'environnement · `feature/sauvegardes-site-public-pages-seo`
+  - [x] Vérifier le contrat du socle (modèle, permissions, `ActivityType`, matrice) contre le code fusionné
+  - [x] `registry.ts`, `limits.ts`, `env.ts` et leurs tests
 - [ ] **Tâche 2** Fabriques et résolution des métadonnées effectives
   - [ ] `src/test/factories-pages-seo.ts`
   - [ ] `resolve.ts` (défaut, surcharge, champ vide, `noindex`, environnement, lecture en panne)
