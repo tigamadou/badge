@@ -19,6 +19,9 @@ export type NavLink = {
   exact?: boolean;
   // Pastille à droite du libellé quand le compteur est positif (ex. commandes en attente).
   count?: number;
+  // false : pas de préchargement. Pour une entrée dont la page n'existe pas encore : en production,
+  // le préchargement d'une route absente ne se termine pas et le chargement de la page ne finit jamais.
+  prefetch?: false;
 };
 export type NavGroup = { group: string };
 export type NavEntry = NavLink | NavGroup;
@@ -50,6 +53,7 @@ export function SidebarNav({ items }: { items: NavEntry[] }) {
           <Link
             key={item.href}
             href={item.href}
+            prefetch={item.prefetch}
             aria-current={active ? "page" : undefined}
             className={active ? SIDEBAR_LINK_ACTIVE : SIDEBAR_LINK}
           >

@@ -3,6 +3,14 @@ import { renderToString } from "react-dom/server";
 
 // usePathname() hors contexte Next renvoie null : on le simule (ruling C9).
 vi.mock("next/navigation", () => ({ usePathname: () => "/platform" }));
+// Capture la prop prefetch : elle n'apparaît pas dans le HTML rendu.
+vi.mock("next/link", () => ({
+  default: ({ prefetch, children, ...rest }: { prefetch?: boolean; children: React.ReactNode }) => (
+    <a {...rest} data-prefetch={String(prefetch)}>
+      {children}
+    </a>
+  ),
+}));
 
 import { SidebarNav, type NavEntry } from "../SidebarNav";
 
@@ -79,5 +87,18 @@ describe("SidebarNav", () => {
     for (const banned of ["text-white/45", "green-", "slate-300", "bg-white/10"]) {
       expect(html).not.toContain(banned);
     }
+  });
+
+  it("transmet prefetch=false à l'entrée qui le demande, rien aux autres", () => {
+    const html = renderToString(
+      <SidebarNav
+        items={[
+          { href: "/platform/users", label: "Utilisateurs", icon: "users" },
+          { href: "/platform/backups", label: "Sauvegardes", icon: "hard-drive", prefetch: false },
+        ]}
+      />,
+    );
+    expect(html).toMatch(/href="\/platform\/users"[^>]*data-prefetch="undefined"/);
+    expect(html).toMatch(/href="\/platform\/backups"[^>]*data-prefetch="false"/);
   });
 });
