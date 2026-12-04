@@ -20,7 +20,7 @@ vi.mock("react", async (importOriginal) => {
       if (initial === false && state.busy) return [true, () => {}];
       if (initial === null && state.report) return [state.report, () => {}];
       return actual.useState(initial as never);
-    }) as typeof actual.useState,
+    }) as unknown as typeof actual.useState,
   };
 });
 
