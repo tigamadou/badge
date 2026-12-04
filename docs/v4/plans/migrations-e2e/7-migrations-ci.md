@@ -31,11 +31,11 @@ fait autorité). Plan de la mission `migrations-e2e`, lot 7 sur 7.
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** `prisma/migrations/*` transversal dans la sélection · `feature/migrations-e2e-migrations-ci`
-  - [ ] Cas de test ajoutés (rouge)
-  - [ ] Règle ajoutée dans `selection-tests.sh` (vert)
+- [x] **Tâche 1** `prisma/migrations/*` transversal dans la sélection · `feature/migrations-e2e-migrations-ci`
+  - [x] Cas de test ajoutés (rouge)
+  - [x] Règle ajoutée dans `selection-tests.sh` (vert)
 - [ ] **Tâche 2** `migrate deploy` dans `unit-integration` et `e2e`
   - [ ] Remplacer les deux étapes `db push`
 - [ ] **Tâche 3** Job `migrations-check` agrégé par `ci-ok`, validation actionlint

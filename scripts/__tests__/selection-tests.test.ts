@@ -267,6 +267,8 @@ describe("selection-tests.sh : passage complet", () => {
   it.each([
     "prisma/schema.prisma",
     "prisma/seed/index.ts",
+    "prisma/migrations/20261203000000_base/migration.sql",
+    "prisma/migrations/migration_lock.toml",
     "package.json",
     "yarn.lock",
     "vitest.config.ts",
@@ -292,6 +294,16 @@ describe("selection-tests.sh : passage complet", () => {
       sources: "",
       e2e: "complet",
     });
+  });
+
+  it("une migration parmi d'autres fichiers suffit a tout lancer", () => {
+    const r = selection(["docs/v4/x.md", "prisma/migrations/20261203000000_base/migration.sql"]);
+    expect(r.complet).toBe("true");
+    expect(r.e2e).toBe("complet");
+  });
+
+  it("un docs voisin des migrations reste sans effet", () => {
+    expect(selection(["docs/v4/migrations.md"]).complet).not.toBe("true");
   });
 
   it("page hors table : complet", () => {
