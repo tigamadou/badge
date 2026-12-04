@@ -28,9 +28,9 @@ services:
       PLATFORM_SMTP_HOST: agent-mailpit
       NEXTAUTH_URL: http://localhost:${AGENT_PORT}
       MAILPIT_URL: http://agent-mailpit:8025
-    # La base du lot est creee vide par l'adaptateur mysql : le schema est pousse avant le serveur de dev,
+    # La base du lot est creee vide par l'adaptateur mysql : le schema est applique par le point d'entree de migration (scripts/db/migrer.sh) avant le serveur de dev,
     # et la sonde HTTP ne passe qu'une fois le serveur lance (donc le schema en place).
-    command: ["sh", "-c", "yarn install && yarn prisma generate && npx prisma db push --skip-generate && yarn dev"]
+    command: ["sh", "-c", "yarn install && yarn prisma generate && sh scripts/db/migrer.sh && yarn dev"]
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
       interval: 5s

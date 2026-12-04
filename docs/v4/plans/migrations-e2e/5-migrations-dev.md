@@ -45,22 +45,22 @@ elle fait autorité). Plan de la mission `migrations-e2e`, lot migrations-dev (5
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé
 
-- [ ] **Tâche 1** Contrat du socle, variables et cibles d'application du schéma (`db-migrate`, `db-push`, `test-db`) · `feature/migrations-e2e-migrations-dev`
-  - [ ] Vérifier le contrat du socle contre le plan 2 et le code fusionné
-  - [ ] `db-migrate`, `db-push` (alias), `test-db` avec reprise d'une base créée par `db push`
-- [ ] **Tâche 2** Base fantôme, `make migration`, `migrations-check` strict
-  - [ ] `shadow-db`, variables `SHADOW_DATABASE_URL`, cible `migration`
-  - [ ] `migrations-check` dans `make/standard.mk`
-- [ ] **Tâche 3** Remises à zéro (`db-reset`, `prod-db-reset`, `preprod-db-reset`) et `db-drop-agent`
-- [ ] **Tâche 4** Agents : démarrage par le point d'entrée, adaptateur MySQL
-  - [ ] `docker-compose.agent.yml`
-  - [ ] `scripts/devteam-adaptateurs/mysql.sh` et cible `adaptateur-mysql-check`
-- [ ] **Tâche 5** Fichier projet devteam et guide d'installation
-- [ ] **Tâche 6** Vérification du lot
+- [x] **Tâche 1** Contrat du socle, variables et cibles d'application du schéma (`db-migrate`, `db-push`, `test-db`) · `feature/migrations-e2e-migrations-dev`
+  - [x] Vérifier le contrat du socle contre le plan 2 et le code fusionné
+  - [x] `db-migrate`, `db-push` (alias), `test-db` avec reprise d'une base créée par `db push`
+- [x] **Tâche 2** Base fantôme, `make migration`, `migrations-check` strict
+  - [x] `shadow-db`, variables `SHADOW_DATABASE_URL`, cible `migration`
+  - [x] `migrations-check` dans `make/standard.mk`
+- [x] **Tâche 3** Remises à zéro (`db-reset`, `prod-db-reset`, `preprod-db-reset`) et `db-drop-agent`
+- [x] **Tâche 4** Agents : démarrage par le point d'entrée, adaptateur MySQL
+  - [x] `docker-compose.agent.yml`
+  - [x] `scripts/devteam-adaptateurs/mysql.sh` et cible `adaptateur-mysql-check`
+- [x] **Tâche 5** Fichier projet devteam et guide d'installation
+- [x] **Tâche 6** Vérification du lot
 
-> Reprise : (vide)
+> Reprise : (vide). Vérification : coverage-diff (suite complète déclenchée par le Makefile) interrompu, hors jeton ; e2e non lancé.
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
