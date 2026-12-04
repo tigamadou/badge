@@ -5,7 +5,7 @@ import { ErrorScreen } from "../ErrorScreen";
 describe("ErrorScreen", () => {
   const html = renderToStaticMarkup(
     <ErrorScreen code="404" title="Page introuvable" message="Un message.">
-      <a href="/">Action test</a>
+      <span>Action test</span>
     </ErrorScreen>,
   );
 

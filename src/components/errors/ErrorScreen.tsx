@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { displayFont } from "@/components/marketing/styles";
 
 export function ErrorScreen({
@@ -15,9 +16,9 @@ export function ErrorScreen({
 }) {
   return (
     <main className="flex min-h-screen flex-col items-center bg-mist px-6 py-10 text-center">
-      <a href="/" aria-label="Badge, retour à l'accueil" className="rounded-md">
+      <Link href="/" aria-label="Badge, retour à l'accueil" className="rounded-md">
         <Image src="/logo.svg" alt="" width={118} height={36} className="h-9 w-auto" priority />
-      </a>
+      </Link>
       <div className="flex flex-1 flex-col items-center justify-center gap-4 py-12">
         <p
           className="border-b-4 border-gold pb-2 text-7xl font-bold text-navy sm:text-8xl"

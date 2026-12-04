@@ -20,6 +20,8 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
           message="Nous n'avons pas pu afficher cette page. Réessayez, ou revenez à l'accueil."
         >
           <RetryButton onRetry={reset} />
+          {/* Rechargement complet voulu : l'etat de l'application peut etre corrompu. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/" className={btnSecondaryLg}>
             Retour à l&apos;accueil
           </a>
