@@ -53,7 +53,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 3
+Statut : ⬜ à faire · Prochaine tâche : 4
 
 - [x] **Tâche 1** Contrats du socle et bibliothèque `maintenance-mode` (décision, exceptions, cache, lecture tolérante) · `feature/sauvegardes-site-public-maintenance`
   - [x] Vérifier les contrats du socle contre le code fusionné
@@ -61,9 +61,9 @@ Statut : ⬜ à faire · Prochaine tâche : 3
 - [x] **Tâche 2** Routes : lecture interne et `PATCH /api/platform/settings/maintenance`, matrice de permissions
   - [x] Route interne `GET /api/internal/maintenance`
   - [x] Route de réglage et `permission-matrix-maintenance.test.ts`
-- [ ] **Tâche 3** Middleware étendu à toutes les routes
-  - [ ] Tests `src/__tests__/middleware*.test.ts`
-  - [ ] `src/middleware.ts`
+- [x] **Tâche 3** Middleware étendu à toutes les routes
+  - [x] Tests `src/__tests__/middleware*.test.ts`
+  - [x] `src/middleware.ts`
 - [ ] **Tâche 4** Page de maintenance (503, `Retry-After`, non indexée)
 - [ ] **Tâche 5** Onglet « Maintenance » des paramètres et formulaire
 - [ ] **Tâche 6** Bandeau dans les quatre shells
