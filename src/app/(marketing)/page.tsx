@@ -1,10 +1,5 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { loadUserContext } from "@/lib/user-context";
-import { resolveHomeRedirect } from "@/lib/org-redirect";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/marketing/SectionHeading";
 import { CtaBand } from "@/components/marketing/CtaBand";
@@ -61,13 +56,7 @@ function Tick({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default async function HomePage() {
-  const session = await getServerSession(authOptions);
-  if (session?.user?.id) {
-    const ctx = await loadUserContext(session.user.id);
-    redirect(resolveHomeRedirect(ctx));
-  }
-
+export default function HomePage() {
   return (
     <>
       {/* HERO */}
