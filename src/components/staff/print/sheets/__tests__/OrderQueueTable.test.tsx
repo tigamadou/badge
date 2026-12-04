@@ -32,14 +32,21 @@ const row = (status: "PENDING" | "RUNNING" | "DONE" | "FAILED" | null): OrderQue
   sheet: status ? sheet(status) : null,
 });
 
+// Bouton de ligne désactivé (la barre de sélection a ses propres boutons inactifs).
+const ROW_BUTTON_DISABLED = /\sdisabled=""[^>]*>(Générer|Regénérer)<\/button>/;
+
 const render = (mode: "pending" | "generated", r: OrderQueueRow, canGenerate = true) =>
-  renderToStaticMarkup(<OrderQueueTable mode={mode} initial={[r]} layouts={[]} canGenerate={canGenerate} />);
+  renderToStaticMarkup(<OrderQueueTable mode={mode} initial={[r]} layouts={[]}
+      canGenerate={canGenerate}
+      maxBatch={500}
+      allScope={mode === "pending" ? { total: 1, existing: 0 } : undefined}
+    />);
 
 describe("OrderQueueTable", () => {
   it("À traiter, sans planche : bouton Générer actif", () => {
     const html = render("pending", row(null));
     expect(html).toContain("Générer");
-    expect(html).not.toContain('disabled=""');
+    expect(html).not.toMatch(ROW_BUTTON_DISABLED);
   });
 
   it("À traiter, génération en cours : état et bouton Regénérer désactivé", () => {
@@ -59,7 +66,7 @@ describe("OrderQueueTable", () => {
     const html = render("pending", row("FAILED"));
     expect(html).toContain("Rendu impossible");
     expect(html).toContain("Regénérer");
-    expect(html).not.toContain('disabled=""');
+    expect(html).not.toMatch(ROW_BUTTON_DISABLED);
   });
 
   it("Générées, prête : téléchargement et Regénérer", () => {
@@ -72,5 +79,40 @@ describe("OrderQueueTable", () => {
   it("sans print.sheets.generate : aucun bouton de génération", () => {
     expect(render("pending", row(null), false)).not.toContain("Générer");
     expect(render("generated", row("DONE"), false)).not.toContain("Regénérer");
+  });
+
+  it("avec le droit : cases, Tout cocher, Générer la sélection inactif ; Tout générer en « À traiter »", () => {
+    const html = render("pending", row(null));
+    expect(html).toContain("Tout cocher");
+    expect(html).toContain("Sélectionner la commande PR-001");
+    expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>Générer la sélection<\/button>/);
+    expect(html).toContain("Tout générer");
+    expect(html).not.toContain("sélectionnée(s)");
+  });
+
+  it("Générées : sélection possible mais pas de Tout générer", () => {
+    const html = render("generated", row("DONE"));
+    expect(html).toContain("Tout cocher");
+    expect(html).toContain("Générer la sélection");
+    expect(html).not.toContain("Tout générer");
+  });
+
+  it("sans le droit : ni case, ni barre, ni bouton de lot", () => {
+    for (const html of [render("pending", row(null), false), render("generated", row("DONE"), false)]) {
+      expect(html).not.toContain("Tout cocher");
+      expect(html).not.toContain("Générer la sélection");
+      expect(html).not.toContain("Tout générer");
+      expect(html).not.toContain("Sélectionner la commande");
+      expect(html).not.toContain('role="checkbox"');
+    }
+  });
+
+  it("une ligne en cours ou en attente n'a pas de case ; sans planche, en échec ou prête, oui", () => {
+    for (const status of ["RUNNING", "PENDING"] as const) {
+      expect(render("pending", row(status))).not.toContain("Sélectionner la commande");
+    }
+    for (const status of [null, "FAILED", "DONE"] as const) {
+      expect(render("pending", row(status))).toContain("Sélectionner la commande PR-001");
+    }
   });
 });
