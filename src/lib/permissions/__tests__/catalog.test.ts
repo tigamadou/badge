@@ -48,6 +48,11 @@ const PLATFORM = [
   "email_jobs.read",
   "email_jobs.manage",
   "activity.read",
+  "backups.read",
+  "backups.manage",
+  "site_pages.read",
+  "site_pages.update",
+  "settings.maintenance.update",
   "print.requests.read",
   "print.requests.messages.send",
   "print.requests.reject",
@@ -128,9 +133,9 @@ describe("PERMISSION_CATALOG", () => {
     });
   }
 
-  it("compte 56 + 18 + 20 + 4 clés", () => {
-    expect([PLATFORM.length, ORG.length, EVENT.length, PARTICIPANT.length]).toEqual([56, 18, 20, 4]);
-    expect(PERMISSION_CATALOG).toHaveLength(98);
+  it("compte 61 + 18 + 20 + 4 clés", () => {
+    expect([PLATFORM.length, ORG.length, EVENT.length, PARTICIPANT.length]).toEqual([61, 18, 20, 4]);
+    expect(PERMISSION_CATALOG).toHaveLength(103);
   });
 
   it("a des clés uniques", () => {

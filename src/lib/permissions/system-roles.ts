@@ -101,6 +101,12 @@ const GRANTS: Readonly<Record<Permission, readonly Abbr[]>> = {
   "email_jobs.read": ["AD", "SU", "OB"],
   "email_jobs.manage": ["AD"],
   "activity.read": ["AD", "SU", "OB"],
+  // SUPER_ADMIN seul
+  "backups.read": [],
+  "backups.manage": [],
+  "site_pages.read": [],
+  "site_pages.update": [],
+  "settings.maintenance.update": [],
   "print.requests.read": ["AD", "PR", "OB"],
   "print.requests.messages.send": ["AD", "PR"],
   "print.requests.reject": ["AD", "PR"],
