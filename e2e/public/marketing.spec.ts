@@ -176,6 +176,19 @@ test.describe("Site public — en-tête et footer selon la session", () => {
     await page.waitForURL(`**/org/${orgId}`);
   });
 
+  for (const width of [1024, 1280]) {
+    test(`connecté, ${width}px : Mon espace dans l'en-tête, pas Se connecter`, async ({ page }) => {
+      const { owner } = await createTestOrgWithOwner({ scope: `site-pub-${width}` });
+      await loginAs(page, owner);
+      await page.setViewportSize({ width, height: 800 });
+
+      await page.goto("/");
+      const banner = page.getByRole("banner");
+      await expect(banner.getByRole("link", { name: "Mon espace" })).toBeVisible();
+      await expect(banner.getByRole("link", { name: "Se connecter" })).toHaveCount(0);
+    });
+  }
+
   test("connecté, mobile : Mon espace dans le menu", async ({ page }) => {
     const { owner } = await createTestOrgWithOwner({ scope: "site-pub-mobile" });
     await loginAs(page, owner);
