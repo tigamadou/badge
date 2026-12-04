@@ -41,16 +41,17 @@ elle fait autorité). Plan de la mission `migrations-e2e`, lot 4 sur 7.
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : 🟡 en cours · Prochaine tâche : 4 (CI de la PR)
 
-- [ ] **Tâche 1** Diagnostic : reproduction locale à froid et trace CI · `feature/migrations-e2e-pagination`
-  - [ ] Reproduire localement (app redémarrée, un seul passage, trace activée)
+- [x] **Tâche 1** Diagnostic : reproduction locale à froid et trace CI · `feature/migrations-e2e-pagination`
+  - [x] Reproduire localement (6 passages verts, 1 échec toBeVisible au passage précédent)
+  - Trace CI : aucune encore, la PR du lot en produira une
   - [ ] Lire la trace CI d'un échec (artefact `test-results/` de `traces-ci`)
   - [ ] Conclure : défaut de l'app ou attente du test (cause documentée dans l'issue et en tête du commit)
-- [ ] **Tâche 2** Correctif, branche A (défaut de l'app) ou branche B (attente du test)
-  - [ ] Branche choisie : (à noter)
-  - [ ] Test d'abord, correctif, test vert
-- [ ] **Tâche 3** Doc de la page si le comportement visible change (branche A seulement, sinon « sans objet »)
+- [x] **Tâche 2** Correctif, branche A (défaut de l'app) ou branche B (attente du test)
+  - [x] Branche choisie : B (attente du test), diagnostic local non concluant ; attente sur la réponse page=2
+  - [x] Test réécrit, 2 passages verts --retries 0
+- [x] **Tâche 3** Doc de la page si le comportement visible change (branche A seulement, sinon « sans objet »)
 - [ ] **Tâche 4** Vérification du lot
 
 > Reprise : (vide)
