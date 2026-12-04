@@ -66,7 +66,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 4
+Statut : ⬜ à faire · Prochaine tâche : 5
 
 - [x] **Tâche 1** Registre des huit pages, limites, règle d'environnement · `feature/sauvegardes-site-public-pages-seo`
   - [x] Vérifier le contrat du socle (modèle, permissions, `ActivityType`, matrice) contre le code fusionné
@@ -75,7 +75,7 @@ Statut : ⬜ à faire · Prochaine tâche : 4
   - [x] `src/test/factories-pages-seo.ts`
   - [x] `resolve.ts` (défaut, surcharge, champ vide, `noindex`, environnement, lecture en panne)
 - [x] **Tâche 3** Helper `generateMetadata`, `metadataBase`, `sitemap.ts`, `robots.ts`
-- [ ] **Tâche 4** Service d'écriture avec audit (modifier, rétablir, image)
+- [x] **Tâche 4** Service d'écriture avec audit (modifier, rétablir, image)
 - [ ] **Tâche 5** Routes API plateforme, route publique de l'image, matrice de permissions
 - [ ] **Tâche 6** Les huit pages publiques passent par `generateMetadata`
 - [ ] **Tâche 7** Écran « Pages » : liste, formulaire, compteurs, aperçu, image, rétablissement
