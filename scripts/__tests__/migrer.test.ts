@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
@@ -10,6 +10,10 @@ vi.setConfig({ testTimeout: 120_000 });
 const ROOT = path.resolve(__dirname, "../..");
 const SCRIPT = path.resolve(__dirname, "../db/migrer.sh");
 const BASE = "20261203120000_base";
+const MIGRATIONS = readdirSync(path.join(ROOT, "prisma/migrations"), { withFileTypes: true })
+  .filter((d) => d.isDirectory())
+  .map((d) => d.name)
+  .sort();
 
 const created: string[] = [];
 const tmpDirs: string[] = [];
@@ -111,10 +115,15 @@ function run(args: string[], env: Record<string, string | undefined>) {
   });
 }
 
-function tmpPrisma(extra: Record<string, string> = {}, withoutBase = false) {
+function tmpPrisma(extra: Record<string, string> = {}, withoutBase = false, baseOnly = false) {
   const dir = mkdtempSync(path.join(tmpdir(), "migrer-"));
   tmpDirs.push(dir);
   cpSync(path.join(ROOT, "prisma"), path.join(dir, "prisma"), { recursive: true });
+  if (baseOnly) {
+    for (const name of MIGRATIONS) {
+      if (name !== BASE) rmSync(path.join(dir, "prisma/migrations", name), { recursive: true });
+    }
+  }
   if (withoutBase) rmSync(path.join(dir, "prisma/migrations", BASE), { recursive: true });
   for (const [name, content] of Object.entries(extra)) {
     mkdirSync(path.join(dir, "prisma/migrations", name), { recursive: true });
@@ -147,7 +156,7 @@ describe("migrer.sh", () => {
       url,
       "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL",
     );
-    expect(rows.map((x) => x.migration_name)).toEqual([BASE]);
+    expect(rows.map((x) => x.migration_name)).toEqual(MIGRATIONS);
     expect(sameAsSchema(url)).toBe(0);
   });
 
@@ -160,7 +169,8 @@ describe("migrer.sh", () => {
       "INSERT INTO BlockedEmail (id, email, createdAt) VALUES ('t1', 'a@example.test', NOW(3))",
     );
 
-    const r = run([], { DATABASE_URL: url });
+    const schema = tmpPrisma({}, false, true);
+    const r = run([], { DATABASE_URL: url, MIGRER_SCHEMA: schema });
     expect(r.status).toBe(0);
     expect(r.stdout).toContain(
       "migrer : base existante sans historique de migrations, vérification du schéma avant bascule.",
@@ -175,7 +185,7 @@ describe("migrer.sh", () => {
     expect(rows[0].migration_name).toBe(BASE);
     expect(rows[0].finished_at).not.toBeNull();
 
-    const again = run([], { DATABASE_URL: url });
+    const again = run([], { DATABASE_URL: url, MIGRER_SCHEMA: schema });
     expect(again.status).toBe(0);
     expect(again.stdout).toContain(
       "migrer : base déjà suivie par Prisma, application des migrations en attente.",
@@ -190,7 +200,7 @@ describe("migrer.sh", () => {
     legacyBase(url);
     sql(url, "ALTER TABLE BlockedEmail ADD COLUMN extra INT NULL");
 
-    const r = run([], { DATABASE_URL: url });
+    const r = run([], { DATABASE_URL: url, MIGRER_SCHEMA: tmpPrisma({}, false, true) });
     expect(r.status).toBe(3);
     expect(r.stderr).toContain(
       "migrer : le schéma de la base diffère de prisma/schema.prisma. Aucune modification n'a été faite ; le développeur doit trancher.",
@@ -208,7 +218,7 @@ describe("migrer.sh", () => {
     const url = scratchUrl("trop");
     await createDb(url);
     legacyBase(url);
-    const schema = tmpPrisma({ "20261204000000_autre": "SELECT 1;\n" });
+    const schema = tmpPrisma({ "20261204000000_autre": "SELECT 1;\n" }, false, true);
 
     const r = run([], { DATABASE_URL: url, MIGRER_SCHEMA: schema });
     expect(r.status).toBe(4);
@@ -221,8 +231,9 @@ describe("migrer.sh", () => {
   it("applique une migration en plus sur une base deja migree", async () => {
     const url = scratchUrl("plus");
     await createDb(url);
-    expect(run([], { DATABASE_URL: url }).status).toBe(0);
-    const schema = tmpPrisma({ "20261204000000_autre": "CREATE TABLE autre_t (id INT);\n" });
+    const base = tmpPrisma({}, false, true);
+    expect(run([], { DATABASE_URL: url, MIGRER_SCHEMA: base }).status).toBe(0);
+    const schema = tmpPrisma({ "20261204000000_autre": "CREATE TABLE autre_t (id INT);\n" }, false, true);
 
     const r = run([], { DATABASE_URL: url, MIGRER_SCHEMA: schema });
     expect(r.status).toBe(0);
@@ -253,6 +264,7 @@ describe("migrer.sh", () => {
     legacyBase(url);
     const r = run([], {
       DATABASE_URL: url,
+      MIGRER_SCHEMA: tmpPrisma({}, false, true),
       MIGRER_PRISMA: fakePrisma('case "$*" in *diff*) exit 0;; *) exit 1;; esac'),
     });
     expect(r.status).toBe(1);
@@ -263,7 +275,7 @@ describe("migrer.sh", () => {
     const url = scratchUrl("cmp");
     await createDb(url);
     legacyBase(url);
-    const r = run([], { DATABASE_URL: url, MIGRER_PRISMA: fakePrisma("exit 1") });
+    const r = run([], { DATABASE_URL: url, MIGRER_SCHEMA: tmpPrisma({}, false, true), MIGRER_PRISMA: fakePrisma("exit 1") });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("migrer : impossible de comparer le schéma de la base.");
     expect(await hasMigrationTable(url)).toBe(false);
@@ -305,7 +317,7 @@ describe("migrer.sh", () => {
     expect(r.stdout.trim()).toBe("sans-historique");
     expect(run(["--etat"], { DATABASE_URL: url }).stdout.trim()).toBe("sans-historique");
     expect(await hasMigrationTable(url)).toBe(false);
-    expect(run([], { DATABASE_URL: url }).status).toBe(0);
+    expect(run([], { DATABASE_URL: url, MIGRER_SCHEMA: tmpPrisma({}, false, true) }).status).toBe(0);
     expect(run(["--etat"], { DATABASE_URL: url }).stdout.trim()).toBe("migree");
   });
 
