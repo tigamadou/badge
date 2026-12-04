@@ -8,7 +8,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "space": "account",
     "title": "Mes inscriptions",
     "audience": "participant",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "account/notifications",
@@ -120,7 +120,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "space": "event",
     "title": "Tableau de bord",
     "audience": "organisateur",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "event/members",

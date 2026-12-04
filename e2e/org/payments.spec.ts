@@ -127,7 +127,7 @@ test.describe("Org — Paiements", () => {
     await loginAs(page, owner);
 
     await page.goto(`/org/${orgId}/payments`);
-    await page.getByRole("link", { name: "Voir" }).first().click();
+    await page.getByRole("link", { name: "Voir", exact: true }).first().click();
     await expect(page).toHaveURL(new RegExp(`/org/${orgId}/payments/[^/]+$`));
     await expect(page.getByText(/30\s000 FCFA/).first()).toBeVisible();
     await expect(page.getByText(/−\s10\s000 FCFA/)).toBeVisible();

@@ -24,11 +24,11 @@ async function scene() {
 }
 
 describe("eventNavFor", () => {
-  it("PRINTER : Notifications, Badges et Documentation, pas d'Administration", async () => {
+  it("PRINTER : Notifications et Badges, pas d'Administration", async () => {
     const { org, event } = await scene();
     const user = await makeEventMember(event.id, "PRINTER");
     const perms = await permsOf(user.id, org.id, event.id);
-    expect(labelsOf(event.id, perms as never)).toEqual(["Notifications", "Badges", "Documentation"]);
+    expect(labelsOf(event.id, perms as never)).toEqual(["Notifications", "Badges"]);
     expect(firstAllowedEventHref(event.id, perms)).toBe(`/event/${event.id}/badges`);
   });
 
@@ -37,7 +37,7 @@ describe("eventNavFor", () => {
     const user = await makeEventMember(event.id, "VIEWER");
     const perms = await permsOf(user.id, org.id, event.id);
     expect(labelsOf(event.id, perms as never)).toEqual([
-      "Tableau de bord", "Notifications", "Vue d'ensemble", "Documentation",
+      "Tableau de bord", "Notifications", "Vue d'ensemble",
     ]);
   });
 
@@ -46,7 +46,7 @@ describe("eventNavFor", () => {
     const user = await makeEventMember(event.id, "OPERATOR");
     const perms = await permsOf(user.id, org.id, event.id);
     expect(labelsOf(event.id, perms as never)).toEqual([
-      "Tableau de bord", "Notifications", "Inscriptions", "Badges", "Catégories", "Scanner", "Documentation",
+      "Tableau de bord", "Notifications", "Inscriptions", "Badges", "Catégories", "Scanner",
       "[Administration]", "Journal",
     ]);
   });
@@ -57,7 +57,7 @@ describe("eventNavFor", () => {
     const perms = await permsOf(user.id, org.id, event.id);
     expect(labelsOf(event.id, perms as never)).toEqual([
       "Tableau de bord", "Notifications", "Inscriptions", "Badges", "Impression", "Poste sur place", "Catégories",
-      "Scanner", "Membres", "Documentation", "[Administration]", "Paramètres", "Journal",
+      "Scanner", "Membres", "[Administration]", "Paramètres", "Journal",
     ]);
     const print = eventNavFor(event.id, perms, { printUnread: 3 }).find((e) => "label" in e && e.label === "Impression");
     expect(print).toMatchObject({ href: `/event/${event.id}/print`, count: 3 });
@@ -68,7 +68,7 @@ describe("eventNavFor", () => {
     const user = await makeOrgMember(org.id, "AGENT");
     const perms = await permsOf(user.id, org.id, event.id);
     expect(labelsOf(event.id, perms as never)).toEqual([
-      "Tableau de bord", "Notifications", "Badges", "Poste sur place", "Scanner", "Documentation",
+      "Tableau de bord", "Notifications", "Badges", "Poste sur place", "Scanner",
       "[Administration]", "Journal",
     ]);
     expect(firstAllowedEventHref(event.id, perms)).toBe(`/event/${event.id}`);

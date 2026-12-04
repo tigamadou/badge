@@ -1,7 +1,7 @@
 import type { NotificationScope, NotificationType, OrgRole, EventRole, Prisma } from "@prisma/client";
 import { prisma } from "../../../../src/lib/prisma";
 import {
-  badgePrintedMessage, emailFailedMessage, eventMembershipAddedMessage, eventRegistrationToggledMessage,
+  backupFailedMessage, badgePrintedMessage, emailFailedMessage, eventMembershipAddedMessage, eventRegistrationToggledMessage,
   membershipRoleChangedMessage, orgCreatedMessage, orgMembershipAddedMessage, profileApprovedMessage,
   profileRejectedMessage, profileSubmittedMessage, quotaExceededMessage, registrationApprovedMessage,
   registrationCreatedMessage, registrationRejectedMessage, registrationResubmittedMessage,
@@ -280,6 +280,11 @@ export async function seedNotifications(ctx: DemoContext, world: DemoWorld, jobs
     for (const to of faker.helpers.arrayElements(adminStaff.length > 0 ? adminStaff : staff, 2)) {
       add("EMAIL_FAILED", "PLATFORM", to, emailFailedMessage({ jobId: j.id, kind: j.kind, recipient: j.recipient, attempts: j.attempts }), j.completedAt);
     }
+  }
+
+  // ---------- Sauvegardes en échec ----------
+  for (const to of faker.helpers.arrayElements(adminStaff.length > 0 ? adminStaff : staff, 2)) {
+    add("BACKUP_FAILED", "PLATFORM", to, backupFailedMessage({ trigger: "AUTO", attempts: 3 }), when());
   }
 
   // Le staff le plus sollicité garde une part de non lues (pagination du cloche plateforme).

@@ -138,28 +138,28 @@ Le module porte lui-même `vi.setConfig` (délais de 60 s) et `vi.mock("next-aut
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 9
 
-- [ ] **Tâche 1** Schéma Prisma, migration et entrée `EMAIL_BY_TYPE` · `feature/sauvegardes-site-public-socle`
-  - [ ] Test d'intégration du schéma (rouge)
-  - [ ] Modèles, enums, champs ; `make migration` ; relecture ; `make db-migrate`
-  - [ ] `notify.ts` : `BACKUP_FAILED` ; `test-setup.ts` : vidage des trois tables ; vert, `make migrations-check`
-- [ ] **Tâche 2** Permissions : catalogue, domaines, rôles système
-  - [ ] Tests (comptes 61/103, cinq clés `SUPER_ADMIN` seul, libellés de domaine) rouges
-  - [ ] Catalogue, `labels.ts`, `system-roles.ts`, `catalog-usage.test.ts`
-- [ ] **Tâche 3** Libellés du journal et message de notification
-  - [ ] Tests `activity-labels` et `messages-backups` rouges
-  - [ ] `activity-labels.ts`, `messages.ts`
-- [ ] **Tâche 4** Extraction du moteur de la matrice de permissions
-  - [ ] `permission-matrix.shared.ts` ; `permission-matrix.test.ts` devient consommateur ; tout vert à l'identique
-- [ ] **Tâche 5** Menus : retrait de « Documentation », entrées « Sauvegardes » et « Pages »
-  - [ ] Tests des menus mis à jour (rouges)
-  - [ ] `StaffShell.tsx`, `org-nav.ts`, `event-nav.ts`, `AccountNav.tsx`
-- [ ] **Tâche 6** Lien « Voir le site » dans les quatre espaces
-  - [ ] Test de `ViewSiteLink` et des shells (rouges)
-  - [ ] `ViewSiteLink.tsx`, quatre en-têtes
-- [ ] **Tâche 7** Documentation : architecture, rôles et permissions, docs de page
-- [ ] **Tâche 8** e2e : menus et « Voir le site »
+- [x] **Tâche 1** Schéma Prisma, migration et entrée `EMAIL_BY_TYPE` · `feature/sauvegardes-site-public-socle`
+  - [x] Test d'intégration du schéma (rouge)
+  - [x] Modèles, enums, champs ; `make migration` ; relecture ; `make db-migrate`
+  - [x] `notify.ts` : `BACKUP_FAILED` ; `test-setup.ts` : vidage des trois tables ; vert, `make migrations-check`
+- [x] **Tâche 2** Permissions : catalogue, domaines, rôles système
+  - [x] Tests (comptes 61/103, cinq clés `SUPER_ADMIN` seul, libellés de domaine) rouges
+  - [x] Catalogue, `labels.ts`, `system-roles.ts`, `catalog-usage.test.ts`
+- [x] **Tâche 3** Libellés du journal et message de notification
+  - [x] Tests `activity-labels` et `messages-backups` rouges
+  - [x] `activity-labels.ts`, `messages.ts`
+- [x] **Tâche 4** Extraction du moteur de la matrice de permissions
+  - [x] `permission-matrix.shared.ts` ; `permission-matrix.test.ts` devient consommateur ; tout vert à l'identique
+- [x] **Tâche 5** Menus : retrait de « Documentation », entrées « Sauvegardes » et « Pages »
+  - [x] Tests des menus mis à jour (rouges)
+  - [x] `StaffShell.tsx`, `org-nav.ts`, `event-nav.ts`, `AccountNav.tsx`
+- [x] **Tâche 6** Lien « Voir le site » dans les quatre espaces
+  - [x] Test de `ViewSiteLink` et des shells (rouges)
+  - [x] `ViewSiteLink.tsx`, quatre en-têtes
+- [x] **Tâche 7** Documentation : architecture, rôles et permissions, docs de page
+- [x] **Tâche 8** e2e : menus et « Voir le site »
 - [ ] **Tâche 9** Vérification du lot
 
 > Reprise : (vide)

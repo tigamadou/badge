@@ -4,6 +4,7 @@ import type { Permission } from "@/lib/permissions";
 import { AppShell } from "@/components/layout/AppShell";
 import { SidebarNav } from "@/components/admin/SidebarNav";
 import { eventNavFor } from "./event-nav";
+import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { UserAvatar } from "@/components/layout/UserAvatar";
 import {
   SHELL_BANNER,
@@ -83,6 +84,7 @@ export function EventShell({
           </nav>
           <PageDocButton />
           <NotificationBell scope={{ kind: "event", eventId: event.id }} />
+          <ViewSiteLink />
           <UserAvatar name={user.name} photoUrl={photoUrl ?? null} size={30} />
         </>
       }

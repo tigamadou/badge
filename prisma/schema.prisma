@@ -74,6 +74,8 @@ model User {
   printRequestPrints    PrintRequestPrint[]   @relation("PrintRequestPrintPrintedBy")
   orgPrintCredits       OrgPrintCredit[]      @relation("OrgPrintCreditCreatedBy")
   permissionOverrides   UserPermissionOverride[]
+  backups               Backup[]
+  sitePagesUpdated      SitePage[]
 
   @@index([platformRoleId])
 }
@@ -504,6 +506,9 @@ model PlatformSettings {
   // v4 : droits selon l'etat de l'abonnement (actif / inactif), `{ [droit]: { active, inactive } }`.
   // Null = valeurs par defaut ; lecture tolerante via parseRights (src/lib/subscription-rights.ts).
   subscriptionRights Json?
+  // v4 spec 46 : mode maintenance (message facultatif affiche aux visiteurs).
+  maintenanceEnabled Boolean @default(false)
+  maintenanceMessage String? @db.Text
 }
 
 // Note (2026-05-31) : le modele OrgSettings a ete supprime. Ses champs
@@ -664,6 +669,16 @@ enum ActivityType {
   PAYMENT_INITIATED
   PAYMENT_APPROVED
   PAYMENT_FAILED
+
+  // v4 : sauvegardes, pages publiques, maintenance
+  BACKUP_SETTINGS_UPDATED
+  BACKUP_FTP_TESTED
+  BACKUP_REQUESTED
+  BACKUP_DOWNLOADED
+  BACKUP_DELETED
+  BACKUP_FAILED
+  SITE_PAGE_UPDATED
+  MAINTENANCE_UPDATED
 }
 
 // =====================================================
@@ -857,6 +872,7 @@ enum NotificationType {
   PRINT_REQUEST_QUOTED
   PRINT_REQUEST_MESSAGE
   PRINT_REQUEST_STATUS_CHANGED
+  BACKUP_FAILED
 }
 
 enum NotificationScope {
@@ -1366,4 +1382,84 @@ model UserPermissionOverride {
 
   @@unique([userId, orgId, permission])
   @@index([orgId])
+}
+
+// =====================================================
+//  v4 spec 46 : sauvegardes, pages publiques
+// =====================================================
+
+enum BackupFrequency {
+  DISABLED
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum BackupTrigger {
+  AUTO
+  MANUAL
+}
+
+enum BackupStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+// Singleton : reglages du serveur de sauvegarde (FTP) et de la planification.
+model BackupSettings {
+  id            String          @id @default("singleton")
+  ftpHost       String          @default("")
+  ftpPort       Int             @default(21)
+  ftpSecure     Boolean         @default(true)
+  ftpUser       String          @default("")
+  // Stocke en clair, comme smtpPassword ; jamais renvoye par une route.
+  ftpPassword   String          @default("")
+  ftpDirectory  String          @default("")
+  frequency     BackupFrequency @default(DISABLED)
+  hour          Int             @default(2)
+  // 1 = lundi ... 7 = dimanche (convention ISO).
+  weekday       Int             @default(1)
+  // 1 a 28 : valable tous les mois.
+  dayOfMonth    Int             @default(1)
+  retention     Int             @default(7)
+  lastCheckAt   DateTime?
+  lastCheckOk   Boolean?
+  lastCheckError String?        @db.Text
+}
+
+model Backup {
+  id          String        @id @default(cuid())
+  trigger     BackupTrigger
+  status      BackupStatus  @default(PENDING)
+  fileName    String?
+  // BigInt : une archive peut depasser 2 Go (a convertir avant toute reponse JSON).
+  sizeBytes   BigInt?
+  objectCount Int?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  error       String?       @db.Text
+  createdById String?
+  createdBy   User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  attempts    Int           @default(0)
+  lockedBy    String?
+  heartbeatAt DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([status, createdAt])
+  @@index([trigger, createdAt])
+}
+
+// Metadonnees d'une page publique ; null = valeur par defaut du registre.
+model SitePage {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  title       String?  @db.VarChar(255)
+  description String?  @db.Text
+  ogImageKey  String?
+  noindex     Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 }

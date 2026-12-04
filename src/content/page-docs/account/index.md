@@ -11,7 +11,7 @@ sources:
   - src/components/ui/Pagination.tsx
   - src/components/ui/StatusBadge.tsx
 sourceHash: sha256:be2ec5cabde819e8ef1471b34993bbe1aa24b2a33beeef9396e1bf0365c66b5b
-updatedAt: 2026-11-13
+updatedAt: 2026-12-04
 ---
 
 ## À quoi sert cet écran
@@ -38,4 +38,4 @@ Lorsque la liste dépasse une page, la pagination en bas de liste permet de pass
 
 ## Navigation de l'espace
 
-Le bandeau du haut donne accès à **Mes inscriptions**, **Profil**, **Notifications** et **Documentation**, ainsi qu'à la cloche de notifications, au bouton « ? » (cette aide) et à **Se déconnecter**.
+Le bandeau du haut donne accès à **Mes inscriptions**, **Profil** et **Notifications**, puis à **Voir le site**, à la cloche de notifications, au bouton « ? » (cette aide) et à **Se déconnecter**. La documentation complète reste atteinte par « Toute la documentation » en pied du panneau d'aide.

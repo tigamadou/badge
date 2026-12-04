@@ -89,7 +89,8 @@ describe("OrgShell : entrées par permission", () => {
   });
 
   it("AGENT : tableau de bord, notifications, évènements et documentation seulement", () => {
-    expect(labels(nav("AGENT"))).toEqual(["Tableau de bord", "Notifications", "Événements", "Documentation"]);
+    expect(labels(nav("AGENT"))).toEqual(["Tableau de bord", "Notifications", "Événements"]);
+    expect(labels(nav("AGENT"))).not.toContain("Documentation");
   });
 });
 

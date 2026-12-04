@@ -19,7 +19,7 @@ describe("orgNavFor", () => {
     const { org, nav, labels } = await labelsFor("OWNER");
     expect(labels).toEqual([
       "Tableau de bord", "Notifications", "Événements", "Membres", "Rôles", "Modèles catégories",
-      "Abonnement", "Paiements", "Paramètres", "Journal", "Documentation",
+      "Abonnement", "Paiements", "Paramètres", "Journal",
     ]);
     expect(nav.find((n) => n.label === "Rôles")).toMatchObject({ href: `/org/${org.id}/roles`, icon: "shield" });
     expect(nav[0]).toMatchObject({ href: `/org/${org.id}`, exact: true });
@@ -36,13 +36,14 @@ describe("orgNavFor", () => {
   it("AUDITOR : consultation seule", async () => {
     const { labels } = await labelsFor("AUDITOR");
     expect(labels).toEqual([
-      "Tableau de bord", "Notifications", "Événements", "Membres", "Modèles catégories", "Journal", "Documentation",
+      "Tableau de bord", "Notifications", "Événements", "Membres", "Modèles catégories", "Journal",
     ]);
   });
 
   it("AGENT : tableau de bord, notifications et évènements seulement", async () => {
     const { labels } = await labelsFor("AGENT");
-    expect(labels).toEqual(["Tableau de bord", "Notifications", "Événements", "Documentation"]);
+    expect(labels).toEqual(["Tableau de bord", "Notifications", "Événements"]);
+    expect(labels).not.toContain("Documentation");
   });
 
   it("Observateur plateforme : lecture sans Rôles", async () => {

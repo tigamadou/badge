@@ -1,4 +1,5 @@
 import type {
+  BackupTrigger,
   EventRole,
   OrgRole,
   PrintRequestStatus,
@@ -302,6 +303,20 @@ export function emailFailedMessage(a: {
     href: `/platform/jobs/${enc(a.jobId)}`,
     primaryLabel: "Voir l'envoi",
     anchor: `L'envoi de l'email ${a.kind}`,
+    links: [],
+  };
+}
+
+// Aucun texte d'erreur brut : un message d'erreur FTP peut citer des identifiants.
+export function backupFailedMessage(a: { trigger: BackupTrigger; attempts: number }): NotificationContent {
+  const kind = a.trigger === "AUTO" ? "automatique" : "manuelle";
+  const anchor = `La sauvegarde ${kind}`;
+  return {
+    title: "Sauvegarde en échec",
+    body: `${anchor} a échoué après ${a.attempts} tentative(s).`,
+    href: "/platform/backups",
+    primaryLabel: "Voir les sauvegardes",
+    anchor,
     links: [],
   };
 }
