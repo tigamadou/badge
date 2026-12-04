@@ -256,7 +256,11 @@ test.describe("Event — Détail d'une commande d'impression", () => {
       eventId, orgId, createdById: owner.id, status: "SUBMITTED", lines: LINES, registrationIds,
     });
     await page.setViewportSize({ width: 1280, height: 800 });
+    // Horloge pilotée : le délai de la recherche (300 ms) ne s'écoule que sur demande, ce qui rend
+    // déterministe la course entre un changement de page et ce délai.
+    await page.clock.install();
     await loginAndEnter(page, owner, { kind: "event", id: eventId });
+    await page.clock.pauseAt(Date.now() + 1000);
     await openRequest(page, eventId, request);
 
     await page.getByRole("button", { name: "Voir les badges (45)" }).click();
@@ -271,9 +275,17 @@ test.describe("Event — Détail d'une commande d'impression", () => {
     // Page 2 : 20 lignes de données (+ en-tête), au contenu différent de la page 1.
     await expect(dialog.getByRole("row")).toHaveCount(21);
     await expect(dialog.getByRole("row").nth(1)).not.toHaveText(firstRowPage1);
+    // Le délai de la recherche, armé à l'ouverture de la page, ne recharge pas la page 1.
+    const backToPage1 = page
+      .waitForRequest((r) => /scope=items&page=1&/.test(r.url()), { timeout: 2000 })
+      .then(() => true, () => false);
+    await page.clock.runFor(1000);
+    expect(await backToPage1).toBe(false);
+    await expect(dialog.locator('button[aria-current="page"]')).toHaveText("2");
 
     const last = (await getDb().registration.findFirstOrThrow({ where: { id: registrationIds[0] } })).snapshotLastName;
     await dialog.getByLabel("Rechercher un badge").fill(last);
+    await page.clock.runFor(1000);
     await expect(dialog.getByRole("row").nth(1)).toContainText(last);
   });
 });
