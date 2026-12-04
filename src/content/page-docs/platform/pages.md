@@ -9,7 +9,7 @@ sources:
   - src/components/staff/site-pages/SitePagesTable.tsx
   - src/components/ui/Feedback.tsx
   - src/components/ui/Icon.tsx
-sourceHash: sha256:5255b9a5b122584e815020ee275813441368451bf3b0fb02f23cd898fe9686d2
+sourceHash: sha256:6549f2993dae2e877498ddf216d9adce395752050ab8ec96e9a92d1e260b3f38
 updatedAt: 2026-12-04
 ---
 
@@ -26,7 +26,7 @@ Colonnes :
 - **Dernière modification** : date et heure de la dernière modification, ou « Jamais » si la page n'a pas été personnalisée.
 - **Modifier** : ouvre le détail de la page.
 
-Sur un petit écran, chaque page s'affiche sous forme de carte avec les mêmes informations.
+Sur un écran étroit, chaque page s'affiche sous forme de carte avec les mêmes informations.
 
 ## Environnements autres que la production
 

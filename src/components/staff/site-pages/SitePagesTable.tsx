@@ -12,7 +12,7 @@ const modified = (date: Date | null) => (date ? dateFormat.format(date) : "Jamai
 export function SitePagesTable({ pages, indexingAllowed }: { pages: ResolvedSitePage[]; indexingAllowed: boolean }) {
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white sm:block">
+      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white xl:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-navy text-left text-xs uppercase tracking-wider text-white">
@@ -30,10 +30,10 @@ export function SitePagesTable({ pages, indexingAllowed }: { pages: ResolvedSite
             {pages.map((page) => (
               <tr key={page.key} className="border-b border-slate-100 hover:bg-mist">
                 <td className="px-4 py-3 font-medium text-navy">{page.label}</td>
-                <td className="px-4 py-3 font-mono text-xs text-slate-500">{page.path}</td>
-                <td className="max-w-xs truncate px-4 py-3 text-slate-700" title={page.title}>{page.title}</td>
-                <td className="px-4 py-3">{indexingLabel(page, indexingAllowed)}</td>
-                <td className="px-4 py-3 text-slate-500">{modified(page.updatedAt)}</td>
+                <td className="px-4 py-3 text-xs text-slate-500">{page.path}</td>
+                <td className="max-w-[14rem] truncate px-4 py-3 text-slate-700" title={page.title}>{page.title}</td>
+                <td className="whitespace-nowrap px-4 py-3">{indexingLabel(page, indexingAllowed)}</td>
+                <td className="whitespace-nowrap px-4 py-3 text-slate-500">{modified(page.updatedAt)}</td>
                 <td className="px-4 py-3 text-right">
                   <Link href={`/platform/pages/${page.key}`} className="text-[13px] font-medium text-navy hover:underline">
                     Modifier<span className="sr-only"> {page.label}</span>
@@ -45,7 +45,7 @@ export function SitePagesTable({ pages, indexingAllowed }: { pages: ResolvedSite
         </table>
       </div>
 
-      <ul className="space-y-3 sm:hidden">
+      <ul className="grid gap-3 sm:grid-cols-2 xl:hidden">
         {pageCards(pages, indexingAllowed)}
       </ul>
     </>
@@ -58,7 +58,7 @@ function pageCards(pages: ResolvedSitePage[], indexingAllowed: boolean) {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-medium text-navy">{page.label}</p>
-          <p className="font-mono text-xs text-slate-500">{page.path}</p>
+          <p className="text-xs text-slate-500">{page.path}</p>
         </div>
         <span className="flex-none text-xs text-slate-500">{indexingLabel(page, indexingAllowed)}</span>
       </div>
