@@ -60,7 +60,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 4
+Statut : ⬜ à faire · Prochaine tâche : 5
 
 - [x] **Tâche 1** Lecture légère de la file « À traiter » · `feature/sauvegardes-site-public-planches-groupees`
   - [x] Test `order-queue-refs.test.ts` écrit et vu en échec
@@ -71,9 +71,9 @@ Statut : ⬜ à faire · Prochaine tâche : 4
 - [x] **Tâche 3** Route de lot et matrice de permissions
   - [x] Tests de route et `permission-matrix-planches-groupees.test.ts` écrits et vus en échec
   - [x] Route `POST /api/platform/print/sheets/batch`, tests verts
-- [ ] **Tâche 4** Aides d'écran sans DOM (`batch-summary.ts`)
-  - [ ] Tests écrits et vus en échec
-  - [ ] Fonctions implémentées, tests verts
+- [x] **Tâche 4** Aides d'écran sans DOM (`batch-summary.ts`)
+  - [x] Tests écrits et vus en échec
+  - [x] Fonctions implémentées, tests verts
 - [ ] **Tâche 5** Sélection dans `OrderQueueTable` et `GenerateBatchDialog`
   - [ ] Tests de rendu écrits et vus en échec
   - [ ] Composants et pages « À traiter » / « Générées » adaptés, tests verts
