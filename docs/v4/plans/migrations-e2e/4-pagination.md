@@ -41,7 +41,7 @@ elle fait autorité). Plan de la mission `migrations-e2e`, lot 4 sur 7.
 
 ## Avancement
 
-Statut : ✅ terminé (aucun correctif : cause de l'échec isolé = serveur de dev, instabilité `aria-current` non reproduite) · Prochaine tâche : aucune
+Statut : ⏳ en attente de la décision du lead dev sur l'écart au critère 5.2 (2/7 échecs à froid en local, 404 du serveur de dev Turbopack, absent en CI build+start) · Prochaine tâche : aucune
 
 - [x] **Tâche 1** Diagnostic : reproduction locale à froid et trace CI · `feature/migrations-e2e-pagination`
   - [x] Reproduire localement (1 échec à froid capturé : `toBeVisible` « 45 résultats », dialogue sur « La liste n'a pas pu être chargée. »)
@@ -52,7 +52,7 @@ Statut : ✅ terminé (aucun correctif : cause de l'échec isolé = serveur de d
 - [x] **Tâche 3** Doc de la page : sans objet (aucun changement visible)
 - [x] **Tâche 4** Vérification du lot : périmètre limité au plan ; 7 passages à froid `--retries 0` sur la version d'origine : 5 verts, 2 échecs `toBeVisible` dont un capturé (404 serveur de dev ci-dessus) ; série précédente de 3 verts avec l'attente de réponse
 
-> Reprise : (vide)
+> Reprise : plan non déclaré terminé tant que le lead dev n'a pas accepté (ou refusé) l'écart au critère 5.2 ; aucun contournement ajouté (ni retry, ni délai fixe).
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
