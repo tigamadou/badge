@@ -126,6 +126,10 @@ ainsi les migrations elles-mêmes, pas seulement le schéma (choix proposé et a
 - **Critère** : `retries: 1` de `playwright.config.ts` est conservé pour la suite ; les deux tests ne doivent
   apparaître ni « failed » ni « flaky » dans le rapport Playwright sur 3 passages CI consécutifs (ou 3 passages
   locaux à froid et un passage CI). *(choix de conception)*
+- **Écart accepté (pagination, test `print-request-detail.spec.ts`)** : sur 7 passages à froid locaux sans retry,
+  2 échecs, tous deux dus au 404 du serveur de dev Turbopack au premier chargement d'une route (cause diagnostiquée
+  sur trace) ; jamais observé en CI, qui exécute `yarn build` + `yarn start`. Aucun défaut de l'app, test inchangé,
+  aucun retry ni délai ajouté. Écart au critère ci-dessus accepté (issue #38).
 
 ## 6. Organisation pour devteam
 
