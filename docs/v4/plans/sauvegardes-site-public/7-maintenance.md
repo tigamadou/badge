@@ -53,7 +53,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 6
+Statut : ⬜ à faire · Prochaine tâche : 7
 
 - [x] **Tâche 1** Contrats du socle et bibliothèque `maintenance-mode` (décision, exceptions, cache, lecture tolérante) · `feature/sauvegardes-site-public-maintenance`
   - [x] Vérifier les contrats du socle contre le code fusionné
@@ -66,7 +66,7 @@ Statut : ⬜ à faire · Prochaine tâche : 6
   - [x] `src/middleware.ts`
 - [x] **Tâche 4** Page de maintenance (503, `Retry-After`, non indexée)
 - [x] **Tâche 5** Onglet « Maintenance » des paramètres et formulaire
-- [ ] **Tâche 6** Bandeau dans les quatre shells
+- [x] **Tâche 6** Bandeau dans les quatre shells
 - [ ] **Tâche 7** e2e, doc de page, doc de fonctionnalité, contrôle visuel
 - [ ] **Tâche 8** Vérification du lot
 

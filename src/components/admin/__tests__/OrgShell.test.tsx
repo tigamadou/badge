@@ -4,17 +4,20 @@ import { renderToStaticMarkup } from "react-dom/server";
 // Seule la navigation est observée : le cadre, le sélecteur et la cloche (clients, hooks Next) sont neutralisés.
 vi.mock("@/components/layout/AppShell", () => ({
   AppShell: ({
+    banner,
     sidebarHeader,
     sidebar,
     sidebarFooter,
     children,
   }: {
+    banner?: React.ReactNode;
     sidebarHeader: React.ReactNode;
     sidebar: React.ReactNode;
     sidebarFooter: React.ReactNode;
     children: React.ReactNode;
   }) => (
     <div>
+      {banner}
       {sidebarHeader}
       {sidebar}
       {sidebarFooter}
@@ -37,6 +40,9 @@ vi.mock("../OrgSelector", () => ({ OrgSelector: () => null }));
 vi.mock("@/components/auth/LogoutButton", () => ({
   LogoutButton: ({ className }: { className?: string }) => <i data-c={className} />,
 }));
+vi.mock("@/components/maintenance/MaintenanceBanner", () => ({
+  MaintenanceBanner: () => <div data-testid="maintenance-banner" />,
+}));
 vi.mock("@/components/layout/UserAvatar", () => ({ UserAvatar: () => null }));
 vi.mock("@/components/notifications/NotificationBell", () => ({ NotificationBell: () => null }));
 
@@ -56,6 +62,12 @@ function nav(role: "OWNER" | "MANAGER" | "AUDITOR" | "AGENT"): string {
     </OrgShell>,
   );
 }
+
+describe("OrgShell : bandeau de maintenance", () => {
+  it("le bandeau est transmis à l'emplacement banner", () => {
+    expect(nav("OWNER")).toContain('data-testid="maintenance-banner"');
+  });
+});
 
 describe("OrgShell : entrée Paiements", () => {
   it("visible pour MANAGER et OWNER, après Abonnement", () => {

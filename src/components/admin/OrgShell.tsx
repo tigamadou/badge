@@ -4,6 +4,7 @@ import { orgNavFor } from "./org-nav";
 import type { Permission } from "@/lib/permissions";
 import { AppShell } from "@/components/layout/AppShell";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { MaintenanceBanner } from "@/components/maintenance/MaintenanceBanner";
 import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { UserAvatar } from "@/components/layout/UserAvatar";
 import {
@@ -37,6 +38,7 @@ export function OrgShell({
 
   return (
     <AppShell
+      banner={<MaintenanceBanner />}
       sidebarHeader={
         <>
           <div className={SIDEBAR_BRAND}>Badge</div>

@@ -3,12 +3,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("@/components/layout/AppShell", () => ({
   AppShell: ({
+    banner,
     sidebarHeader,
     sidebar,
     sidebarFooter,
     header,
     children,
   }: {
+    banner?: React.ReactNode;
     sidebarHeader: React.ReactNode;
     sidebar: React.ReactNode;
     sidebarFooter: React.ReactNode;
@@ -16,6 +18,7 @@ vi.mock("@/components/layout/AppShell", () => ({
     children: React.ReactNode;
   }) => (
     <div>
+      {banner}
       {sidebarHeader}
       {sidebar}
       {sidebarFooter}
@@ -40,6 +43,9 @@ vi.mock("@/components/admin/SidebarNav", () => ({
 vi.mock("@/components/auth/LogoutButton", () => ({
   LogoutButton: ({ className }: { className?: string }) => <i data-c={className} />,
 }));
+vi.mock("@/components/maintenance/MaintenanceBanner", () => ({
+  MaintenanceBanner: () => <div data-testid="maintenance-banner" />,
+}));
 vi.mock("@/components/layout/UserAvatar", () => ({ UserAvatar: () => null }));
 vi.mock("@/components/notifications/NotificationBell", () => ({ NotificationBell: () => null }));
 
@@ -60,6 +66,12 @@ function shell(role: RoleKey, roleName = role) {
 function hrefs(html: string) {
   return [...html.matchAll(/<a href="([^"]+)">/g)].map((m) => m[1]);
 }
+
+describe("StaffShell : bandeau de maintenance", () => {
+  it("le bandeau est transmis à l'emplacement banner", () => {
+    expect(shell("SUPER_ADMIN")).toContain('data-testid="maintenance-banner"');
+  });
+});
 
 describe("StaffShell : sauvegardes et pages", () => {
   it("SUPER_ADMIN voit Sauvegardes et Pages entre Paramètres et Journal, jamais de Documentation", () => {
