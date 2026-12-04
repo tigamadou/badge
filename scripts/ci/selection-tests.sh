@@ -75,7 +75,7 @@ while IFS= read -r f; do
 
   # Fichiers transversaux (2.3) : tout lancer. Teste en premier, avant la regle des docs.
   case "$f" in
-    prisma/schema.prisma|prisma/seed/*|package.json|yarn.lock|vitest.config.ts|playwright.config.ts|\
+    prisma/schema.prisma|prisma/seed/*|prisma/migrations/*|package.json|yarn.lock|vitest.config.ts|playwright.config.ts|\
 tsconfig.json|next.config.ts|src/test-setup.ts|src/test-guard.ts|src/test/*|e2e/helpers/*|\
 e2e/fixtures/*|.github/workflows/*|Dockerfile*|docker-compose*.yml|docker/*)
       complet=true
