@@ -474,7 +474,7 @@ base e2e peut contenir des commandes qui n'appartiennent pas au test.
   `make e2e FILE=e2e/platform/print-sheets.spec.ts` (non-régression des planches). Corriger l'app ou le test selon
   la cause (jamais de `retry`, de délai fixe, ni de timeout allongé pour masquer une instabilité ; un flux de rendu
   lent s'attend sur un état observable : toast, état de la ligne).
-- [ ] **Étape 3** : relever le temps de la route de lot sur 50 commandes (essai manuel de la route, hors e2e, base du
+- [x] **Étape 3** : relever le temps de la route de lot sur 50 commandes (essai manuel de la route, hors e2e, base du
   lot) et le noter dans le rapport (risque « Tout générer » synchrone, voir Signalements). Cocher l'Avancement ;
   commit d'une ligne (`test(planches): e2e de la generation groupee`).
 
@@ -484,15 +484,15 @@ base e2e peut contenir des commandes qui n'appartiennent pas au test.
 
 **Fichiers :** aucun nouveau (corrections éventuelles dans les fichiers du lot).
 
-- [ ] `make lint` et `make typecheck` verts.
-- [ ] Tests ciblés du lot : `make test-cible T="src/lib/print-sheets src/components/staff/print/sheets src/app/api/platform/print/sheets/batch src/app/api/platform/__tests__/permission-matrix-planches-groupees.test.ts src/app/api/__tests__/api-platform-print-sheets.test.ts"`.
-- [ ] `make coverage-diff BASE=feature/sauvegardes-site-public` : 100 % du code modifié (`batch.ts`, `order-queue.ts`,
+- [x] `make lint` et `make typecheck` verts.
+- [x] Tests ciblés du lot : `make test-cible T="src/lib/print-sheets src/components/staff/print/sheets src/app/api/platform/print/sheets/batch src/app/api/platform/__tests__/permission-matrix-planches-groupees.test.ts src/app/api/__tests__/api-platform-print-sheets.test.ts"`.
+- [x] `make coverage-diff BASE=feature/sauvegardes-site-public` : 100 % du code modifié (`batch.ts`, `order-queue.ts`,
   `batch/route.ts`).
-- [ ] `make check-generated` (docs des pages à jour) ; `make migrations-check` : sans objet (aucun changement de
+- [x] `make check-generated` (docs des pages à jour) ; `make migrations-check` : sans objet (aucun changement de
   `prisma/schema.prisma`).
-- [ ] e2e du lot (`make e2e-fixtures` puis `make e2e FILE=e2e/platform/print-sheets-batch.spec.ts` et
+- [x] e2e du lot (`make e2e-fixtures` puis `make e2e FILE=e2e/platform/print-sheets-batch.spec.ts` et
   `make e2e FILE=e2e/platform/print-sheets.spec.ts`), avec le jeton e2e du superviseur, un seul e2e à la fois.
-- [ ] Périmètre : `make devteam-perimetre LOT=planches-groupees PLAN=docs/v4/plans/sauvegardes-site-public/4-planches-groupees.md BASE=origin/feature/sauvegardes-site-public` ;
+- [x] Périmètre : `make devteam-perimetre LOT=planches-groupees PLAN=docs/v4/plans/sauvegardes-site-public/4-planches-groupees.md BASE=origin/feature/sauvegardes-site-public` ;
   attendu : « Périmètre OK » (une ligne `HORS PÉRIMÈTRE` est corrigée ou signalée, jamais le plan modifié pour la faire disparaître).
-- [ ] Rapport final : `Statut: DONE|PARTIAL|BLOCKED`, tâches, commits, commandes et résultats, points à signaler
+- [x] Rapport final : `Statut: DONE|PARTIAL|BLOCKED`, tâches, commits, commandes et résultats, points à signaler
   (temps de « Tout générer » à 50 commandes, cas « sans `print.sheets.generate` » couvert en e2e ou en composant).
