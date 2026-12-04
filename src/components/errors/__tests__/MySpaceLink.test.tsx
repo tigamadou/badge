@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 
 // Aucun DOM disponible : on pilote les hooks a la main pour executer l'effet.
@@ -23,51 +23,52 @@ vi.mock("react", async (importOriginal) => {
 
 import { MySpaceLink } from "../MySpaceLink";
 
-function stubSession(body: unknown, ok = true) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn().mockResolvedValue({ ok, json: async () => body }),
-  );
-}
+const session = vi.hoisted(() => ({ pending: undefined as Promise<boolean> | undefined }));
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+vi.mock("../has-session", () => ({ hasSession: () => session.pending }));
+
+function stubSession(connected: boolean) {
+  session.pending = Promise.resolve(connected);
+  return session.pending;
+}
 
 describe("MySpaceLink", () => {
   beforeEach(() => {
     hooks.state = undefined;
     hooks.effect = undefined;
   });
-  afterEach(() => vi.unstubAllGlobals());
 
   it("rendu initial vide", () => {
     expect(MySpaceLink()).toBeNull();
   });
 
   it("affiche le lien Mon espace vers /select si une session existe", async () => {
-    stubSession({ user: { id: "u1" } });
+    const pending = stubSession(true);
     expect(MySpaceLink()).toBeNull();
     hooks.effect!();
-    await flush();
-    expect(fetch).toHaveBeenCalledWith("/api/auth/session", { cache: "no-store" });
+    await pending;
+    await Promise.resolve();
     const link = MySpaceLink() as ReactElement<{ href: string; children: string }>;
     expect(link.props.href).toBe("/select");
     expect(link.props.children).toBe("Mon espace");
   });
 
   it("reste vide sans session", async () => {
-    stubSession({});
+    const pending = stubSession(false);
     MySpaceLink();
     hooks.effect!();
-    await flush();
+    await pending;
+    await Promise.resolve();
     expect(MySpaceLink()).toBeNull();
   });
 
   it("ne met pas l'etat a jour apres demontage", async () => {
-    stubSession({ user: { id: "u1" } });
+    const pending = stubSession(true);
     MySpaceLink();
     const cleanup = hooks.effect!() as () => void;
     cleanup();
-    await flush();
+    await pending;
+    await Promise.resolve();
     expect(MySpaceLink()).toBeNull();
   });
 });
