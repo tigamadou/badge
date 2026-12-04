@@ -154,7 +154,7 @@ describe("migrer.sh", () => {
     expect(r.stdout).toContain("migrer : base vide, application des migrations.");
     const rows = await query<{ migration_name: string }>(
       url,
-      "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL",
+      "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY migration_name",
     );
     expect(rows.map((x) => x.migration_name)).toEqual(MIGRATIONS);
     expect(sameAsSchema(url)).toBe(0);
