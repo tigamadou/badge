@@ -17,7 +17,8 @@ vi.mock("react", async (importOriginal) => {
   return {
     ...actual,
     useState: ((initial: unknown) => {
-      if (initial === false && state.busy) return [true, () => {}];
+      // Les dialogues ne déclarent qu'un état booléen (envoi) et un état « bilan » nullable.
+      if (typeof initial === "boolean" && state.busy) return [true, () => {}];
       if (initial === null && state.report) return [state.report, () => {}];
       return actual.useState(initial as never);
     }) as unknown as typeof actual.useState,
