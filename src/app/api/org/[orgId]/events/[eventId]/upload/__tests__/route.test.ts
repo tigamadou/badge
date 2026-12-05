@@ -29,6 +29,7 @@ function noSession() {
 }
 
 import { makePng } from "@/test/factories-2a";
+import { sampleBytes } from "@/test/upload-bytes";
 
 const stamp = () => `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -173,7 +174,7 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     const req = makeReq(org.id, event.id, "document", {
       name: "d.pdf",
       type: "application/pdf",
-      bytes: Buffer.from("%PDF"),
+      bytes: sampleBytes("application/pdf"),
     });
     const res = await POST(req, { params: Promise.resolve({ orgId: org.id, eventId: event.id }) });
     expect(res.status).toBe(200);
@@ -187,10 +188,24 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     const req = makeReq(org.id, event.id, "photo", {
       name: "d.pdf",
       type: "application/pdf",
-      bytes: Buffer.from("%PDF"),
+      bytes: sampleBytes("application/pdf"),
     });
     const res = await POST(req, { params: Promise.resolve({ orgId: org.id, eventId: event.id }) });
     expect(res.status).toBe(415);
+  });
+
+  it("refuse du HTML annoncé image/png et un type annoncé différent du type réel", async () => {
+    const { org, event } = await seedEventWithMember();
+    const { POST } = await import("../route");
+    const params = { params: Promise.resolve({ orgId: org.id, eventId: event.id }) };
+    const html = { name: "p.png", type: "image/png", bytes: Buffer.from("<html><script>1</script></html>") };
+    expect((await POST(makeReq(org.id, event.id, "photo", html), params)).status).toBe(415);
+    const wrong = { name: "p.jpg", type: "image/jpeg", bytes: makePng(420, 540) };
+    const res = await POST(makeReq(org.id, event.id, "photo", wrong), params);
+    expect(res.status).toBe(415);
+    expect((await res.json()).code).toBe("BAD_TYPE");
+    const pdfAsDoc = { name: "d.pdf", type: "image/png", bytes: sampleBytes("application/pdf") };
+    expect((await POST(makeReq(org.id, event.id, "document", pdfAsDoc), params)).status).toBe(415);
   });
 
   async function sender(kind: "photo" | "document") {
@@ -221,7 +236,7 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     expect((await send(png(428, 540))).status).toBe(200);
     expect((await send(png(429, 540))).status).toBe(422);
 
-    const text = await send({ name: "p.png", type: "image/png", bytes: Buffer.from("texte") });
+    const text = await send({ name: "p.png", type: "image/png", bytes: sampleBytes("image/png") });
     expect(text.status).toBe(400);
     expect((await text.json()).code).toBe("INVALID_IMAGE");
   });
