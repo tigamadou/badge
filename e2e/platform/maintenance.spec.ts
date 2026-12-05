@@ -3,6 +3,8 @@ import { cleanupE2ETestData, createTestOrgWithOwner, disconnectDb, getDb } from 
 import { loginAsOrgMember, loginAsStaff } from "../helpers/auth";
 import { expectLastActivity } from "../helpers/audit";
 import { toast } from "../helpers/feedback";
+import { createTestEvent } from "../helpers/db";
+import { expectNoHorizontalOverflow } from "../helpers/pagination";
 
 // Mode maintenance (spec 46) : l'interrupteur ferme le site aux non-staff (503), le staff et les
 // exceptions passent. La suite ne doit JAMAIS laisser le site fermé : l'état est restauré en
@@ -120,6 +122,58 @@ test.describe("Platform — Mode maintenance", () => {
       expect((await request.get("/")).status()).toBe(200);
       await page.reload();
       await expect(page.getByRole("status").filter({ hasText: "Mode maintenance activé" })).toHaveCount(0);
+    } finally {
+      await setMaintenance(false);
+      await waitForOpen(request);
+    }
+  });
+
+  // Contrôle responsive (plan 7, étape 5) : 360, 1024 et 1280 px, sans défilement horizontal.
+  const VIEWPORTS = [360, 1024, 1280];
+  const LONG_MESSAGE = "Maintenance programmée, retour prévu en soirée. ".repeat(10).trim();
+
+  test("page /maintenance : message par défaut et message long à 360, 1024 et 1280 px", async ({ page, request }) => {
+    try {
+      for (const [message, expected] of [
+        [null, "Nous revenons très rapidement."],
+        [LONG_MESSAGE, LONG_MESSAGE.slice(0, 40)],
+      ] as const) {
+        await setMaintenance(true, message);
+        await waitForClosed(request);
+        for (const width of VIEWPORTS) {
+          await page.setViewportSize({ width, height: 800 });
+          await page.goto("/maintenance");
+          await expect(page.getByRole("heading", { name: "Site en maintenance" })).toBeVisible();
+          await expect(page.getByText(expected, { exact: false }).first()).toBeVisible();
+          await expectNoHorizontalOverflow(page);
+        }
+      }
+    } finally {
+      await setMaintenance(false);
+      await waitForOpen(request);
+    }
+  });
+
+  test("bandeau des quatre espaces et formulaire des paramètres à 360, 1024 et 1280 px", async ({ page, request }) => {
+    const ev = await createTestEvent({ scope: "maintenance-vp" });
+    try {
+      await loginAsStaff(page, { role: "SUPER_ADMIN", scope: "maintenance-vp" });
+      await setMaintenance(true, MESSAGE);
+      await waitForClosed(request);
+      const spaces = ["/platform", `/org/${ev.orgId}`, `/event/${ev.eventId}`, "/account"];
+      for (const width of VIEWPORTS) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const path of spaces) {
+          await page.goto(path);
+          await expect(page.getByRole("status").filter({ hasText: "Mode maintenance activé" }), `${path} @${width}`).toBeVisible();
+          await expectNoHorizontalOverflow(page);
+        }
+        await page.goto("/platform/settings?tab=maintenance");
+        await expect(page.getByLabel("Message affiché")).toBeVisible();
+        await expect(page.getByRole("switch", { name: "Fermer le site aux non-staff" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Enregistrer" })).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+      }
     } finally {
       await setMaintenance(false);
       await waitForOpen(request);
