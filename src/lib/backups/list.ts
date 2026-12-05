@@ -27,11 +27,11 @@ export type BackupListResult = {
 
 export const BACKUP_ERROR_MAX = 300;
 
-// Message d'echec expose : une ligne, borne, mot de passe FTP courant masque.
+// Message d'echec expose : espaces normalises, borne, mot de passe FTP courant masque.
 export function publicBackupError(error: string | null, secret: string): string | null {
   if (error === null) return null;
-  const line = redactSecret(error, secret).split(/\r?\n/)[0].trim();
-  return line.slice(0, BACKUP_ERROR_MAX) || null;
+  const text = redactSecret(error, secret).replace(/\s+/g, " ").trim();
+  return text.slice(0, BACKUP_ERROR_MAX) || null;
 }
 
 const ROW_SELECT = {

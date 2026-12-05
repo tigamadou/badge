@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { Readable } from "node:stream";
 import { Client } from "basic-ftp";
 import { createTestStaff, getDb, type TestUser } from "./db";
 
@@ -68,6 +69,19 @@ export async function remoteBackupExists(fileName: string): Promise<boolean> {
     return (await client.list()).some((f) => f.name === fileName);
   } catch {
     return false;
+  } finally {
+    client.close();
+  }
+}
+
+// Depose un fichier dans le dossier distant de l'agent (sauvegarde factice pour les e2e sans worker).
+export async function uploadRemoteBackup(fileName: string, content: Buffer): Promise<void> {
+  const s = e2eFtpSettings() as Required<Pick<Prisma.BackupSettingsUncheckedCreateInput, "ftpHost" | "ftpPort" | "ftpUser" | "ftpPassword" | "ftpDirectory">>;
+  const client = new Client(15_000);
+  try {
+    await client.access({ host: s.ftpHost, port: s.ftpPort, user: s.ftpUser, password: s.ftpPassword, secure: false });
+    await client.ensureDir(s.ftpDirectory);
+    await client.uploadFrom(Readable.from([content]), fileName);
   } finally {
     client.close();
   }

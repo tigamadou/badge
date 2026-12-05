@@ -68,7 +68,7 @@ describe("listBackups", () => {
     await makeBackupSettings({ ftpPassword: "Secret-Pw-123" });
     await makeBackup({ status: "FAILED", error: "refus Secret-Pw-123\nsuite interne" });
     const { backups } = await listBackups({ page: 1, pageSize: 10 });
-    expect(backups[0].error).toBe("refus ***");
+    expect(backups[0].error).toBe("refus *** suite interne");
     await prisma.backupSettings.deleteMany();
     await listBackups({ page: 1, pageSize: 10 });
     expect(await prisma.backupSettings.count()).toBe(0);

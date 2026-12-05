@@ -12,6 +12,7 @@ import {
   resetBackupSettings,
   seedBackupSettings,
   seedFtpSettings,
+  uploadRemoteBackup,
 } from "../helpers/backups";
 import { readFile } from "node:fs/promises";
 
@@ -247,6 +248,33 @@ test.describe("Platform — Sauvegardes (liste, telechargement et suppression)",
     }
   });
 
+  test("sauvegarde existante : telechargement fidele puis suppression du fichier distant", async ({ page }) => {
+    restoreSettings = await seedFtpSettings();
+    const fileName = "badge-20260101-000000.tar";
+    const content = Buffer.from("contenu e2e manifest.json ".repeat(100));
+    await uploadRemoteBackup(fileName, content);
+    const backup = await createTestBackup({
+      status: "DONE",
+      fileName,
+      sizeBytes: BigInt(content.length),
+      startedAt: new Date(),
+      finishedAt: new Date(),
+    });
+    await loginAsStaff(page, { role: "SUPER_ADMIN", scope: "e2e-backups-existing" });
+    await page.goto("/platform/backups");
+    const row = page.getByRole("row").filter({ hasText: "Réussie" });
+    const downloadPromise = page.waitForEvent("download");
+    await row.getByRole("link", { name: "Télécharger" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe(fileName);
+    expect((await readFile(await download.path())).equals(content)).toBe(true);
+    await row.getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog", { name: "Supprimer la sauvegarde ?" }).getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Aucune sauvegarde pour le moment.")).toBeVisible();
+    expect(await remoteBackupExists(fileName)).toBe(false);
+    expect(await getDb().backup.count({ where: { id: backup.id } })).toBe(0);
+  });
+
   test("409 : une sauvegarde en cours desactive le bouton et refuse le POST", async ({ page }) => {
     restoreSettings = await seedFtpSettings();
     await createTestBackup({ status: "RUNNING", lockedBy: "e2e-factice", heartbeatAt: new Date(), startedAt: new Date() });
@@ -309,4 +337,27 @@ test.describe("Platform — Sauvegardes (liste, telechargement et suppression)",
     await expect(page.getByRole("button", { name: "Supprimer" })).toHaveCount(0);
     expect((await page.request.post("/api/platform/backups")).status()).toBe(403);
   });
+
+  for (const width of [360, 1024, 1280]) {
+    test(`largeur ${width} px : tableau dans son cadre, pas de debordement de la page`, async ({ page }, testInfo) => {
+      restoreSettings = await seedFtpSettings();
+      await createTestBackup({
+        status: "FAILED",
+        error: "Connexion FTP refusée. ".repeat(20),
+        startedAt: new Date(),
+        finishedAt: new Date(),
+      });
+      await createTestBackup({ status: "DONE", fileName: "badge-20260101-000000.tar", sizeBytes: BigInt(4_500_000), startedAt: new Date(), finishedAt: new Date() });
+      await createTestBackup({ status: "RUNNING", lockedBy: "e2e-factice", heartbeatAt: new Date(), startedAt: new Date() });
+      await page.setViewportSize({ width, height: 900 });
+      await loginAsStaff(page, { role: "SUPER_ADMIN", scope: `e2e-backups-vw${width}` });
+      await page.goto("/platform/backups");
+      const section = page.getByRole("heading", { name: "Sauvegardes", level: 2 });
+      await section.scrollIntoViewIfNeeded();
+      await expect(page.getByRole("button", { name: "Nouvelle sauvegarde" })).toBeVisible();
+      await expect(page.getByRole("row").filter({ hasText: "Réussie" }).getByRole("link", { name: "Télécharger" })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await page.screenshot({ path: testInfo.outputPath(`backups-${width}.png`), fullPage: true });
+    });
+  }
 });
