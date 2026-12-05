@@ -39,7 +39,7 @@ menus est fait par `socle`). Plan de la mission `sauvegardes-site-public`, lot 6
 
 ## Avancement
 
-Statut : 🟡 en cours · Prochaine tâche : 3
+Statut : 🟡 en cours · Prochaine tâche : 4
 
 - [x] **Tâche 1** Constat des docs de page, CSS d'animation et cadre `data-state` · `feature/sauvegardes-site-public-panneau-docs`
   - [x] `make docs-check` : relever l'état avant toute modification
@@ -47,8 +47,8 @@ Statut : 🟡 en cours · Prochaine tâche : 3
 - [x] **Tâche 2** Panneau : sortie, démontage, inertie pendant la sortie
   - [x] Tests rouges des fonctions pures (durée de secours, mouvement réduit) et du rendu `closing`
   - [x] Implémenter dans `PageDocPanel.tsx`
-- [ ] **Tâche 3** `PageDocButton` : garder le panneau monté pendant la sortie
-  - [ ] Test rouge du rendu, puis câblage `present` / `closing` / `onExited`
+- [x] **Tâche 3** `PageDocButton` : garder le panneau monté pendant la sortie
+  - [x] Test rouge du rendu, puis câblage `present` / `closing` / `onExited`
 - [ ] **Tâche 4** e2e du panneau et contrôle visuel
   - [ ] Adapter les tests de mise en page existants à l'animation
   - [ ] Nouveaux tests : entrée, sortie, mouvement réduit, focus, Échap, changement de route
