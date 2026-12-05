@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { chmod, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -66,6 +66,23 @@ describe("dumpDatabase", () => {
       await expect(run({ databaseUrl: undefined })).rejects.toThrow("DATABASE_URL");
     } finally {
       process.env.DATABASE_URL = saved;
+    }
+  });
+
+  it("sans commande ni arguments : lance `mysqldump` du PATH", async () => {
+    const bin = path.join(dir, "bin");
+    await mkdtemp(path.join(dir, "x-"));
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(bin);
+    await writeFile(path.join(bin, "mysqldump"), `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
+    await chmod(path.join(bin, "mysqldump"), 0o755);
+    const savedPath = process.env.PATH;
+    process.env.PATH = `${bin}:${savedPath}`;
+    try {
+      const { bytes } = await dumpDatabase({ outFile: path.join(dir, "d.sql.gz"), tmpDir: dir, databaseUrl: url });
+      expect(bytes).toBeGreaterThan(0);
+    } finally {
+      process.env.PATH = savedPath;
     }
   });
 

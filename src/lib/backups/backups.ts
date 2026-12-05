@@ -24,16 +24,19 @@ const ACTIVE = ["PENDING", "RUNNING"] as const;
 async function createLocked(
   trigger: "AUTO" | "MANUAL",
   userId: string | undefined,
+  soft: boolean,
   check: (tx: Prisma.TransactionClient, settings: BackupSettingsRow) => Promise<boolean>,
 ): Promise<Backup | null> {
   const backup = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM \`BackupSettings\` WHERE id = 'singleton' FOR UPDATE`;
     const settings = await tx.backupSettings.findUnique({ where: { id: "singleton" } });
     if (!settings || !isFtpConfigured(settings)) {
+      if (soft) return null;
       throw new BackupError("FTP_NOT_CONFIGURED", "Le serveur FTP n'est pas configuré.");
     }
     if (!(await check(tx, settings))) return null;
     if (await tx.backup.findFirst({ where: { status: { in: [...ACTIVE] } }, select: { id: true } })) {
+      if (soft) return null;
       throw new BackupError("BACKUP_IN_PROGRESS", "Une sauvegarde est déjà en attente ou en cours.");
     }
     return tx.backup.create({
@@ -47,28 +50,22 @@ async function createLocked(
 }
 
 export async function requestBackup(input: { trigger: "AUTO" | "MANUAL"; userId?: string }): Promise<Backup> {
-  const backup = await createLocked(input.trigger, input.userId, async () => true);
+  const backup = await createLocked(input.trigger, input.userId, false, async () => true);
   return backup as Backup;
 }
 
 // Sauvegarde AUTO due a `now` ; null si rien a creer (jamais d'erreur metier : le worker reessaie a la minute).
-export async function requestScheduledBackup(now: Date): Promise<Backup | null> {
-  const settings = await getBackupSettings();
-  if (!settings || !isFtpConfigured(settings) || settings.frequency === "DISABLED") return null;
-  try {
-    return await createLocked("AUTO", undefined, async (tx, locked) => {
-      const start = periodStart(locked, now);
-      if (!start) return false;
-      const existing = await tx.backup.findFirst({
-        where: { trigger: "AUTO", createdAt: { gte: start } },
-        select: { id: true },
-      });
-      return !existing;
+// Reglages absents, FTP non configure, planification desactivee, periode deja couverte ou sauvegarde en cours : null.
+export function requestScheduledBackup(now: Date): Promise<Backup | null> {
+  return createLocked("AUTO", undefined, true, async (tx, settings) => {
+    const start = periodStart(settings, now);
+    if (!start) return false;
+    const existing = await tx.backup.findFirst({
+      where: { trigger: "AUTO", createdAt: { gte: start } },
+      select: { id: true },
     });
-  } catch (err) {
-    if (err instanceof BackupError) return null;
-    throw err;
-  }
+    return !existing;
+  });
 }
 
 // Supprime le fichier distant (absent toleré) puis la ligne ; une erreur FTP laisse la ligne.

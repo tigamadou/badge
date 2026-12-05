@@ -1,6 +1,7 @@
 // Archive tar en flux : dump compresse, objets du bucket (un par un, jamais sur disque), manifest.json en dernier.
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
+import { promisify } from "node:util";
 import { PassThrough, type Readable } from "node:stream";
 import tar from "tar-stream";
 import { getFile, listPrefix } from "@/lib/storage";
@@ -33,8 +34,8 @@ export function isUnsafeKey(key: string): boolean {
 }
 
 function isMissingObject(err: unknown): boolean {
-  const e = err as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } } | null;
-  return e?.name === "NoSuchKey" || e?.name === "NotFound" || e?.Code === "NoSuchKey" || e?.$metadata?.httpStatusCode === 404;
+  const e = err as { name?: string; $metadata?: { httpStatusCode?: number } } | null;
+  return e?.name === "NoSuchKey" || e?.name === "NotFound" || e?.$metadata?.httpStatusCode === 404;
 }
 
 export function createBackupArchive(opts: {
@@ -60,19 +61,20 @@ export function createBackupArchive(opts: {
   stream.once("close", () => destroy(new Error("archive fermée")));
   opts.signal?.addEventListener("abort", () => destroy(new Error("archive annulée")), { once: true });
 
-  const addBuffer = (name: string, body: Buffer) =>
-    new Promise<void>((resolve, reject) => {
-      pack.entry({ name, size: body.length }, body, (err) => (err ? reject(err) : resolve()));
-    });
+  type EntryCallback = (err?: Error | null) => void;
+  const entryWithBody = promisify((header: tar.Headers, body: Buffer, cb: EntryCallback) => {
+    pack.entry(header, body, cb);
+  });
+  const addBuffer = (name: string, body: Buffer) => entryWithBody({ name, size: body.length }, body);
 
+  // Le callback de l'entree n'est appele qu'une fois le contenu ecrit : contre-pression respectee.
+  const entryWithStream = promisify((header: tar.Headers, source: Readable, cb: EntryCallback) => {
+    source.once("error", cb);
+    source.pipe(pack.entry(header, cb));
+  });
   const addDump = async () => {
     const size = (await stat(opts.dumpFile)).size;
-    await new Promise<void>((resolve, reject) => {
-      const entry = pack.entry({ name: ARCHIVE_DB_FILE, size }, (err) => (err ? reject(err) : resolve()));
-      const source = createReadStream(opts.dumpFile);
-      source.once("error", reject);
-      source.pipe(entry);
-    });
+    await entryWithStream({ name: ARCHIVE_DB_FILE, size }, createReadStream(opts.dumpFile));
     return size;
   };
 
@@ -81,7 +83,6 @@ export function createBackupArchive(opts: {
     const listed = await deps.listObjects();
     const objects: Array<{ key: string; size: number }> = [];
     for (const { key } of listed) {
-      if (destroyed) throw new Error("archive annulée");
       if (isUnsafeKey(key)) throw new Error(`clé d'objet refusée : ${key}`);
       let body: Buffer;
       try {

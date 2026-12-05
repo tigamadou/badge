@@ -91,6 +91,43 @@ describe("createBackupArchive", () => {
     await expect(result).rejects.toThrow("boom");
   });
 
+  it.each([
+    ["NotFound", Object.assign(new Error("x"), { name: "NotFound" })],
+    ["404 sans nom", Object.assign(new Error("x"), { $metadata: { httpStatusCode: 404 } })],
+  ])("objet disparu signale par %s : ignore", async (_label, error) => {
+    const { stream, result } = createBackupArchive({
+      dumpFile, now, appVersion: "1", deps: makeArchiveDeps(objects, { fail: { "a.txt": error } }),
+    });
+    await extract(stream);
+    expect((await result).objectCount).toBe(2);
+  });
+
+  it("rejet qui n'est pas une Error : le flux echoue quand meme", async () => {
+    const deps = makeArchiveDeps(objects);
+    deps.readObject = async () => {
+      throw "texte";
+    };
+    const { stream, result } = createBackupArchive({ dumpFile, now, appVersion: "1", deps });
+    await expect(extract(stream)).rejects.toThrow("texte");
+    await expect(result).rejects.toBe("texte");
+  });
+
+  it("annulation pendant la lecture des objets : le resultat echoue, sans lire tout le bucket", async () => {
+    const ctrl = new AbortController();
+    const deps = makeArchiveDeps(objects);
+    const read = deps.readObject;
+    const reads: string[] = [];
+    deps.readObject = async (key) => {
+      reads.push(key);
+      ctrl.abort();
+      return read(key);
+    };
+    const { stream, result } = createBackupArchive({ dumpFile, now, appVersion: "1", signal: ctrl.signal, deps });
+    stream.on("error", () => undefined);
+    await expect(result).rejects.toThrow();
+    expect(reads).toHaveLength(1);
+  });
+
   it("cle dangereuse refusee", async () => {
     const bad = [{ key: "../etc/passwd", body: Buffer.from("x") }];
     const { stream, result } = createBackupArchive({ dumpFile, now, appVersion: "1", deps: makeArchiveDeps(bad) });

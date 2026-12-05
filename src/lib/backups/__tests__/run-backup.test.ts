@@ -185,6 +185,51 @@ describe("runBackup : echecs", () => {
     }
   });
 
+  it("erreur qui n'est pas une Error", async () => {
+    const row = await claimed({ trigger: "MANUAL" });
+    const deps = makeRunDeps(makeFakeBackupFtp(), { async dump() { throw "texte brut"; } });
+    expect(await runBackup(row.id, "w1", deps)).toBe("FAILED");
+    expect((await prisma.backup.findUniqueOrThrow({ where: { id: row.id } })).error).toBe("texte brut");
+  });
+
+  it("echecs de nettoyage ignores : suppression du partiel et fermeture", async () => {
+    const row = await claimed({ trigger: "MANUAL" });
+    const ftp = makeFakeBackupFtp({ failOn: { remove: new Error("remove KO") } });
+    ftp.close = async () => {
+      throw new Error("close KO");
+    };
+    expect(await runBackup(row.id, "w1", makeRunDeps(ftp))).toBe("FAILED");
+    expect((await prisma.backup.findUniqueOrThrow({ where: { id: row.id } })).error).toContain("remove KO");
+  });
+
+  it("ligne sans nom de fichier : un nom est calcule", async () => {
+    await makeBackupRow({ status: "RUNNING", lockedBy: "w1", attempts: 1, heartbeatAt: t0 });
+    const row = await prisma.backup.findFirstOrThrow();
+    const ftp = makeFakeBackupFtp();
+    expect(await runBackup(row.id, "w1", makeRunDeps(ftp))).toBe("DONE");
+    expect([...ftp.files.keys()]).toEqual(["badge-20261205-100000.tar"]);
+  });
+
+  it("version applicative : celle du deps, sinon de l'environnement, sinon unknown", async () => {
+    const versions: string[] = [];
+    const spy = (ftp: ReturnType<typeof makeFakeBackupFtp>, appVersion?: string) =>
+      makeRunDeps(ftp, {
+        appVersion,
+        createArchive: (o) => {
+          versions.push(o.appVersion);
+          return createBackupArchive(o);
+        },
+      });
+    vi.stubEnv("npm_package_version", "7.7.7");
+    await runBackup((await claimed({ trigger: "MANUAL" })).id, "w1", spy(makeFakeBackupFtp()));
+    vi.stubEnv("npm_package_version", "");
+    delete process.env.npm_package_version;
+    await runBackup((await claimed({ trigger: "MANUAL" })).id, "w1", spy(makeFakeBackupFtp()));
+    await runBackup((await claimed({ trigger: "MANUAL" })).id, "w1", spy(makeFakeBackupFtp(), "1.2.3"));
+    vi.unstubAllEnvs();
+    expect(versions).toEqual(["7.7.7", "unknown", "1.2.3"]);
+  });
+
   it("l'erreur est tronquee a 2000 caracteres", async () => {
     const row = await claimed({ trigger: "MANUAL" });
     const deps = makeRunDeps(makeFakeBackupFtp(), { async dump() { throw new Error("e".repeat(5000)); } });
@@ -336,9 +381,9 @@ describe("recoverStaleBackups", () => {
     await makeBackupRow({ trigger: "MANUAL", status: "RUNNING", attempts: 1, lockedBy: "w", heartbeatAt: stale });
     const onFinalFailure = vi.fn(async () => undefined);
     const findMany = prisma.backup.findMany.bind(prisma.backup);
-    vi.spyOn(prisma.backup, "findMany").mockImplementation((async (args: never) => {
-      const rows = await findMany(args);
-      await prisma.backup.updateMany({ data: { heartbeatAt: t0 } });
+    vi.spyOn(prisma.backup, "findMany").mockImplementation((async (args: { where: { trigger: string } }) => {
+      const rows = await findMany(args as never);
+      if (args.where.trigger === "MANUAL") await prisma.backup.updateMany({ data: { heartbeatAt: t0 } });
       return rows;
     }) as never);
     expect(await recoverStaleBackups(t0, onFinalFailure)).toBe(0);

@@ -480,6 +480,21 @@ describe("sauvegardes", () => {
     expect(log).toHaveBeenCalledWith("[worker] backup release failed", { id: "b1", error: "KO" });
   });
 
+  it("un echec de release (Error) est journalise", async () => {
+    const log = vi.fn();
+    const loop = make(
+      {
+        claim: vi.fn().mockResolvedValueOnce(row),
+        run: () => new Promise<"DONE">(() => {}),
+        release: vi.fn().mockRejectedValue(new Error("release KO")),
+      },
+      log,
+    );
+    await loop.runOnce(t0);
+    await loop.stop();
+    expect(log).toHaveBeenCalledWith("[worker] backup release failed", { id: "b1", error: "release KO" });
+  });
+
   it("backups: false : ni planification, ni reprise, ni reservation", async () => {
     const schedule = vi.fn(async () => null);
     const claim = vi.fn(async () => null);

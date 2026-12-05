@@ -99,7 +99,7 @@ export async function dumpDatabase(opts: {
     );
     let stderr = "";
     child.stderr.on("data", (chunk: Buffer) => {
-      if (stderr.length < STDERR_MAX) stderr = (stderr + chunk.toString()).slice(0, STDERR_MAX);
+      stderr = (stderr + chunk.toString()).slice(0, STDERR_MAX);
     });
     const exited = new Promise<number | null>((resolve, reject) => {
       child.once("error", reject);
@@ -113,8 +113,7 @@ export async function dumpDatabase(opts: {
       if (code !== 0) throw new DumpError(`mysqldump a échoué (code ${code}) : ${stderr.trim()}`);
     } catch (err) {
       child.kill();
-      const detail = err instanceof Error ? err.message : String(err);
-      throw new DumpError(scrubSecrets(detail, secrets));
+      throw new DumpError(scrubSecrets((err as Error).message, secrets));
     }
     return { bytes: (await stat(opts.outFile)).size };
   } finally {

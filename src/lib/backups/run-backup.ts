@@ -79,7 +79,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 function databasePassword(): string {
   try {
-    return parseDatabaseUrl(process.env.DATABASE_URL ?? "").password;
+    return parseDatabaseUrl(process.env.DATABASE_URL as string).password;
   } catch {
     return "";
   }
@@ -91,7 +91,7 @@ async function notifyFinalFailure(
   secrets: string[],
 ): Promise<void> {
   try {
-    await logActivity({ type: "BACKUP_FAILED", targetId: backup.id, details: { error: backup.error ?? "" } });
+    await logActivity({ type: "BACKUP_FAILED", targetId: backup.id, details: { error: backup.error } });
     await onFinalFailure?.(backup);
   } catch (err) {
     console.error("[backups] notification d'échec non envoyée", scrubSecrets(message(err), secrets));
@@ -154,7 +154,6 @@ export async function runBackup(
       throw err;
     }
     const { objectCount } = await result;
-    if (lockLostByBeat) throw new LockLostError();
     const remote = await ftp.size(fileName);
     if (remote !== sent) {
       throw new Error(`taille distante incohérente (${remote ?? "absent"} octets au lieu de ${sent})`);
@@ -231,9 +230,11 @@ export async function recoverStaleBackups(
         where: { id: row.id, ...stale },
         data: { status: "FAILED", lockedBy: null, heartbeatAt: null, error, finishedAt: now },
       });
-      if (count === 0) continue;
-      recovered += 1;
-      await notifyFinalFailure({ ...row, status: "FAILED", error, finishedAt: now }, onFinalFailure, []);
+      // count = 0 : la ligne a ete reprise entre-temps par un autre worker.
+      if (count > 0) {
+        recovered += 1;
+        await notifyFinalFailure({ ...row, status: "FAILED", error, finishedAt: now }, onFinalFailure, []);
+      }
     }
   }
   return recovered;
