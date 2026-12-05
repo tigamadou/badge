@@ -88,6 +88,15 @@ describe("/api/platform/pages/[key]/image", () => {
     expect((await imagePOST(upload(new Blob([PNG], { type: "image/png" })), ctx("nope"))).status).toBe(404);
   });
 
+  it("POST : HTML annoncé image/png -> 415 ; trop gros -> 413 sans lire le fichier", async () => {
+    const html = new Blob(["<html><script>1</script></html>"], { type: "image/png" });
+    expect((await imagePOST(upload(html), ctx("home"))).status).toBe(415);
+    const read = vi.spyOn(Blob.prototype, "arrayBuffer");
+    const big = new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/png" });
+    expect((await imagePOST(upload(big), ctx("home"))).status).toBe(413);
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("POST puis DELETE : téléverse puis retire, 404 sans image", async () => {
     expect((await imageDELETE(plain("DELETE"), ctx("home"))).status).toBe(404);
     const ok = await imagePOST(upload(new Blob([PNG], { type: "image/png" })), ctx("home"));

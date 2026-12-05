@@ -3,7 +3,8 @@ import type { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logActivity } from "@/lib/activity-log";
-import { deleteFile, isAllowedMime, MAX_UPLOAD_BYTES, uploadFile } from "@/lib/storage";
+import { deleteFile, MAX_UPLOAD_BYTES, uploadFile } from "@/lib/storage";
+import { resolveUploadMime } from "@/lib/upload-sniff";
 import { isSitePageKey, type SitePageKey } from "./registry";
 import { resolveSitePage, type ResolvedSitePage } from "./resolve";
 import type { SitePagePatch } from "./schema";
@@ -78,11 +79,13 @@ export async function setSitePageImage(
   actor: Actor,
 ): Promise<ResolvedSitePage> {
   assertKey(key);
-  if (!isAllowedMime(file.mime, "photo")) throw new SitePageError("BAD_TYPE");
   if (file.body.length > MAX_UPLOAD_BYTES) throw new SitePageError("TOO_LARGE");
+  // Le type stocké est celui des octets de tête, jamais celui annoncé par le client.
+  const mime = resolveUploadMime(file.body, file.mime, "photo");
+  if (!mime) throw new SitePageError("BAD_TYPE");
   const previous = await prisma.sitePage.findUnique({ where: { key }, select: { ogImageKey: true } });
-  const storageKey = `site-pages/${key}/${randomUUID()}.${EXT[file.mime]}`;
-  await uploadFile(storageKey, file.body, file.mime);
+  const storageKey = `site-pages/${key}/${randomUUID()}.${EXT[mime]}`;
+  await uploadFile(storageKey, file.body, mime);
   await prisma.sitePage.upsert({
     where: { key },
     create: { key, ogImageKey: storageKey, updatedById: actor.userId },

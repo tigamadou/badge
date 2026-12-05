@@ -13,9 +13,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ key
   try {
     const { body, contentType } = await getFile(row.ogImageKey);
     return new NextResponse(new Uint8Array(body), {
-      headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=300" },
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "public, max-age=300",
+        "X-Content-Type-Options": "nosniff",
+      },
     });
-  } catch {
+  } catch (err) {
+    // La clé de stockage reste hors de la réponse ; seule l'erreur est journalisée.
+    console.error("[site-pages] lecture de l'image de partage impossible", err);
     return notFound();
   }
 }

@@ -4,6 +4,7 @@ import { getFile } from "@/lib/storage";
 import * as storage from "@/lib/storage";
 import { makeStaff, seedFactories } from "@/test/factories";
 import { makeSitePage } from "@/test/factories-pages-seo";
+import { sampleBytes } from "@/test/upload-bytes";
 import { getRegistryPage } from "../registry";
 import { removeSitePageImage, resetSitePage, setSitePageImage, SitePageError, updateSitePage } from "../admin";
 
@@ -68,7 +69,7 @@ describe("images de partage", () => {
     ["image/webp", "webp"],
   ])("accepte %s", async (mime, ext) => {
     const who = await actor();
-    const page = await setSitePageImage("home", { body: PNG, mime }, who);
+    const page = await setSitePageImage("home", { body: sampleBytes(mime as "image/png"), mime }, who);
     expect(page.ogImagePath).toBe("/api/public/site-pages/home/og-image");
     const row = await prisma.sitePage.findUniqueOrThrow({ where: { key: "home" } });
     expect(row.ogImageKey).toMatch(new RegExp(`^site-pages/home/[0-9a-f-]{36}\\.${ext}$`));
@@ -76,6 +77,16 @@ describe("images de partage", () => {
     const log = await lastLog(who.userId);
     expect(log.details).toEqual({ action: "image-set" });
     expect(JSON.stringify(log.details)).not.toContain("site-pages/home/");
+  });
+
+  it("refuse du HTML annoncé image/png et des octets WebP annoncés PNG, sans rien stocker", async () => {
+    const who = await actor();
+    const upload = vi.spyOn(storage, "uploadFile");
+    const html = Buffer.from("<html><script>1</script></html>");
+    expect(await codeOf(setSitePageImage("home", { body: html, mime: "image/png" }, who))).toBe("BAD_TYPE");
+    expect(await codeOf(setSitePageImage("home", { body: sampleBytes("image/webp"), mime: "image/png" }, who))).toBe("BAD_TYPE");
+    expect(await codeOf(setSitePageImage("home", { body: Buffer.alloc(0), mime: "image/png" }, who))).toBe("BAD_TYPE");
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it("refuse un type interdit et un fichier trop gros", async () => {
@@ -91,7 +102,7 @@ describe("images de partage", () => {
     const who = await actor();
     await setSitePageImage("features", { body: PNG, mime: "image/png" }, who);
     const oldKey = (await prisma.sitePage.findUniqueOrThrow({ where: { key: "features" } })).ogImageKey!;
-    await setSitePageImage("features", { body: PNG, mime: "image/jpeg" }, who);
+    await setSitePageImage("features", { body: sampleBytes("image/jpeg"), mime: "image/jpeg" }, who);
     const newKey = (await prisma.sitePage.findUniqueOrThrow({ where: { key: "features" } })).ogImageKey!;
     expect(newKey).not.toBe(oldKey);
     await expect(getFile(oldKey)).rejects.toBeDefined();

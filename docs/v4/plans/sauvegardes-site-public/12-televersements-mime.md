@@ -47,18 +47,18 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 5
 
-- [ ] **Tâche 1** Helper de détection par octets de tête · `feature/sauvegardes-site-public-televersements-mime`
-  - [ ] Test du helper, puis `src/lib/upload-sniff.ts`
-  - [ ] Helper de test `src/test/upload-bytes.ts` (vrais octets de tête par type)
-- [ ] **Tâche 2** Routes d'upload publique, compte et plateforme
-  - [ ] `api/upload`, `api/account/upload`, `api/platform/upload`
-- [ ] **Tâche 3** Routes d'upload organisation, évènement et demandes d'impression
-  - [ ] `org/[orgId]/upload`, `org/[orgId]/events/[eventId]/upload`, `print-requests/upload`
-- [ ] **Tâche 4** Image de partage `pages-seo` et mineurs de #98
-  - [ ] `setSitePageImage`, route `image`, route publique `og-image`
-- [ ] **Tâche 5** Vérification du lot
+- [x] **Tâche 1** Helper de détection par octets de tête · `feature/sauvegardes-site-public-televersements-mime`
+  - [x] Test du helper, puis `src/lib/upload-sniff.ts`
+  - [x] Helper de test `src/test/upload-bytes.ts` (vrais octets de tête par type)
+- [x] **Tâche 2** Routes d'upload publique, compte et plateforme
+  - [x] `api/upload`, `api/account/upload`, `api/platform/upload`
+- [x] **Tâche 3** Routes d'upload organisation, évènement et demandes d'impression
+  - [x] `org/[orgId]/upload`, `org/[orgId]/events/[eventId]/upload`, `print-requests/upload`
+- [x] **Tâche 4** Image de partage `pages-seo` et mineurs de #98
+  - [x] `setSitePageImage`, route `image`, route publique `og-image`
+- [x] **Tâche 5** Vérification du lot
 
 > Reprise : (vide)
 

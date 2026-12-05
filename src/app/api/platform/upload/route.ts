@@ -4,7 +4,8 @@ import { withStaffAuth } from "@/lib/with-staff-auth";
 import { prisma } from "@/lib/prisma";
 import type { Permission } from "@/lib/permissions";
 import { permissionDenied } from "../permission-response";
-import { uploadFile, isAllowedMime, MAX_UPLOAD_BYTES, type UploadKind } from "@/lib/storage";
+import { uploadFile, MAX_UPLOAD_BYTES, type UploadKind } from "@/lib/storage";
+import { resolveUploadMime } from "@/lib/upload-sniff";
 
 // Plan 32 : televersement plateforme (staff). `print-product` = image du catalogue
 // (`print.catalog.manage`, public) ; `print-request` = fichier joint a une commande d'impression
@@ -56,10 +57,6 @@ export const POST = withStaffAuth(
     if (!(file instanceof Blob)) {
       return NextResponse.json({ error: "Fichier manquant", code: "NO_FILE" }, { status: 400 });
     }
-    const mime = file.type;
-    if (!isAllowedMime(mime, context.kind)) {
-      return NextResponse.json({ error: "Type interdit", code: "BAD_TYPE" }, { status: 415 });
-    }
     if (file.size > MAX_UPLOAD_BYTES) {
       return NextResponse.json(
         { error: "Fichier trop volumineux (5 Mo max)", code: "TOO_LARGE" },
@@ -67,7 +64,12 @@ export const POST = withStaffAuth(
       );
     }
     const buffer = Buffer.from(await file.arrayBuffer());
-    // mime est deja restreint aux cles de EXT par isAllowedMime ci-dessus.
+    // Le type stocke est celui des octets de tete, jamais celui annonce par le client.
+    const mime = resolveUploadMime(buffer, file.type, context.kind);
+    if (!mime) {
+      return NextResponse.json({ error: "Type interdit", code: "BAD_TYPE" }, { status: 415 });
+    }
+    // mime est restreint aux cles de EXT par resolveUploadMime.
     const storageKey = `${prefix}/${randomUUID()}${EXT[mime]}`;
     await uploadFile(storageKey, buffer, mime);
     return NextResponse.json({ storageKey });
