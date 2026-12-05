@@ -56,7 +56,7 @@ export function MaintenanceSettingsForm({ initial, canEdit }: { initial: Mainten
     >
       <p className="text-sm text-slate-600">
         État actuel :{" "}
-        <strong className={initial.enabled ? "text-red-600" : "text-green-700"}>
+        <strong className={initial.enabled ? "text-red-600" : "text-navy"}>
           {initial.enabled ? "site fermé aux non-staff" : "site ouvert"}
         </strong>
       </p>

@@ -53,7 +53,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 7
+Statut : ✅ terminé
 
 - [x] **Tâche 1** Contrats du socle et bibliothèque `maintenance-mode` (décision, exceptions, cache, lecture tolérante) · `feature/sauvegardes-site-public-maintenance`
   - [x] Vérifier les contrats du socle contre le code fusionné
@@ -67,10 +67,10 @@ Statut : ⬜ à faire · Prochaine tâche : 7
 - [x] **Tâche 4** Page de maintenance (503, `Retry-After`, non indexée)
 - [x] **Tâche 5** Onglet « Maintenance » des paramètres et formulaire
 - [x] **Tâche 6** Bandeau dans les quatre shells
-- [~] **Tâche 7** e2e, doc de page, doc de fonctionnalité, contrôle visuel
-- [ ] **Tâche 8** Vérification du lot
+- [x] **Tâche 7** e2e, doc de page, doc de fonctionnalité, contrôle visuel
+- [x] **Tâche 8** Vérification du lot
 
-> Reprise : statut 503 par réécriture à vérifier en e2e (tâche 7) ; repli route si 200.
+> Reprise : aucune (statut 503 par réécriture vérifié en e2e, pas de repli route).
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine

@@ -116,8 +116,8 @@ describe("createMaintenanceStateReader", () => {
     expect(fetchState).toHaveBeenCalledTimes(2);
   });
 
-  it("valeur invalide : ouvert", async () => {
-    const read = createMaintenanceStateReader({ fetchState: (async () => ({ enabled: "x" })) as never });
+  it.each([[{ enabled: "x" }], [null], ["texte"]])("valeur invalide %j : ouvert", async (bad) => {
+    const read = createMaintenanceStateReader({ fetchState: (async () => bad) as never });
     expect(await read()).toEqual(OPEN_STATE);
   });
 
