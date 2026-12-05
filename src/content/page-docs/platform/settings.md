@@ -7,6 +7,7 @@ sources:
   - src/app/platform/page-guard.ts
   - src/app/platform/settings/page.tsx
   - src/components/admin/BadgeTemplatePicker.tsx
+  - src/components/staff/MaintenanceSettingsForm.tsx
   - src/components/staff/OnsitePrintSettingsForm.tsx
   - src/components/staff/PlatformSettingsForm.tsx
   - src/components/staff/RejectionReasonsManager.tsx
@@ -14,6 +15,7 @@ sources:
   - src/components/staff/TestSmtpForm.tsx
   - src/components/ui/Button.tsx
   - src/components/ui/Card.tsx
+  - src/components/ui/Dialog.tsx
   - src/components/ui/Feedback.tsx
   - src/components/ui/FormControls.tsx
   - src/components/ui/Icon.tsx
@@ -23,8 +25,8 @@ sources:
   - src/components/ui/TabLinks.tsx
   - src/components/ui/TableFrame.tsx
   - src/components/ui/TemplatePreview.tsx
-sourceHash: sha256:495f65d7fd81add3b9664cce90e7fdd763e2b69f7db069f5e7507e9ee1337944
-updatedAt: 2026-11-13
+sourceHash: sha256:8c3897e7daa35b9118c9cbfcf395beba064af3c500b719a8687beb0edcfd9d13
+updatedAt: 2026-12-05
 ---
 
 ## À quoi sert cet écran
@@ -99,4 +101,16 @@ Le bloc **Impression sur place** règle les templates que les organisations peuv
 - **Marge par défaut (%)** : entier de 0 à 100 (« Saisir un entier entre 0 et 100. » sinon).
 
 **Enregistrer** (« Réglages enregistrés. ») est inactif tant que la marge est invalide.
+:::
+
+:::permission settings.maintenance.update
+## Onglet Maintenance
+
+Le bloc **Mode maintenance** ferme le site aux utilisateurs non-staff, pages et API comprises :
+- **Fermer le site aux non-staff** : interrupteur. L'état actuel est rappelé au-dessus (« site ouvert » ou « site fermé aux non-staff »).
+- **Message affiché** : texte montré aux visiteurs sur la page « Site en maintenance » ; 500 caractères au plus (un compteur l'indique), facultatif. Laissé vide, un message par défaut s'affiche.
+
+**Enregistrer** (« Réglage enregistré. ») applique le réglage. L'activation demande une confirmation (« Le site sera fermé à tous les utilisateurs non-staff (pages et API). Le staff plateforme garde l'accès. ») ; la désactivation et la simple modification du message n'en demandent pas. Le changement est pris en compte en 10 secondes au plus.
+
+Ce qui reste ouvert pendant la maintenance : la connexion, les paiements et leur page de retour, et le contrôle de santé du service. La page publique de vérification d'un badge (`/verify`) est fermée comme le reste. Le staff plateforme passe partout. Un bandeau « Mode maintenance activé » s'affiche en haut des espaces connectés (plateforme, organisation, évènement, compte) ; seuls les titulaires du droit voient le lien **Régler**. Si l'état de la maintenance ne peut pas être lu, le site reste ouvert.
 :::

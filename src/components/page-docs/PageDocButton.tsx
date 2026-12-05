@@ -17,6 +17,8 @@ export function PageDocButton() {
   const [state, setState] = useState<PanelState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  // Monte tant que la sortie animee n'est pas finie : `present` suit `open` a l'ouverture, retombe via onExited.
+  const [present, setPresent] = useState(false);
   const open = openPath === pathname;
 
   useEffect(() => {
@@ -45,10 +47,14 @@ export function PageDocButton() {
     setOpenPath(null);
     buttonRef.current?.focus();
   }, []);
+  const onExited = useCallback(() => setPresent(false), []);
   const retry = useCallback(() => {
     setState({ status: "loading" });
     setAttempt((n) => n + 1);
   }, []);
+
+  if (open && !present) setPresent(true);
+  const closing = present && !open;
 
   if (!matchDocRoute(pathname) || gonePath === pathname) return null;
 
@@ -68,12 +74,14 @@ export function PageDocButton() {
       >
         <CircleHelp size={20} aria-hidden="true" />
       </button>
-      {open ? (
+      {present || open ? (
         <PageDocPanel
           title={state.status === "ready" ? state.doc.title : "Aide sur cette page"}
           state={state}
           onClose={close}
           onRetry={retry}
+          closing={closing}
+          onExited={onExited}
         />
       ) : null}
     </>

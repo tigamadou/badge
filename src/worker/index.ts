@@ -18,8 +18,8 @@ async function shutdown() {
 async function main() {
   log("[worker] started", { workerId, ...config });
   if (process.argv.includes("--once")) {
-    // Pas de generation d'impression en --once : le processus s'arrete aussitot et la laisserait a moitie faite.
-    await loop.runOnce(undefined, { printSheets: false });
+    // Ni generation d'impression ni sauvegarde en --once : le processus s'arrete aussitot et les laisserait a moitie faites.
+    await loop.runOnce(undefined, { printSheets: false, backups: false });
     await shutdown();
     return;
   }

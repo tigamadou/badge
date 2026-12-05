@@ -3,6 +3,8 @@ import { hasAnySettingsTab } from "@/lib/platform-settings-tabs";
 import type { Permission } from "@/lib/permissions/catalog";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { AppShell } from "@/components/layout/AppShell";
+import { MaintenanceBanner } from "@/components/maintenance/MaintenanceBanner";
+import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { UserAvatar } from "@/components/layout/UserAvatar";
 import { SIDEBAR_BRAND, SIDEBAR_LINK, SIDEBAR_ROLE_LABEL } from "@/components/layout/sidebar-classes";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -20,7 +22,6 @@ export function buildStaffNav(permissions: ReadonlySet<Permission>, pendingPrint
   return [
     ...link("platform.access", { href: "/platform", label: "Tableau de bord", icon: "layout-dashboard", exact: true }),
     ...link("platform.access", { href: "/platform/notifications", label: "Notifications", icon: "bell" }),
-    ...link("platform.access", { href: "/platform/docs", label: "Documentation", icon: "file" }),
     ...link("organizations.read", { href: "/platform/organizations", label: "Organisations", icon: "building-2" }),
     ...link("profiles.read", { href: "/platform/profiles", label: "Profils", icon: "user-check" }),
     ...link("plans.read", { href: "/platform/plans", label: "Plans", icon: "credit-card" }),
@@ -38,6 +39,8 @@ export function buildStaffNav(permissions: ReadonlySet<Permission>, pendingPrint
       ...(hasAnySettingsTab(permissions)
         ? [{ href: "/platform/settings", label: "Paramètres", icon: "settings" } satisfies NavLink]
         : []),
+      ...link("backups.read", { href: "/platform/backups", label: "Sauvegardes", icon: "hard-drive", prefetch: false }),
+      ...link("site_pages.read", { href: "/platform/pages", label: "Pages", icon: "file", prefetch: false }),
       ...link("activity.read", { href: "/platform/activity", label: "Journal", icon: "scroll-text" }),
       ...link("platform.roles.manage", { href: "/platform/roles", label: "Rôles", icon: "shield" }),
     ]),
@@ -61,6 +64,7 @@ export function StaffShell({
 }) {
   return (
     <AppShell
+      banner={<MaintenanceBanner />}
       sidebarHeader={
         <>
           <div className={SIDEBAR_BRAND}>Badge</div>
@@ -84,6 +88,7 @@ export function StaffShell({
           </span>
           <PageDocButton />
           <NotificationBell scope={{ kind: "platform" }} />
+          <ViewSiteLink />
           <div className="flex items-center gap-2">
             <span className="hidden text-sm text-slate-600 sm:inline">{user.name}</span>
             <UserAvatar name={user.name} photoUrl={photoUrl ?? null} size={30} />

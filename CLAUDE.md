@@ -230,7 +230,7 @@ Voir `docs/<version>/installation.md` pour la liste complète.
 
 ## Actions à risque — toujours demander avant
 
-- `make prod-db-reset`, `make db-reset`, `make db-drop-agent`, toute commande avec `--force-reset`
+- `make prod-db-reset`, `make db-reset`, `make db-drop-agent`, `make restore-backup` (restauration locale destructive d'une archive de sauvegarde), toute commande avec `--force-reset`
 - Suppression de fichiers dans `uploads/`
 - Modification de `.env`, `.env.production`, `Caddyfile`, `docker-compose*.yml`, `Dockerfile*`
 - Déploiement : publication d'une release ou pre-release GitHub (déclenche `.github/workflows/deploy.yml`)

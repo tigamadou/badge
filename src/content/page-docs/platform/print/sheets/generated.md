@@ -9,9 +9,11 @@ sources:
   - src/app/platform/print/sheets/sheets-data.ts
   - src/components/staff/print/GenerationForm.tsx
   - src/components/staff/print/SheetPreview.tsx
+  - src/components/staff/print/sheets/GenerateBatchDialog.tsx
   - src/components/staff/print/sheets/GenerateOrderSheetDialog.tsx
   - src/components/staff/print/sheets/GenerationStatePill.tsx
   - src/components/staff/print/sheets/OrderQueueTable.tsx
+  - src/components/staff/print/sheets/batch-summary.ts
   - src/components/staff/print/sheets/merge-rows.ts
   - src/components/staff/print/sheets/transitions.ts
   - src/components/ui/Button.tsx
@@ -26,8 +28,8 @@ sources:
   - src/components/ui/TableFrame.tsx
   - src/components/ui/Tabs.tsx
   - src/components/ui/Toolbar.tsx
-sourceHash: sha256:91e8c373d4f69bed67c705d304532f47df3bbce633882b88242ae79916df694f
-updatedAt: 2026-11-13
+sourceHash: sha256:734c9de3dd59face40342dc6e7ca974bcc4d46a25adc95e47dacfe5742c0573e
+updatedAt: 2026-12-04
 ---
 
 ## À quoi sert cet écran
@@ -42,4 +44,16 @@ Colonnes : **Commande** (un clic ouvre la commande), **Évènement**, **Organisa
 ## Regénérer une planche
 
 Le bouton **Regénérer** de chaque ligne ouvre « Regénérer la planche — référence » : choisissez le **Gabarit** puis **Regénérer** (« Regénération lancée. »). La planche actuelle est remplacée. Le bouton est inactif tant qu'une génération est en attente ou en cours.
+
+## Regénérer plusieurs planches
+
+Cochez les commandes à traiter avec la case de chaque ligne (« Sélectionner la commande … »). **Tout cocher** coche toutes les lignes cochables de la page affichée ; une ligne dont la planche est en attente ou en cours n'a pas de case. La sélection est conservée quand vous changez de page ; le compteur « N sélectionnée(s) » apparaît dès qu'une commande est cochée.
+
+**Générer la sélection** ouvre la fenêtre « Générer les planches ». Le bouton est inactif sans sélection, et au-delà de 500 commandes cochées (l'écran indique combien en décocher).
+
+Il n'y a pas de bouton « Tout générer » dans cet onglet : seule la sélection est regénérée, et les planches cochées sont remplacées.
+
+La fenêtre indique le nombre de commandes concernées (« N commandes concernées ») et propose le **Gabarit** (« Aucun gabarit : créez-en un dans « Gabarits » avant de générer. » s'il n'y en a pas). Le recto-verso reste imposé par le template de chaque commande. Si des planches existantes seraient remplacées, la fenêtre l'annonce (« N planches existantes seront remplacées ») et **Générer** reste inactif tant que vous n'avez pas coché **Je confirme le remplacement**.
+
+Après **Générer**, la fenêtre affiche le bilan (par exemple « 12 mises en file, 2 ignorées ») et, pour chaque commande ignorée, sa référence et la raison (par exemple une génération déjà en cours). Une commande ignorée n'empêche pas les autres d'être mises en file. **Fermer** vide la sélection ; le suivi des planches (état, mise à jour toutes les 5 secondes, notifications) est inchangé, et le worker génère les planches une à la fois.
 :::

@@ -25,7 +25,7 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-RUN apk add --no-cache openssl
+RUN apk add --no-cache openssl mysql-client mariadb-connector-c
 
 # Full CLI dependency tree (incl. effect, c12, …); selective COPY of prisma/* omits hoisted peers.
 RUN npm install -g prisma@6.19.3

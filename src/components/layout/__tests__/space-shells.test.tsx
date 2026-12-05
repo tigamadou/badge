@@ -15,6 +15,10 @@ vi.mock("@/components/page-docs/PageDocButton", () => ({
   PageDocButton: () => <i data-testid="doc-button" />,
 }));
 
+vi.mock("@/components/maintenance/MaintenanceBanner", () => ({
+  MaintenanceBanner: () => <div data-testid="maintenance-banner" />,
+}));
+
 import { StaffShell } from "@/components/staff/StaffShell";
 import { systemRolePermissions } from "@/lib/permissions";
 import { OrgShell } from "@/components/admin/OrgShell";
@@ -135,41 +139,109 @@ describe("menu clair des shells d'évènement", () => {
   });
 });
 
-describe("ancrage de la documentation", () => {
-  it("StaffShell : lien Documentation vers /platform/docs, bouton avant la cloche", () => {
+describe("lien Voir le site", () => {
+  const before = (html: string) => {
+    const bell = html.indexOf('data-testid="bell"');
+    const link = html.indexOf('aria-label="Voir le site"');
+    expect(bell).toBeGreaterThan(-1);
+    expect(link).toBeGreaterThan(bell);
+    return link;
+  };
+
+  it("StaffShell : après la cloche, avant le nom", () => {
     const html = renderToStaticMarkup(
       <StaffShell user={{ ...user, roleName: "Observateur" }} permissions={systemRolePermissions("STAFF_OBSERVER")} pendingPrintRequests={0}>
         <p>x</p>
       </StaffShell>,
     );
-    expect(html).toContain('href="/platform/docs"');
-    expect(html).toContain("Documentation");
-    // Visible de tout porteur de platform.access : hors du groupe Plateforme, juste après Notifications.
-    expect(html.indexOf("/platform/docs")).toBeGreaterThan(html.indexOf("/platform/notifications"));
-    expect(html.indexOf("/platform/docs")).toBeLessThan(html.indexOf(">Impression<"));
-    expect(html.indexOf('data-testid="doc-button"')).toBeGreaterThan(-1);
-    expect(html.indexOf('data-testid="doc-button"')).toBeLessThan(html.indexOf('data-testid="bell"'));
+    expect(before(html)).toBeLessThan(html.indexOf(user.name));
   });
 
-  it.each(["OWNER", "MANAGER", "AUDITOR"] as const)("OrgShell %s : lien Documentation", (role) => {
+  it("OrgShell : après la cloche", () => {
     const html = renderToStaticMarkup(
-      <OrgShell org={org} user={{ ...user, isStaff: false }} orgs={[org]} permissions={[...systemRolePermissions(role)]}>
+      <OrgShell org={org} user={{ ...user, isStaff: false }} orgs={[org]} permissions={[...systemRolePermissions("OWNER")]}>
         <p>x</p>
       </OrgShell>,
     );
-    expect(html).toContain('href="/org/o1/docs"');
-    expect(html.indexOf('data-testid="doc-button"')).toBeGreaterThan(-1);
-    expect(html.indexOf('data-testid="doc-button"')).toBeLessThan(html.indexOf('data-testid="bell"'));
+    before(html);
   });
 
-  it("EventShell : lien Documentation, bouton avant la cloche", () => {
+  it("EventShell : après la cloche", () => {
     const html = renderToStaticMarkup(
       <EventShell org={org} event={event} permissions={[...systemRolePermissions("VIEWER")]} isStaffMode={false} user={user}>
         <p>x</p>
       </EventShell>,
     );
-    expect(html).toContain('href="/event/e1/docs"');
+    before(html);
+  });
+});
+
+describe("ancrage de la documentation", () => {
+  it("StaffShell : plus de lien Documentation, bouton avant la cloche", () => {
+    const html = renderToStaticMarkup(
+      <StaffShell user={{ ...user, roleName: "Observateur" }} permissions={systemRolePermissions("STAFF_OBSERVER")} pendingPrintRequests={0}>
+        <p>x</p>
+      </StaffShell>,
+    );
+    expect(html).not.toContain('href="/platform/docs"');
     expect(html.indexOf('data-testid="doc-button"')).toBeGreaterThan(-1);
     expect(html.indexOf('data-testid="doc-button"')).toBeLessThan(html.indexOf('data-testid="bell"'));
+  });
+
+  it.each(["OWNER", "MANAGER", "AUDITOR"] as const)("OrgShell %s : plus de lien Documentation", (role) => {
+    const html = renderToStaticMarkup(
+      <OrgShell org={org} user={{ ...user, isStaff: false }} orgs={[org]} permissions={[...systemRolePermissions(role)]}>
+        <p>x</p>
+      </OrgShell>,
+    );
+    expect(html).not.toContain('href="/org/o1/docs"');
+    expect(html.indexOf('data-testid="doc-button"')).toBeGreaterThan(-1);
+    expect(html.indexOf('data-testid="doc-button"')).toBeLessThan(html.indexOf('data-testid="bell"'));
+  });
+
+  it("EventShell : plus de lien Documentation, bouton avant la cloche", () => {
+    const html = renderToStaticMarkup(
+      <EventShell org={org} event={event} permissions={[...systemRolePermissions("VIEWER")]} isStaffMode={false} user={user}>
+        <p>x</p>
+      </EventShell>,
+    );
+    expect(html).not.toContain('href="/event/e1/docs"');
+    expect(html.indexOf('data-testid="doc-button"')).toBeGreaterThan(-1);
+    expect(html.indexOf('data-testid="doc-button"')).toBeLessThan(html.indexOf('data-testid="bell"'));
+  });
+});
+
+describe("bandeau de maintenance et lien Voir le site", () => {
+  const staff = () => (
+    <StaffShell user={{ ...user, roleName: "Administrateur" }} permissions={systemRolePermissions("STAFF_ADMIN")} pendingPrintRequests={0}>
+      x
+    </StaffShell>
+  );
+  const orgShell = () => (
+    <OrgShell org={org} user={{ ...user, isStaff: false }} orgs={[org]} permissions={[...systemRolePermissions("OWNER")]}>
+      x
+    </OrgShell>
+  );
+  const eventShell = () => (
+    <EventShell
+      org={org}
+      event={event}
+      permissions={[...systemRolePermissions("ADMIN")]}
+      isStaffMode={false}
+      user={user}
+    >
+      x
+    </EventShell>
+  );
+
+  it.each([
+    ["StaffShell", staff],
+    ["OrgShell", orgShell],
+    ["EventShell", eventShell],
+  ])("%s : bandeau au-dessus de l'en-tête, Voir le site conservé", (_n, make) => {
+    const html = renderToStaticMarkup(make());
+    expect(html).toContain('data-testid="maintenance-banner"');
+    expect(html).toContain('aria-label="Voir le site"');
+    expect(html.indexOf("maintenance-banner")).toBeLessThan(html.indexOf('aria-label="Voir le site"'));
   });
 });

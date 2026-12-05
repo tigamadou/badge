@@ -265,6 +265,23 @@ jobs:
         ports:
           - 3100:3000
         options: --init
+      # Meme serveur FTP de test que le dev (docker-compose.dev.yml) : FTP simple, badge/badge, racine = dossier du compte.
+      # Le runner est jetable : les ports lies ne sortent pas du runner. ADDRESS = adresse passive annoncee.
+      ftp:
+        image: delfer/alpine-ftp-server@sha256:b27013e7436cea343826ba7edb77aa3a8b2d22df14e366b82d10a3b0b5ecc880
+        env:
+          USERS: "badge|badge|/home/badge"
+          MIN_PORT: "30000"
+          MAX_PORT: "30009"
+          ADDRESS: 127.0.0.1
+          CONF_chroot_local_user: "YES"
+          CONF_allow_writeable_chroot: "YES"
+        ports:
+          - 21:21
+          - 30000-30009:30000-30009
+        options: >-
+          --health-cmd="nc -z 127.0.0.1 21"
+          --health-interval=5s --health-timeout=5s --health-retries=10
     env:
       DATABASE_URL: mysql://root:password@127.0.0.1:3306/badge
       RENDERER_URL: http://127.0.0.1:3100
@@ -298,6 +315,11 @@ jobs:
       - run: yarn prisma generate
       - run: yarn prisma migrate deploy
       - run: yarn prisma db seed
+      # Les sauvegardes joignent le FTP par son nom `ftp` (meme hote et meme port qu en dev).
+      - run: echo "127.0.0.1 ftp" | sudo tee -a /etc/hosts
+      # Client MySQL du worker (mysqldump) : normalement present sur le runner, garanti ici.
+      - run: command -v mysqldump || sudo apt-get install -y mysql-client
+      - run: mysqldump --version
       # Navigateur Playwright (chromium) + dependances systeme.
       - run: yarn playwright install --with-deps chromium
       - run: yarn build
@@ -306,6 +328,7 @@ jobs:
       # Worker d'emails : sans lui, les e2e qui lisent Mailpit n'obtiennent jamais leur email.
       - run: yarn build:worker && (JOB_POLL_INTERVAL_MS=500 node build/worker.cjs &)
       - run: npx wait-on http://localhost:3000 --timeout 120000
+      - run: npx wait-on tcp:127.0.0.1:21 --timeout 60000
       # Complet, ou seulement les specs/dossiers choisis par la selection (filtres Playwright).
       - name: Playwright
         env:

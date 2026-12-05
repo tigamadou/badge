@@ -2,6 +2,7 @@ import type { EventRole, OrgRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { notifyAll, withNotificationGuard } from "./notify";
 import {
+  backupFailedMessage,
   badgePrintedMessage,
   emailFailedMessage,
   eventMembershipAddedMessage,
@@ -438,6 +439,27 @@ export async function notifyEmailFailed(job: {
           recipient: job.recipient,
           attempts: job.attempts,
         }),
+      },
+    ]);
+  });
+}
+
+// Échec définitif d'une sauvegarde : notification dans l'app et e-mail (file d'e-mails du worker) aux
+// détenteurs de `backups.manage`. Le message d'erreur n'est jamais repris dans le contenu.
+export async function notifyBackupFailed(backup: {
+  id: string;
+  trigger: "AUTO" | "MANUAL";
+  attempts: number;
+}): Promise<void> {
+  await withNotificationGuard("backup-failed", async () => {
+    await notifyAll([
+      {
+        type: "BACKUP_FAILED",
+        scope: "PLATFORM",
+        recipients: { permission: "backups.manage", target: { kind: "platform" } },
+        actorId: null,
+        email: true,
+        content: backupFailedMessage({ trigger: backup.trigger, attempts: backup.attempts }),
       },
     ]);
   });

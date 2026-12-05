@@ -16,6 +16,7 @@ vi.mock("@/lib/storage", async (importOriginal) => {
 });
 import { uploadFile } from "@/lib/storage";
 import { makePng } from "@/test/factories-2a";
+import { sampleBytes } from "@/test/upload-bytes";
 import { makeUser } from "@/test/factories";
 
 const PHOTO = makePng(420, 540);
@@ -137,10 +138,14 @@ describe("POST /api/account/upload", () => {
     await withSession({ id: "u-6", email: "u6@v4-account-upload.test", name: "U", isStaff: false });
     const { POST } = await import("@/app/api/account/upload/route");
     const big = Buffer.alloc(5 * 1024 * 1024 + 1);
+    const spy = vi.spyOn(File.prototype, "arrayBuffer");
     const res = await POST(
       makeReq("photo", { name: "big.jpg", type: "image/jpeg", bytes: big }),
     );
+    const read = spy.mock.calls.length;
+    spy.mockRestore();
     expect(res.status).toBe(413);
+    expect(read).toBe(0);
     const json = await res.json();
     expect(json.code).toBe("TOO_LARGE");
   });
@@ -163,7 +168,7 @@ describe("POST /api/account/upload", () => {
     await withSession({ id: "u-8", email: "u8@v4-account-upload.test", name: "U", isStaff: false });
     const { POST } = await import("@/app/api/account/upload/route");
     const res = await POST(
-      makeReq("document", { name: "d.pdf", type: "application/pdf", bytes: Buffer.from("%PDF") }),
+      makeReq("document", { name: "d.pdf", type: "application/pdf", bytes: sampleBytes("application/pdf") }),
     );
     expect(res.status).toBe(200);
     const json = await res.json();
@@ -175,7 +180,7 @@ describe("POST /api/account/upload", () => {
     await withSession({ id: "u-9", email: "u9@v4-account-upload.test", name: "U", isStaff: false });
     const { POST } = await import("@/app/api/account/upload/route");
     const res = await POST(
-      makeReq("photo", { name: "d.pdf", type: "application/pdf", bytes: Buffer.from("%PDF") }),
+      makeReq("photo", { name: "d.pdf", type: "application/pdf", bytes: sampleBytes("application/pdf") }),
     );
     expect(res.status).toBe(415);
   });
@@ -189,7 +194,7 @@ describe("POST /api/account/upload", () => {
     // au mime (l.21-24 : ".pdf" ici). La branche `file instanceof File ? ... : "upload"`
     // (l.64) n'est donc jamais fausse en pratique : voir note dans le rapport.
     const res = await POST(
-      makeReq("document", { type: "application/pdf", bytes: Buffer.from("%PDF") }),
+      makeReq("document", { type: "application/pdf", bytes: sampleBytes("application/pdf") }),
     );
     expect(res.status).toBe(200);
     const json = await res.json();
@@ -206,6 +211,26 @@ describe("POST /api/account/upload", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.storageKey).toMatch(/^profile\/u-12\/photos\/.+\.bin$/);
+  });
+
+  it("refuse du HTML annoncé image/png et un type annoncé différent du type réel, sans rien stocker", async () => {
+    await withSession({ id: "u-14", email: "u14@v4-account-upload.test", name: "U", isStaff: false });
+    const { POST } = await import("@/app/api/account/upload/route");
+    const html = { name: "p.png", type: "image/png", bytes: Buffer.from("<html><script>1</script></html>") };
+    expect((await POST(makeReq("photo", html))).status).toBe(415);
+    const wrong = { name: "p.jpg", type: "image/jpeg", bytes: PHOTO };
+    const res = await POST(makeReq("photo", wrong));
+    expect(res.status).toBe(415);
+    expect((await res.json()).code).toBe("BAD_TYPE");
+    expect(uploadFile).not.toHaveBeenCalled();
+  });
+
+  it("stocke avec le type détecté", async () => {
+    await withSession({ id: "u-15", email: "u15@v4-account-upload.test", name: "U", isStaff: false });
+    const { POST } = await import("@/app/api/account/upload/route");
+    const res = await POST(makeReq("photo", { name: "p.png", type: "image/png", bytes: PHOTO }));
+    expect(res.status).toBe(200);
+    expect(vi.mocked(uploadFile).mock.calls[0][2]).toBe("image/png");
   });
 
   it("rethrows a non-AuthError raised by the storage layer", async () => {
@@ -259,7 +284,7 @@ describe("POST /api/account/upload", () => {
     expect((await send(png(428, 540))).status).toBe(200);
     expect((await send(png(429, 540))).status).toBe(422);
 
-    const text = await send({ name: "p.png", type: "image/png", bytes: Buffer.from("texte") });
+    const text = await send({ name: "p.png", type: "image/png", bytes: sampleBytes("image/png") });
     expect(text.status).toBe(400);
     expect((await text.json()).code).toBe("INVALID_IMAGE");
   });

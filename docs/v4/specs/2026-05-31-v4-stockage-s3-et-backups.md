@@ -1,5 +1,7 @@
 # Spec v4 — Backups hebdomadaires
 
+> Partie backups remplacée par la spec 46 (`2026-12-04-46-v4-sauvegardes-planches-groupees-site-public.md`).
+
 > **Statut** : conception validée — 2026-05-31 (migrée depuis l'ancienne spec v3-01 lors du nettoyage doc du 2026-07-17) — **à implémenter**
 > **Type** : nouvelle infrastructure (sauvegarde)
 > **Périmètre** : v4

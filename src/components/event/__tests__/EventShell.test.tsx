@@ -21,6 +21,9 @@ vi.mock("@/components/admin/SidebarNav", () => ({
     </ul>
   ),
 }));
+vi.mock("@/components/maintenance/MaintenanceBanner", () => ({
+  MaintenanceBanner: () => <div data-testid="maintenance-banner" />,
+}));
 vi.mock("@/components/layout/UserAvatar", () => ({ UserAvatar: () => null }));
 vi.mock("@/components/notifications/NotificationBell", () => ({ NotificationBell: () => null }));
 vi.mock("@/components/page-docs/PageDocButton", () => ({ PageDocButton: () => null }));
@@ -52,7 +55,7 @@ describe("EventShell", () => {
     const html = render("ADMIN");
     expect(labels(html)).toEqual([
       "Tableau de bord", "Notifications", "Inscriptions", "Badges", "Impression", "Poste sur place", "Catégories",
-      "Scanner", "Membres", "Documentation", "Paramètres", "Journal",
+      "Scanner", "Membres", "Paramètres", "Journal",
     ]);
     expect(html).toContain("data-group");
     expect(html).not.toContain("ADMIN</span>");
@@ -60,12 +63,13 @@ describe("EventShell", () => {
 
   it("PRINTER : Notifications et Badges seulement, pas de groupe Administration", () => {
     const html = render("PRINTER");
-    expect(labels(html)).toEqual(["Notifications", "Badges", "Documentation"]);
+    expect(labels(html)).toEqual(["Notifications", "Badges"]);
+    expect(labels(html)).not.toContain("Documentation");
     expect(html).not.toContain("data-group");
   });
 
   it("VIEWER : tableau de bord, notifications, vue d'ensemble", () => {
-    expect(labels(render("VIEWER"))).toEqual(["Tableau de bord", "Notifications", "Vue d&#x27;ensemble", "Documentation"]);
+    expect(labels(render("VIEWER"))).toEqual(["Tableau de bord", "Notifications", "Vue d&#x27;ensemble"]);
   });
 
   it("compteur sur Impression", () => {
@@ -73,7 +77,14 @@ describe("EventShell", () => {
     expect(render("ADMIN")).not.toContain("<b>");
   });
 
-  it("bandeau Mode staff seulement en mode staff", () => {
+  it("bandeau de maintenance au-dessus du bandeau Mode staff", () => {
+const html = render("ADMIN", { isStaffMode: true });
+expect(html.indexOf("maintenance-banner")).toBeGreaterThan(-1);
+expect(html.indexOf("maintenance-banner")).toBeLessThan(html.indexOf("Mode staff"));
+expect(render("ADMIN")).toContain("maintenance-banner");
+});
+
+it("bandeau Mode staff seulement en mode staff", () => {
     expect(render("ADMIN", { isStaffMode: true })).toContain("Mode staff");
     expect(render("ADMIN")).not.toContain("Mode staff");
   });

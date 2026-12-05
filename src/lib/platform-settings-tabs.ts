@@ -10,6 +10,7 @@ export const PLATFORM_SETTINGS_TABS = [
   { value: "reasons", label: "Motifs de rejet", permission: "rejection_reasons.read" },
   { value: "badge", label: "Badge", permission: "settings.badge_template.update" },
   { value: "onsite-print", label: "Impression sur place", permission: "settings.onsite_print.update" },
+  { value: "maintenance", label: "Maintenance", permission: "settings.maintenance.update" },
 ] as const satisfies readonly { value: string; label: string; permission: Permission }[];
 
 export type PlatformSettingsTab = (typeof PLATFORM_SETTINGS_TABS)[number]["value"];

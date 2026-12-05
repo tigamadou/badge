@@ -19,11 +19,19 @@ describe("visibleSettingsTabs", () => {
     }
   });
 
-  it("montre tous les onglets au Staff admin et au Super admin, Impression sur place en dernier", () => {
+  it("montre tous les onglets au Staff admin (Impression sur place en dernier) et au Super admin (Maintenance en dernier)", () => {
     for (const perms of [AD, SA]) {
-      const tabs = visibleSettingsTabs(perms);
-      expect(tabs.map((t) => t.value)).toContain("badge");
-      expect(tabs[tabs.length - 1].value).toBe("onsite-print");
+      expect(visibleSettingsTabs(perms).map((t) => t.value)).toContain("badge");
+    }
+    const ad = visibleSettingsTabs(AD);
+    expect(ad[ad.length - 1].value).toBe("onsite-print");
+    const sa = visibleSettingsTabs(SA);
+    expect(sa[sa.length - 1].value).toBe("maintenance");
+  });
+
+  it("réserve Maintenance au Super admin", () => {
+    for (const perms of [AD, SU, OB]) {
+      expect(visibleSettingsTabs(perms).map((t) => t.value)).not.toContain("maintenance");
     }
   });
 
@@ -51,6 +59,8 @@ describe("resolveSettingsTab", () => {
     expect(resolveSettingsTab("badge", OB)).toBe("email");
     expect(resolveSettingsTab("onsite-print", OB)).toBe("email");
     expect(resolveSettingsTab("onsite-print", AD)).toBe("onsite-print");
+    expect(resolveSettingsTab("maintenance", AD)).toBe("email");
+    expect(resolveSettingsTab("maintenance", SA)).toBe("maintenance");
   });
 
   it("renvoie null sans aucun onglet visible", () => {

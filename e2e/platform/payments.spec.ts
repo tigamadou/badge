@@ -57,7 +57,7 @@ test.describe("Platform — Paiements", () => {
     await page.goto("/platform/payments");
     await page.getByLabel("Référence FedaPay").fill(payment.fedapayReference!);
     await page.getByRole("button", { name: "Filtrer" }).click();
-    await page.getByRole("link", { name: "Voir" }).first().click();
+    await page.getByRole("link", { name: "Voir", exact: true }).first().click();
     await expect(page).toHaveURL(new RegExp(`/platform/payments/${payment.id}$`));
     await expect(page.getByText(payment.fedapayReference!)).toBeVisible();
     await expect(page.getByText("E2E Org ppay-detail").first()).toBeVisible();

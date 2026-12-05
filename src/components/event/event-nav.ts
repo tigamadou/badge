@@ -25,7 +25,6 @@ export const EVENT_NAV: readonly EventNavSpec[] = [
   { suffix: "/categories", label: "Catégories", icon: "tags", anyOf: ["event.read.detailed"] },
   { suffix: "/scan", label: "Scanner", icon: "scan-line", anyOf: ["scan.check-in"] },
   { suffix: "/members", label: "Membres", icon: "users", anyOf: ["event.members.manage"] },
-  { suffix: "/docs", label: "Documentation", icon: "file", anyOf: [] },
   { suffix: "/settings", label: "Paramètres", icon: "settings", anyOf: ["event.settings.update"], group: "Administration" },
   { suffix: "/activity", label: "Journal", icon: "scroll-text", anyOf: ["event.activity.read", "scan.history.read"], group: "Administration" },
 ];

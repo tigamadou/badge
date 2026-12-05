@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { withOrgAuth } from "@/lib/with-org-auth";
 import { prisma } from "@/lib/prisma";
-import { uploadFile, isAllowedMime, MAX_UPLOAD_BYTES } from "@/lib/storage";
+import { uploadFile, MAX_UPLOAD_BYTES } from "@/lib/storage";
+import { resolveUploadMime } from "@/lib/upload-sniff";
 import {
   EVENT_IMAGE_SELECT,
   getEventImageRequirements,
@@ -35,10 +36,6 @@ export const POST = withOrgAuth("org.upload", async (req, { orgId }) => {
   if (!(file instanceof Blob)) {
     return NextResponse.json({ error: "Fichier manquant", code: "NO_FILE" }, { status: 400 });
   }
-  const mime = file.type;
-  if (!isAllowedMime(mime, "photo")) {
-    return NextResponse.json({ error: "Type interdit", code: "BAD_TYPE" }, { status: 415 });
-  }
   if (file.size > MAX_UPLOAD_BYTES) {
     return NextResponse.json(
       { error: "Fichier trop volumineux (5 Mo max)", code: "TOO_LARGE" },
@@ -46,6 +43,11 @@ export const POST = withOrgAuth("org.upload", async (req, { orgId }) => {
     );
   }
   const buffer = Buffer.from(await file.arrayBuffer());
+  // Le type stocke est celui des octets de tete, jamais celui annonce par le client.
+  const mime = resolveUploadMime(buffer, file.type, "photo");
+  if (!mime) {
+    return NextResponse.json({ error: "Type interdit", code: "BAD_TYPE" }, { status: 415 });
+  }
 
   let dimensions: { width: number; height: number } | null = null;
   if (purpose !== null) {
@@ -63,7 +65,7 @@ export const POST = withOrgAuth("org.upload", async (req, { orgId }) => {
     dimensions = purpose === "original" ? null : { width: verdict.width, height: verdict.height };
   }
 
-  // mime est deja restreint aux cles de EXT par isAllowedMime ci-dessus.
+  // mime est restreint aux cles de EXT par resolveUploadMime.
   const storageKey = `orgs/${orgId}/images/${randomUUID()}${EXT[mime]}`;
   await uploadFile(storageKey, buffer, mime);
   return NextResponse.json(dimensions ? { storageKey, ...dimensions } : { storageKey });

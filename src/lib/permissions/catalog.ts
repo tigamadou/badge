@@ -18,6 +18,8 @@ export type PermissionDomain =
   | "badge_templates"
   | "email_jobs"
   | "activity"
+  | "backups"
+  | "site_pages"
   | "print_requests"
   | "print_catalog"
   | "print_layouts"
@@ -80,6 +82,11 @@ export const PERMISSION_CATALOG = [
   { key: "email_jobs.read", scope: "PLATFORM", domain: "email_jobs", label: "Consulter les envois d'e-mails", description: "Consulter les envois d'e-mails." },
   { key: "email_jobs.manage", scope: "PLATFORM", domain: "email_jobs", label: "Gérer les envois d'e-mails", description: "Annuler ou relancer un envoi." },
   { key: "activity.read", scope: "PLATFORM", domain: "activity", label: "Consulter le journal plateforme", description: "Consulter le journal plateforme." },
+  { key: "backups.read", scope: "PLATFORM", domain: "backups", label: "Consulter les sauvegardes", description: "Voir les réglages du serveur de sauvegarde (sans secret) et la liste des sauvegardes." },
+  { key: "backups.manage", scope: "PLATFORM", domain: "backups", label: "Gérer les sauvegardes", description: "Régler, tester, lancer, télécharger et supprimer les sauvegardes." },
+  { key: "site_pages.read", scope: "PLATFORM", domain: "site_pages", label: "Consulter les pages publiques", description: "Voir les pages publiques et leurs métadonnées." },
+  { key: "site_pages.update", scope: "PLATFORM", domain: "site_pages", label: "Modifier les pages publiques", description: "Modifier titre, description, image de partage et indexation des pages publiques." },
+  { key: "settings.maintenance.update", scope: "PLATFORM", domain: "settings", label: "Activer le mode maintenance", description: "Activer ou désactiver le mode maintenance et son message." },
   { key: "print.requests.read", scope: "PLATFORM", domain: "print_requests", label: "Consulter les commandes d'impression", description: "Consulter les commandes d'impression." },
   { key: "print.requests.messages.send", scope: "PLATFORM", domain: "print_requests", label: "Écrire dans le fil d'une commande", description: "Écrire dans le fil de messages d'une commande, joindre un fichier (la lecture du fil relève de print.requests.read)." },
   { key: "print.requests.reject", scope: "PLATFORM", domain: "print_requests", label: "Rejeter une commande", description: "Rejeter une commande." },

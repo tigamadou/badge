@@ -25,6 +25,7 @@ test.describe("Event — Menu et gardes par permission", () => {
     await expect(nav(page, "Badges").first()).toBeVisible();
     await expect(nav(page, "Inscriptions")).toHaveCount(0);
     await expect(nav(page, "Paramètres")).toHaveCount(0);
+    await expect(nav(page, "Documentation")).toHaveCount(0);
   });
 
   test("VIEWER : Vue d'ensemble sans Inscriptions ni « Dernières inscriptions »", async ({ page }) => {

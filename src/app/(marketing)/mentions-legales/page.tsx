@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/marketing/LegalLayout";
+import { buildSitePageMetadata } from "@/lib/site-pages/metadata";
 
-export const metadata: Metadata = {
-  title: "Badge — Mentions légales",
-  description: "Mentions légales de la plateforme Badge.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSitePageMetadata("legal-notice");
+}
 
 export default function MentionsLegalesPage() {
   return (

@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { getToken, type JWT } from "next-auth/jwt";
+import {
+  MAINTENANCE_RETRY_AFTER_SECONDS,
+  createMaintenanceStateReader,
+  fetchMaintenanceStateOverHttp,
+  internalBaseUrl,
+  isApiPath,
+  isMaintenanceExempt,
+} from "@/lib/maintenance-mode";
 
 const PROTECTED_PREFIXES = ["/org", "/event", "/platform", "/profile"];
 const STAFF_ONLY_PREFIXES = ["/platform"];
@@ -11,14 +19,44 @@ function pathStartsWithAny(pathname: string, prefixes: string[]): boolean {
   return prefixes.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
+// Runtime edge : pas de Prisma ici. L'etat de maintenance vient d'une route interne (adresse
+// locale du serveur), mis en cache 10 s dans la memoire du processus. Etat illisible : site ouvert.
+const readMaintenance = createMaintenanceStateReader({
+  fetchState: () => fetchMaintenanceStateOverHttp(internalBaseUrl({ INTERNAL_APP_URL: process.env.INTERNAL_APP_URL, PORT: process.env.PORT })),
+});
+
+function closedResponse(req: NextRequest, pathname: string): NextResponse {
+  const headers = {
+    "Retry-After": String(MAINTENANCE_RETRY_AFTER_SECONDS),
+    "Cache-Control": "no-store",
+  };
+  if (isApiPath(pathname)) {
+    return new NextResponse(JSON.stringify({ error: "MAINTENANCE" }), {
+      status: 503,
+      headers: { ...headers, "content-type": "application/json" },
+    });
+  }
+  return NextResponse.rewrite(new URL("/maintenance", req.url), { status: 503, headers });
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  let token: JWT | null | undefined;
+  if (!isMaintenanceExempt(pathname)) {
+    const state = await readMaintenance();
+    if (state.enabled) {
+      token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+      if (!token?.isStaff) return closedResponse(req, pathname);
+    }
+  }
 
   const isProtectedPage = pathStartsWithAny(pathname, PROTECTED_PREFIXES);
   const isProtectedApi = pathStartsWithAny(pathname, API_PROTECTED_PREFIXES);
   if (!isProtectedPage && !isProtectedApi) return NextResponse.next();
 
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+  // Jeton deja lu quand la maintenance est active : on ne le dechiffre pas deux fois.
+  token ??= await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
 
   if (!token) {
     if (isProtectedApi) {
@@ -55,14 +93,7 @@ export async function middleware(req: NextRequest) {
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
+// Matcher large : les exceptions fines vivent dans isMaintenanceExempt (testable).
 export const config = {
-  matcher: [
-    "/org/:path*",
-    "/event/:path*",
-    "/platform/:path*",
-    "/profile/:path*",
-    "/api/org/:path*",
-    "/api/platform/:path*",
-    "/api/profile/:path*",
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

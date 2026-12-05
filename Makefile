@@ -5,7 +5,7 @@
         prod-db-reset  prod-db-push \
         preprod preprod-down preprod-build preprod-logs preprod-db-push \
         preprod-db-reset preprod-reload-demo \
-        backup-prod rollback-prod migrate-uploads-clear smoke-tests smoke-tests-preprod \
+        backup-prod rollback-prod restore-backup migrate-uploads-clear smoke-tests smoke-tests-preprod \
         test test-db test-unit test-coverage test-all ci test-e2e test-e2e-ui lint docs-check docs-stamp typecheck build logs \
         db-migrate shadow-db migration adaptateur-mysql-check db-push db-seed db-studio db-generate db-reset migrate-roles \
         validate-badge-templates migrate-badge-template-refs migrate-installed-templates migrate-installed-templates-preprod migrate-installed-templates-prod \
@@ -415,6 +415,22 @@ rollback-prod:
 	docker exec badge-app sh -c 'rm -rf /app/uploads/* /app/uploads/.[!.]* 2>/dev/null; true'
 	docker run --rm -v badge_uploads_data:/data -v $(PWD)/$(UPLOADS):/backup.tar.gz alpine sh -c 'tar -xzf /backup.tar.gz -C /data'
 	@echo "Rollback termine. Verifier l'application."
+
+# Restauration LOCALE d'une archive de sauvegarde (base du conteneur dev + objets du bucket local).
+# Destructive : ecrase les tables et les objets de meme cle. Aucune variable de serveur, aucun ssh.
+# Usage: make restore-backup FILE=backups/badge-XXXX.tar
+restore-backup:
+	@if [ -z "$(FILE)" ]; then \
+	  echo "Usage : make restore-backup FILE=<archive.tar>"; \
+	  exit 1; \
+	fi
+	@if [ ! -f "$(FILE)" ]; then \
+	  echo "Fichier introuvable : $(FILE)"; \
+	  exit 1; \
+	fi
+	@echo "WARNING: la restauration va ECRASER la base du conteneur dev ($(DB_NAME)) et les objets de meme cle du bucket local."
+	@read -p "Taper 'restaurer' pour confirmer : " confirm && [ "$$confirm" = "restaurer" ] || (echo "Annule." && exit 1)
+	$(DEV_COMPOSE) exec app yarn tsx scripts/backups/restore.ts $(FILE)
 
 # ============================================================
 #  Commandes dans le conteneur dev

@@ -3,12 +3,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("@/components/layout/AppShell", () => ({
   AppShell: ({
+    banner,
     sidebarHeader,
     sidebar,
     sidebarFooter,
     header,
     children,
   }: {
+    banner?: React.ReactNode;
     sidebarHeader: React.ReactNode;
     sidebar: React.ReactNode;
     sidebarFooter: React.ReactNode;
@@ -16,6 +18,7 @@ vi.mock("@/components/layout/AppShell", () => ({
     children: React.ReactNode;
   }) => (
     <div>
+      {banner}
       {sidebarHeader}
       {sidebar}
       {sidebarFooter}
@@ -40,6 +43,9 @@ vi.mock("@/components/admin/SidebarNav", () => ({
 vi.mock("@/components/auth/LogoutButton", () => ({
   LogoutButton: ({ className }: { className?: string }) => <i data-c={className} />,
 }));
+vi.mock("@/components/maintenance/MaintenanceBanner", () => ({
+  MaintenanceBanner: () => <div data-testid="maintenance-banner" />,
+}));
 vi.mock("@/components/layout/UserAvatar", () => ({ UserAvatar: () => null }));
 vi.mock("@/components/notifications/NotificationBell", () => ({ NotificationBell: () => null }));
 
@@ -61,13 +67,53 @@ function hrefs(html: string) {
   return [...html.matchAll(/<a href="([^"]+)">/g)].map((m) => m[1]);
 }
 
+describe("StaffShell : bandeau de maintenance", () => {
+  it("le bandeau est transmis à l'emplacement banner", () => {
+    expect(shell("SUPER_ADMIN")).toContain('data-testid="maintenance-banner"');
+  });
+});
+
+describe("StaffShell : sauvegardes et pages", () => {
+  it("SUPER_ADMIN voit Sauvegardes et Pages entre Paramètres et Journal, jamais de Documentation", () => {
+    const list = hrefs(shell("SUPER_ADMIN"));
+    expect(list).toContain("/platform/backups");
+    expect(list).toContain("/platform/pages");
+    expect(list.indexOf("/platform/backups")).toBeGreaterThan(list.indexOf("/platform/settings"));
+    expect(list.indexOf("/platform/pages")).toBeGreaterThan(list.indexOf("/platform/backups"));
+    expect(list.indexOf("/platform/pages")).toBeLessThan(list.indexOf("/platform/activity"));
+    expect(list).not.toContain("/platform/docs");
+  });
+
+  it("aucun autre rôle système ne les voit", () => {
+    for (const role of ["STAFF_ADMIN", "STAFF_SUPPORT", "STAFF_PRINTER", "STAFF_OBSERVER"] as const) {
+      const list = hrefs(shell(role));
+      expect(list).not.toContain("/platform/backups");
+      expect(list).not.toContain("/platform/pages");
+      expect(list).not.toContain("/platform/docs");
+    }
+  });
+
+  it("backups.read seule suffit à faire apparaître le groupe Plateforme avec Sauvegardes", () => {
+    const html = renderToStaticMarkup(
+      <StaffShell
+        user={{ name: "S", email: "s@x.test", roleName: "X" }}
+        permissions={new Set<Permission>(["platform.access", "backups.read"])}
+        pendingPrintRequests={0}
+      >
+        x
+      </StaffShell>,
+    );
+    expect(hrefs(html)).toContain("/platform/backups");
+    expect(hrefs(html)).not.toContain("/platform/settings");
+  });
+});
+
 describe("StaffShell : menu filtré par permission", () => {
-  it("l'Imprimeur voit le tableau de bord, les notifications, la documentation et Impression, rien d'autre", () => {
+  it("l'Imprimeur voit le tableau de bord, les notifications et Impression, rien d'autre", () => {
     const html = shell("STAFF_PRINTER");
     expect(hrefs(html)).toEqual([
       "/platform",
       "/platform/notifications",
-      "/platform/docs",
       "/platform/print/orders",
       "/platform/print/sheets",
       "/platform/print/layouts",
@@ -166,5 +212,15 @@ describe("StaffShell : palette claire", () => {
 
   it("la déconnexion reçoit la classe de lien du menu", () => {
     expect(html).toContain(`data-c="w-full ${SIDEBAR_LINK}"`);
+  });
+});
+
+describe("buildStaffNav : préchargement", () => {
+  it("Sauvegardes et Pages ne sont pas préchargées tant que leurs pages n'existent pas", () => {
+    const nav = buildStaffNav(systemRolePermissions("SUPER_ADMIN"), 0);
+    for (const href of ["/platform/backups", "/platform/pages"]) {
+      const entry = nav.find((e) => "href" in e && e.href === href);
+      expect(entry && "prefetch" in entry ? entry.prefetch : undefined).toBe(false);
+    }
   });
 });

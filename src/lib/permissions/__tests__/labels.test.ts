@@ -10,6 +10,14 @@ describe("DOMAIN_LABELS", () => {
   });
 });
 
+describe("domaines de la mission sauvegardes-site-public", () => {
+  it("libelle les domaines backups et site_pages", () => {
+    expect(DOMAIN_LABELS.backups).toBe("Sauvegardes");
+    expect(DOMAIN_LABELS.site_pages).toBe("Pages publiques");
+    expect(domainOf("settings.maintenance.update")).toBe("settings");
+  });
+});
+
 describe("domainOf", () => {
   it("renvoie le domaine de la permission", () => {
     expect(domainOf("print.requests.read")).toBe("print_requests");

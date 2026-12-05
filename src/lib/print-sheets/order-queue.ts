@@ -86,3 +86,13 @@ export async function listOrdersWithSheet(): Promise<OrderQueueRow[]> {
 export function countOrdersToGenerate(): Promise<number> {
   return prisma.printRequest.count({ where: toGenerateWhere });
 }
+
+// Lecture légère de la file « À traiter » (génération groupée) : mêmes commandes et même ordre que
+// `listOrdersToGenerate`, sans calcul de ligne.
+export function listOrderRefsToGenerate(): Promise<{ id: string; reference: string; eventId: string }[]> {
+  return prisma.printRequest.findMany({
+    where: toGenerateWhere,
+    orderBy: [{ paidAt: "asc" }, { id: "asc" }],
+    select: { id: true, reference: true, eventId: true },
+  });
+}

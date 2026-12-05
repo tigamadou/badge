@@ -3,9 +3,10 @@
 # `.env` (non versionne) est celui du depot principal (AGENT_ENV_FILE, adaptateur envfile) ; `environment` l'emporte.
 # Les variables DB_NAME, AGENT_PORT et AGENT_LOT viennent de `.agent.env` (adaptateurs mysql et port).
 # Seuls app, worker et agent-mailpit tournent pour l'agent ; MySQL, RustFS et le
-# renderer sont ceux de la stack principale, qui doit etre demarree :
+# renderer et ftp sont ceux de la stack principale, qui doit etre demarree :
 # - MySQL et RustFS par leurs ports publies sur l'hote (host.docker.internal) ;
 # - le renderer par le reseau interne `badge_rendu` de la stack principale.
+# - le FTP de test par le reseau interne `badge_sauvegardes` (un dossier distant par agent : /badge-<lot>).
 # L'agent ne rejoint PAS le reseau par defaut de la stack principale : le Caddy
 # principal y resout `app` et pourrait tomber sur l'app de l'agent.
 services:
@@ -48,7 +49,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      DATABASE_URL: mysql://root:password@host.docker.internal:33060/${DB_NAME}
+      # mysqldump du worker : le MySQL partage presente un certificat auto-signe.
+      DATABASE_URL: mysql://root:password@host.docker.internal:33060/${DB_NAME}?sslaccept=accept_invalid_certs
       S3_ENDPOINT: http://host.docker.internal:9000
       S3_BUCKET: badge-${AGENT_LOT}
       PLATFORM_SMTP_HOST: agent-mailpit
@@ -64,6 +66,7 @@ services:
   mysql: { profiles: ["manual"] }
   rustfs: { profiles: ["manual"] }
   renderer: { profiles: ["manual"] }
+  ftp: { profiles: ["manual"] }
   mailpit: { profiles: ["manual"] }
   phpmyadmin: { profiles: ["manual"] }
   caddy: { profiles: ["manual"] }
@@ -72,3 +75,7 @@ networks:
   rendu:
     external: true
     name: badge_rendu
+  # Reseau interne de la stack principale (FTP de test) ; comme `rendu`, sans le reseau par defaut.
+  sauvegardes:
+    external: true
+    name: badge_sauvegardes
