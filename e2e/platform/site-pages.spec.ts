@@ -27,6 +27,16 @@ async function expectUsable(page: Page, locator: ReturnType<Page["locator"]>, wi
   expect(box!.x + box!.width).toBeLessThanOrEqual(width);
 }
 
+// Le formulaire est un composant client : tant qu'il n'est pas hydraté, une saisie, un téléversement ou un
+// clic sont perdus (React réinitialise le champ, le gestionnaire n'existe pas encore). React pose `__reactProps$`
+// sur l'élément à l'hydratation : on attend ce signal avant toute interaction.
+async function waitFormHydrated(page: Page) {
+  await page.waitForFunction(() => {
+    const el = document.getElementById("site-page-title");
+    return !!el && Object.keys(el).some((k) => k.startsWith("__reactProps$"));
+  });
+}
+
 const DEFAULT_TITLE = "Badge — À propos";
 
 test.describe("Platform — Pages publiques (SEO)", () => {
@@ -50,6 +60,7 @@ test.describe("Platform — Pages publiques (SEO)", () => {
     // (b) titre et description
     await page.getByRole("link", { name: "Modifier À propos" }).first().click();
     await expect(page).toHaveURL(/\/platform\/pages\/about$/);
+    await waitFormHydrated(page);
     await page.getByLabel("Titre", { exact: true }).fill("Qui sommes-nous e2e");
     await page.getByLabel("Description", { exact: true }).fill("Description e2e de la page.");
     await expect(page.getByLabel("Aperçu dans les résultats de recherche")).toContainText("Qui sommes-nous e2e");
@@ -68,6 +79,7 @@ test.describe("Platform — Pages publiques (SEO)", () => {
 
     // (c) image de partage
     await page.goto("/platform/pages/about");
+    await waitFormHydrated(page);
     await page.getByLabel("Choisir une image de partage").setInputFiles({ name: "partage.jpg", mimeType: "image/jpeg", buffer: JPEG });
     await expect(page.getByText("Image de partage enregistrée.")).toBeVisible();
     await page.goto("/a-propos");
@@ -78,6 +90,7 @@ test.describe("Platform — Pages publiques (SEO)", () => {
 
     // (d) case « Ne pas indexer »
     await page.goto("/platform/pages/about");
+    await waitFormHydrated(page);
     await page.getByRole("switch", { name: "Ne pas indexer cette page" }).click();
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("Page enregistrée.")).toBeVisible();
