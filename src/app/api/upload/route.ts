@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import {
-  isAllowedMime,
   assertWithinSizeLimit,
   uploadFile,
   eventPhotoKey,
@@ -12,6 +11,7 @@ import {
 } from "@/lib/storage";
 import { checkIdPhotoBuffer } from "@/lib/event-image-compliance";
 import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
+import { resolveUploadMime } from "@/lib/upload-sniff";
 
 export const runtime = "nodejs";
 
@@ -58,15 +58,16 @@ export async function POST(req: Request) {
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Fichier manquant", code: "NO_FILE" }, { status: 400 });
   }
-  const mime = file.type || "application/octet-stream";
-  if (!isAllowedMime(mime, kind)) {
-    return NextResponse.json({ error: "Type interdit", code: "BAD_TYPE" }, { status: 415 });
-  }
   if (file.size > MAX_UPLOAD_BYTES) {
     return NextResponse.json({ error: "Fichier trop volumineux (5 Mo max)", code: "TOO_LARGE" }, { status: 413 });
   }
   const buffer = Buffer.from(await file.arrayBuffer());
   assertWithinSizeLimit(buffer.length);
+  // Le type stocké est celui des octets de tête, jamais celui annoncé par le client.
+  const mime = resolveUploadMime(buffer, file.type, kind);
+  if (!mime) {
+    return NextResponse.json({ error: "Type interdit", code: "BAD_TYPE" }, { status: 415 });
+  }
 
   if (kind === "photo") {
     const rejected = checkIdPhotoBuffer(buffer, mime);

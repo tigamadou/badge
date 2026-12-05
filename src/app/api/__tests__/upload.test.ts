@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import { makePng } from "@/test/factories-2a";
+import { sampleBytes } from "@/test/upload-bytes";
 import { POST } from "@/app/api/upload/route";
 import { resetRateLimitForTests } from "@/lib/rate-limit";
 
@@ -86,16 +87,27 @@ describe("POST /api/upload", () => {
 
   it("accepts PDF for document kind", async () => {
     const ev = await setupOpenEvent("u4");
-    const req = makeReq(ev.slug, "document", { name: "d.pdf", type: "application/pdf", bytes: Buffer.from("%PDF") });
+    const req = makeReq(ev.slug, "document", { name: "d.pdf", type: "application/pdf", bytes: sampleBytes("application/pdf") });
     const res = await POST(req as unknown as Request);
     expect(res.status).toBe(200);
   });
 
   it("rejects PDF when kind=photo", async () => {
     const ev = await setupOpenEvent("u5");
-    const req = makeReq(ev.slug, "photo", { name: "d.pdf", type: "application/pdf", bytes: Buffer.from("%PDF") });
+    const req = makeReq(ev.slug, "photo", { name: "d.pdf", type: "application/pdf", bytes: sampleBytes("application/pdf") });
     const res = await POST(req as unknown as Request);
     expect(res.status).toBe(415);
+  });
+
+  it("refuse du HTML annoncé image/png et un type annoncé différent du type réel", async () => {
+    const ev = await setupOpenEvent("u-sniff");
+    const html = { name: "p.png", type: "image/png", bytes: Buffer.from("<html><script>1</script></html>") };
+    const r1 = await POST(makeReq(ev.slug, "photo", html) as unknown as Request);
+    expect(r1.status).toBe(415);
+    const wrong = { name: "p.jpg", type: "image/jpeg", bytes: makePng(420, 540) };
+    const r2 = await POST(makeReq(ev.slug, "photo", wrong) as unknown as Request);
+    expect(r2.status).toBe(415);
+    expect((await r2.json()).code).toBe("BAD_TYPE");
   });
 
   it("returns 400 BAD_CONTEXT when the context query param is missing", async () => {
@@ -219,7 +231,7 @@ describe("POST /api/upload", () => {
     expect((await send(png(428, 540))).status).toBe(200);
     expect((await send(png(429, 540))).status).toBe(422);
 
-    const text = await send({ name: "p.png", type: "image/png", bytes: Buffer.from("texte") });
+    const text = await send({ name: "p.png", type: "image/png", bytes: sampleBytes("image/png") });
     expect(text.status).toBe(400);
     expect((await text.json()).code).toBe("INVALID_IMAGE");
   });
