@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { cleanupE2ETestData, createTestStaff, disconnectDb } from "../helpers/db";
 import { expectLastActivity } from "../helpers/audit";
 import { loginAndEnter } from "../helpers/nav";
@@ -9,6 +9,23 @@ const JPEG = Buffer.from(
   "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==",
   "base64",
 );
+
+// Pas de défilement horizontal de la page.
+async function expectNoHorizontalScroll(page: Page) {
+  const ok = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  expect(ok).toBe(true);
+}
+
+// Le contrôle est visible, actif (sauf `enabled = false`) et tient dans la largeur de la fenêtre.
+async function expectUsable(page: Page, locator: ReturnType<Page["locator"]>, width: number, enabled = true) {
+  await locator.scrollIntoViewIfNeeded();
+  await expect(locator).toBeVisible();
+  if (enabled) await expect(locator).toBeEnabled();
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+}
 
 const DEFAULT_TITLE = "Badge — À propos";
 
@@ -96,5 +113,34 @@ test.describe("Platform — Pages publiques (SEO)", () => {
     await expect(page.locator("#app-shell-nav").getByRole("link", { name: "Pages", exact: true })).toHaveCount(0);
     await page.goto("/platform/pages");
     await expect(page).toHaveURL(/\/platform$/);
+  });
+
+  test("pages publiques : pas de débordement à 360, 1024 et 1280 px, contrôles utilisables", async ({ page }, testInfo) => {
+    const staff = await createTestStaff({ role: "SUPER_ADMIN", scope: "site-pages-viewports" });
+    await loginAndEnter(page, staff, { kind: "platform" });
+
+    for (const width of [360, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+
+      await page.goto("/platform/pages");
+      await expect(page.getByRole("heading", { name: "Pages publiques" })).toBeVisible();
+      // Tableau dès 1280 px (xl), cartes en dessous : huit pages dans les deux cas.
+      if (width >= 1280) await expect(page.getByRole("row")).toHaveCount(9);
+      await expect(page.getByRole("link", { name: /^Modifier/ })).toHaveCount(8);
+      await expectNoHorizontalScroll(page);
+      await expectUsable(page, page.getByRole("link", { name: "Modifier À propos" }).first(), width);
+      await testInfo.attach(`liste-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+
+      await page.getByRole("link", { name: "Modifier À propos" }).first().click();
+      await expect(page).toHaveURL(/\/platform\/pages\/about$/);
+      await expectNoHorizontalScroll(page);
+      await expectUsable(page, page.getByLabel("Titre", { exact: true }), width);
+      await expectUsable(page, page.getByLabel("Description", { exact: true }), width);
+      await expectUsable(page, page.getByRole("switch", { name: "Ne pas indexer cette page" }), width);
+      await expectUsable(page, page.getByRole("button", { name: "Enregistrer" }), width, false); // inactif tant que rien n'est modifié
+      await expectUsable(page, page.getByRole("button", { name: "Rétablir les valeurs par défaut" }), width);
+      await expectNoHorizontalScroll(page);
+      await testInfo.attach(`about-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    }
   });
 });
