@@ -25,8 +25,8 @@ sources:
   - src/components/ui/TabLinks.tsx
   - src/components/ui/TableFrame.tsx
   - src/components/ui/TemplatePreview.tsx
-sourceHash: sha256:b6a4f97199074333f22533f5f3c4e8f5de872f9309e0f1b23c49dde349eeea32
-updatedAt: 2026-12-04
+sourceHash: sha256:8c3897e7daa35b9118c9cbfcf395beba064af3c500b719a8687beb0edcfd9d13
+updatedAt: 2026-12-05
 ---
 
 ## À quoi sert cet écran
