@@ -40,6 +40,8 @@
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/montserrat": "^5.3.0",
     "@playwright/test": "^1.60.0",
     "@tailwindcss/postcss": "^4.1.4",
     "@types/bcryptjs": "^2.4.6",
