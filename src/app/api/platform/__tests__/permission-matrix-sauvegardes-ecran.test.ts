@@ -11,6 +11,14 @@ const ROWS: Row[] = [
     permission: "backups.read",
     allowed: GROUPS.SA,
   },
+  {
+    // Sans reglages FTP en base de test : 422, la garde est franchie.
+    route: "/api/platform/backups",
+    method: "POST",
+    load: () => import("@/app/api/platform/backups/route"),
+    permission: "backups.manage",
+    allowed: GROUPS.SA,
+  },
 ];
 
 runMatrix(ROWS);
