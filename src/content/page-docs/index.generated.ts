@@ -757,7 +757,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Paramètres de la plateforme",
     "audience": "staff",
     "access": "platform.access",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-05"
   },
   {
     "id": "platform/settings/badge",

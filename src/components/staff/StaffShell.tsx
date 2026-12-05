@@ -3,6 +3,7 @@ import { hasAnySettingsTab } from "@/lib/platform-settings-tabs";
 import type { Permission } from "@/lib/permissions/catalog";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { AppShell } from "@/components/layout/AppShell";
+import { MaintenanceBanner } from "@/components/maintenance/MaintenanceBanner";
 import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { UserAvatar } from "@/components/layout/UserAvatar";
 import { SIDEBAR_BRAND, SIDEBAR_LINK, SIDEBAR_ROLE_LABEL } from "@/components/layout/sidebar-classes";
@@ -63,6 +64,7 @@ export function StaffShell({
 }) {
   return (
     <AppShell
+      banner={<MaintenanceBanner />}
       sidebarHeader={
         <>
           <div className={SIDEBAR_BRAND}>Badge</div>

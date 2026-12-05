@@ -15,6 +15,10 @@ vi.mock("@/components/page-docs/PageDocButton", () => ({
   PageDocButton: () => <i data-testid="doc-button" />,
 }));
 
+vi.mock("@/components/maintenance/MaintenanceBanner", () => ({
+  MaintenanceBanner: () => <div data-testid="maintenance-banner" />,
+}));
+
 import { StaffShell } from "@/components/staff/StaffShell";
 import { systemRolePermissions } from "@/lib/permissions";
 import { OrgShell } from "@/components/admin/OrgShell";
@@ -204,5 +208,40 @@ describe("ancrage de la documentation", () => {
     expect(html).not.toContain('href="/event/e1/docs"');
     expect(html.indexOf('data-testid="doc-button"')).toBeGreaterThan(-1);
     expect(html.indexOf('data-testid="doc-button"')).toBeLessThan(html.indexOf('data-testid="bell"'));
+  });
+});
+
+describe("bandeau de maintenance et lien Voir le site", () => {
+  const staff = () => (
+    <StaffShell user={{ ...user, roleName: "Administrateur" }} permissions={systemRolePermissions("STAFF_ADMIN")} pendingPrintRequests={0}>
+      x
+    </StaffShell>
+  );
+  const orgShell = () => (
+    <OrgShell org={org} user={{ ...user, isStaff: false }} orgs={[org]} permissions={[...systemRolePermissions("OWNER")]}>
+      x
+    </OrgShell>
+  );
+  const eventShell = () => (
+    <EventShell
+      org={org}
+      event={event}
+      permissions={[...systemRolePermissions("ADMIN")]}
+      isStaffMode={false}
+      user={user}
+    >
+      x
+    </EventShell>
+  );
+
+  it.each([
+    ["StaffShell", staff],
+    ["OrgShell", orgShell],
+    ["EventShell", eventShell],
+  ])("%s : bandeau au-dessus de l'en-tête, Voir le site conservé", (_n, make) => {
+    const html = renderToStaticMarkup(make());
+    expect(html).toContain('data-testid="maintenance-banner"');
+    expect(html).toContain('aria-label="Voir le site"');
+    expect(html.indexOf("maintenance-banner")).toBeLessThan(html.indexOf('aria-label="Voir le site"'));
   });
 });
