@@ -56,15 +56,15 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 2
+Statut : ⬜ à faire · Prochaine tâche : 4
 
 - [x] **Tâche 1** Lecture des contrats, `listBackups` et route de liste · `feature/sauvegardes-site-public-sauvegardes-ecran`
   - [x] Vérifier les contrats amont (schéma, `requestBackup`, `deleteBackup`, `connectBackupFtp`, page existante)
   - [x] `src/lib/backups/list.ts` + test, route `GET /api/platform/backups` + test, ligne de matrice
-- [ ] **Tâche 2** Création manuelle (`POST /api/platform/backups`)
-  - [ ] Tests (201, 409, 422, audit) puis route
-- [ ] **Tâche 3** Téléchargement en flux (`GET /api/platform/backups/[backupId]/download`)
-  - [ ] Tests (flux non chargé en mémoire, en-têtes, 404/409/410/502, fermeture FTP, audit) puis route
+- [x] **Tâche 2** Création manuelle (`POST /api/platform/backups`)
+  - [x] Tests (201, 409, 422, audit) puis route
+- [x] **Tâche 3** Téléchargement en flux (`GET /api/platform/backups/[backupId]/download`)
+  - [x] Tests (flux non chargé en mémoire, en-têtes, 404/409/410/502, fermeture FTP, audit) puis route
 - [ ] **Tâche 4** Suppression (`DELETE /api/platform/backups/[backupId]`)
   - [ ] Tests (fichier présent, fichier absent, actif refusé, FTP en panne, audit) puis route
 - [ ] **Tâche 5** Logique pure et présentation du tableau (formats, pastille d'état, décision de polling)

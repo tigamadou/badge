@@ -19,6 +19,15 @@ const ROWS: Row[] = [
     permission: "backups.manage",
     allowed: GROUPS.SA,
   },
+  {
+    // Id inconnu : 404 pour le SUPER_ADMIN, la garde est franchie.
+    route: "/api/platform/backups/inexistant/download",
+    method: "GET",
+    load: () => import("@/app/api/platform/backups/[backupId]/download/route"),
+    params: { backupId: "inexistant" },
+    permission: "backups.manage",
+    allowed: GROUPS.SA,
+  },
 ];
 
 runMatrix(ROWS);
