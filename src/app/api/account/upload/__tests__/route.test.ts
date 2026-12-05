@@ -138,10 +138,14 @@ describe("POST /api/account/upload", () => {
     await withSession({ id: "u-6", email: "u6@v4-account-upload.test", name: "U", isStaff: false });
     const { POST } = await import("@/app/api/account/upload/route");
     const big = Buffer.alloc(5 * 1024 * 1024 + 1);
+    const spy = vi.spyOn(File.prototype, "arrayBuffer");
     const res = await POST(
       makeReq("photo", { name: "big.jpg", type: "image/jpeg", bytes: big }),
     );
+    const read = spy.mock.calls.length;
+    spy.mockRestore();
     expect(res.status).toBe(413);
+    expect(read).toBe(0);
     const json = await res.json();
     expect(json.code).toBe("TOO_LARGE");
   });

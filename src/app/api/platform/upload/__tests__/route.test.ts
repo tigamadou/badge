@@ -109,8 +109,12 @@ describe("POST /api/platform/upload", () => {
   it("print-product : 5 Mo + 1 octet -> 413 TOO_LARGE", async () => {
     await login("STAFF_ADMIN");
     const big = { name: "b.jpg", type: "image/jpeg", bytes: Buffer.alloc(5 * 1024 * 1024 + 1) };
+    const spy = vi.spyOn(File.prototype, "arrayBuffer");
     const res = await post(makeReq("print-product", big));
+    const read = spy.mock.calls.length;
+    spy.mockRestore();
     expect(res.status).toBe(413);
+    expect(read).toBe(0);
     expect((await res.json()).code).toBe("TOO_LARGE");
   });
 

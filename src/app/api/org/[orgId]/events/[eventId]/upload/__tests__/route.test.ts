@@ -16,7 +16,12 @@ vi.mock("@/lib/subscription-access", async () => {
     })),
   };
 });
+vi.mock("@/lib/storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/storage")>();
+  return { ...actual, uploadFile: vi.fn(actual.uploadFile) };
+});
 import { getServerSession } from "next-auth";
+import { uploadFile } from "@/lib/storage";
 
 // v4 Task 5.4 : upload photo/piece d'identite par un ADMIN d'evenement (fonctionne meme
 // event.registrationOpen=false, contrairement a /api/upload). Reserve au role ADMIN.
@@ -152,8 +157,12 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     const { POST } = await import("../route");
     const big = Buffer.alloc(5 * 1024 * 1024 + 1);
     const req = makeReq(org.id, event.id, "photo", { name: "big.jpg", type: "image/jpeg", bytes: big });
+    const spy = vi.spyOn(File.prototype, "arrayBuffer");
     const res = await POST(req, { params: Promise.resolve({ orgId: org.id, eventId: event.id }) });
+    const read = spy.mock.calls.length;
+    spy.mockRestore();
     expect(res.status).toBe(413);
+    expect(read).toBe(0);
     const json = await res.json();
     expect(json.code).toBe("TOO_LARGE");
   });
@@ -166,6 +175,7 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.storageKey).toMatch(new RegExp(`^events/${event.id}/photos/.+\\.png$`));
+    expect(vi.mocked(uploadFile).mock.calls.at(-1)?.[2]).toBe("image/png");
   });
 
   it("accepts a valid PDF for kind=document and returns an events/.../idDocuments storage key", async () => {
@@ -180,6 +190,7 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.storageKey).toMatch(new RegExp(`^events/${event.id}/idDocuments/.+\\.pdf$`));
+    expect(vi.mocked(uploadFile).mock.calls.at(-1)?.[2]).toBe("application/pdf");
   });
 
   it("rejects a PDF when kind=photo", async () => {

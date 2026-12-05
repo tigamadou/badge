@@ -7,6 +7,11 @@ import { makeFramedTemplate, makePng, makeWebpHeader } from "@/test/factories-2a
 import { sampleBytes } from "@/test/upload-bytes";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
+vi.mock("@/lib/storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/storage")>();
+  return { ...actual, uploadFile: vi.fn(actual.uploadFile) };
+});
+import { uploadFile } from "@/lib/storage";
 import { getServerSession } from "next-auth";
 
 function withSession(user: { id: string; email: string; name: string; isStaff: boolean }) {
@@ -117,11 +122,15 @@ describe("POST /api/org/[orgId]/upload", () => {
     const { org } = await seedOrgWithMember("MANAGER");
     const { POST } = await import("@/app/api/org/[orgId]/upload/route");
     const big = Buffer.alloc(5 * 1024 * 1024 + 1);
+    const spy = vi.spyOn(File.prototype, "arrayBuffer");
     const res = await POST(
       makeReq(org.id, { name: "big.jpg", type: "image/jpeg", bytes: big }),
       { params: Promise.resolve({ orgId: org.id }) },
     );
+    const read = spy.mock.calls.length;
+    spy.mockRestore();
     expect(res.status).toBe(413);
+    expect(read).toBe(0);
     const json = await res.json();
     expect(json.code).toBe("TOO_LARGE");
   });
@@ -136,6 +145,7 @@ describe("POST /api/org/[orgId]/upload", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.storageKey).toMatch(new RegExp(`^orgs/${org.id}/images/.+\\.jpg$`));
+    expect(vi.mocked(uploadFile).mock.calls.at(-1)?.[2]).toBe("image/jpeg");
   });
 
   it("accepts PNG and WebP too, with the matching extension (OWNER satisfies MANAGER)", async () => {
@@ -148,6 +158,7 @@ describe("POST /api/org/[orgId]/upload", () => {
     );
     expect(resPng.status).toBe(200);
     expect((await resPng.json()).storageKey).toMatch(/\.png$/);
+    expect(vi.mocked(uploadFile).mock.calls.at(-1)?.[2]).toBe("image/png");
 
     const resWebp = await POST(
       makeReq(org.id, { name: "p.webp", type: "image/webp", bytes: sampleBytes("image/webp") }),
@@ -155,6 +166,7 @@ describe("POST /api/org/[orgId]/upload", () => {
     );
     expect(resWebp.status).toBe(200);
     expect((await resWebp.json()).storageKey).toMatch(/\.webp$/);
+    expect(vi.mocked(uploadFile).mock.calls.at(-1)?.[2]).toBe("image/webp");
   });
 });
 

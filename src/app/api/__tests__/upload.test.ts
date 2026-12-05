@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, beforeAll, afterEach, vi } from "vitest";
 import fs from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
@@ -6,6 +6,12 @@ import { makePng } from "@/test/factories-2a";
 import { sampleBytes } from "@/test/upload-bytes";
 import { POST } from "@/app/api/upload/route";
 import { resetRateLimitForTests } from "@/lib/rate-limit";
+import { uploadFile } from "@/lib/storage";
+
+vi.mock("@/lib/storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/storage")>();
+  return { ...actual, uploadFile: vi.fn(actual.uploadFile) };
+});
 
 beforeAll(() => {
   process.env.UPLOAD_TOKEN_SECRET = "test-secret";
@@ -13,6 +19,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   resetRateLimitForTests();
+  vi.mocked(uploadFile).mockClear();
   await prisma.event.deleteMany();
   await prisma.organization.deleteMany();
 });
@@ -52,6 +59,7 @@ describe("POST /api/upload", () => {
     // v4 Task 5.3 : contrat unifie -> storageKey (plus de token HMAC).
     expect(json.storageKey).toMatch(/^events\/.+\/photos\//);
     expect(json.kind).toBe("photo");
+    expect(vi.mocked(uploadFile).mock.calls[0][2]).toBe("image/png");
   });
 
   it("returns 404 for unknown slug", async () => {
@@ -81,8 +89,12 @@ describe("POST /api/upload", () => {
     const ev = await setupOpenEvent("u3");
     const big = Buffer.alloc(5 * 1024 * 1024 + 1);
     const req = makeReq(ev.slug, "photo", { name: "big.jpg", type: "image/jpeg", bytes: big });
+    const spy = vi.spyOn(File.prototype, "arrayBuffer");
     const res = await POST(req as unknown as Request);
+    const read = spy.mock.calls.length;
+    spy.mockRestore();
     expect(res.status).toBe(413);
+    expect(read).toBe(0);
   });
 
   it("accepts PDF for document kind", async () => {
@@ -90,6 +102,7 @@ describe("POST /api/upload", () => {
     const req = makeReq(ev.slug, "document", { name: "d.pdf", type: "application/pdf", bytes: sampleBytes("application/pdf") });
     const res = await POST(req as unknown as Request);
     expect(res.status).toBe(200);
+    expect(vi.mocked(uploadFile).mock.calls[0][2]).toBe("application/pdf");
   });
 
   it("rejects PDF when kind=photo", async () => {

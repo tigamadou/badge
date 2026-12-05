@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sampleBytes } from "@/test/upload-bytes";
+import { makeEvent, makeEventMember, makeOrg, seedFactories } from "@/test/factories";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("@/lib/storage", async (orig) => ({
@@ -24,16 +25,12 @@ import { getServerSession } from "next-auth";
 import { uploadFile } from "@/lib/storage";
 import { POST } from "@/app/api/org/[orgId]/events/[eventId]/print-requests/upload/route";
 
-const stamp = () => `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+seedFactories(1204);
 
 async function seed() {
-  const s = stamp();
-  const user = await prisma.user.create({ data: { email: `pum-${s}@x.test`, password: "x", name: "U" } });
-  const org = await prisma.organization.create({ data: { name: "O", slug: `o-${s}` } });
-  const event = await prisma.event.create({
-    data: { orgId: org.id, title: "E", slug: `e-${s}`, location: "L", date: new Date("2026-10-01") },
-  });
-  await prisma.eventMembership.create({ data: { userId: user.id, eventId: event.id, role: "ADMIN" } });
+  const org = await makeOrg();
+  const event = await makeEvent(org.id);
+  const user = await makeEventMember(event.id, "ADMIN");
   vi.mocked(getServerSession).mockResolvedValue({
     user: { id: user.id, email: user.email, name: user.name, isStaff: false },
   } as never);
