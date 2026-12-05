@@ -2,7 +2,10 @@
 import { faker } from "@faker-js/faker";
 import type { Backup, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { ArchiveDeps } from "../archive";
+import { writeFile } from "node:fs/promises";
+import { createBackupArchive, type ArchiveDeps } from "../archive";
+import type { BackupFtp } from "../ftp";
+import type { RunDeps } from "../run-backup";
 
 export function makeBackupRow(data: Partial<Prisma.BackupUncheckedCreateInput> = {}): Promise<Backup> {
   return prisma.backup.create({
@@ -38,5 +41,25 @@ export function makeArchiveDeps(
       if (!found) throw Object.assign(new Error("NoSuchKey"), { name: "NoSuchKey" });
       return found.body;
     },
+  };
+}
+
+// Faux `RunDeps` : dump factice (ecrit un petit fichier), archive reelle sur objets en memoire, FTP injecte.
+export function makeRunDeps(
+  ftp: BackupFtp,
+  over: Partial<RunDeps> & { objects?: FakeObject[] } = {},
+): RunDeps {
+  const { objects, ...rest } = over;
+  const archiveDeps = makeArchiveDeps(objects ?? makeObjects());
+  return {
+    connectFtp: async () => ftp,
+    async dump({ outFile }) {
+      await writeFile(outFile, "faux dump");
+      return { bytes: 9 };
+    },
+    createArchive: (opts) => createBackupArchive({ ...opts, deps: archiveDeps }),
+    now: () => new Date("2026-12-05T10:00:00Z"),
+    appVersion: "test",
+    ...rest,
   };
 }
