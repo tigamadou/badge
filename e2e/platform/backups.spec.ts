@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { cleanupE2ETestData, disconnectDb } from "../helpers/db";
 import { loginAs, loginAsStaff } from "../helpers/auth";
 import { toast } from "../helpers/feedback";
+import { expectNoHorizontalOverflow } from "../helpers/pagination";
 import {
   createBackupsReaderStaff,
   deleteBackupsReaderRole,
@@ -128,4 +129,48 @@ test.describe("Platform — Sauvegardes (reglages)", () => {
     const res = await page.request.patch("/api/platform/backups/settings", { data: { retention: 3 } });
     expect(res.status()).toBe(403);
   });
+
+  for (const width of [360, 1024, 1280]) {
+    test(`largeur ${width} px : pas de debordement, champs FTP et planification utilisables`, async ({ page }) => {
+      await seedBackupSettings({ ftpSecure: true });
+      await page.setViewportSize({ width, height: 800 });
+      await loginAsStaff(page, { role: "SUPER_ADMIN", scope: `e2e-backups-w${width}` });
+      await page.goto("/platform/backups");
+      await expect(page.getByRole("heading", { name: "Sauvegardes", level: 1 })).toBeVisible();
+
+      const host = page.getByLabel("Hôte", { exact: true });
+      for (const field of [
+        host,
+        page.getByLabel("Port", { exact: true }),
+        page.getByLabel("Utilisateur"),
+        page.getByLabel(/Mot de passe/),
+        page.getByLabel("Dossier distant"),
+        page.getByRole("button", { name: "Tester la connexion" }),
+        page.getByLabel("Périodicité"),
+      ]) {
+        await field.scrollIntoViewIfNeeded();
+        await expect(field).toBeVisible();
+      }
+      await expect(page.getByRole("button", { name: "Tester la connexion" })).toBeEnabled();
+      await expect(host).toBeEnabled();
+      await host.fill("ftp.exemple.test");
+      await expect(host).toHaveValue("ftp.exemple.test");
+
+      const sw = page.getByRole("switch", { name: /FTPS/ });
+      await expect(sw).toHaveAttribute("aria-checked", "true");
+      await sw.click();
+      await expect(sw).toHaveAttribute("aria-checked", "false");
+      const warning = page.getByText(/transitent en clair/);
+      await warning.scrollIntoViewIfNeeded();
+      await expect(warning).toBeVisible();
+
+      const periodicity = page.getByLabel("Périodicité");
+      await periodicity.selectOption("WEEKLY");
+      const weekday = page.getByLabel("Jour de la semaine");
+      await weekday.scrollIntoViewIfNeeded();
+      await expect(weekday).toBeVisible();
+      await expect(page.getByLabel(/^Heure/)).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+    });
+  }
 });
