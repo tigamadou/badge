@@ -81,7 +81,7 @@ describe("POST /api/platform/backups", () => {
 
   it("422 sans reglages FTP ou hote vide, sans ligne ni audit", async () => {
     await as("SUPER_ADMIN");
-    let res = await post();
+    const res = await post();
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ error: "FTP_NOT_CONFIGURED" });
     await makeBackupSettings({ ftpHost: "" });

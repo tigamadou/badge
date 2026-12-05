@@ -23,7 +23,15 @@ const ROWS: Row[] = [
     // Id inconnu : 404 pour le SUPER_ADMIN, la garde est franchie.
     route: "/api/platform/backups/inexistant/download",
     method: "GET",
-    load: () => import("@/app/api/platform/backups/[backupId]/download/route"),
+    load: () => import("@/app/api/platform/backups/[backupId]/download/route") as never,
+    params: { backupId: "inexistant" },
+    permission: "backups.manage",
+    allowed: GROUPS.SA,
+  },
+  {
+    route: "/api/platform/backups/inexistant",
+    method: "DELETE",
+    load: () => import("@/app/api/platform/backups/[backupId]/route") as never,
     params: { backupId: "inexistant" },
     permission: "backups.manage",
     allowed: GROUPS.SA,
