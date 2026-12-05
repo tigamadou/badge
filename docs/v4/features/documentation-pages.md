@@ -88,8 +88,11 @@ La doc est donc **embarquée au build** (compatible `output: "standalone"`) : au
 
 - **Bouton « ? »** dans l'en-tête des quatre gabarits d'espace, à côté de la cloche ; il n'apparaît que si la page
   courante a une doc (appariement côté client sur l'index sans corps). Il ouvre un **panneau latéral** (plein
-  écran sous 640 px) : titre, corps, « Mise à jour le … », lien « Toute la documentation ». Focus piégé, `Échap`
-  ferme, le focus revient au bouton.
+  écran sous 640 px) : titre, corps, « Mise à jour le … », lien « Toute la documentation ». Il entre en glissant
+  depuis la droite avec un fondu et sort de façon symétrique (environ 200 ms, calque compris) ; il n'est retiré
+  du DOM qu'à la fin de la sortie, et sans animation sous `prefers-reduced-motion: reduce`. Focus piégé, `Échap`
+  ferme, le focus revient au bouton dès l'ordre de fermeture ; pendant la sortie le panneau est inerte. Le lien
+  « Documentation » n'existe plus dans les menus : l'accès à `…/docs` passe par « Toute la documentation ».
 - **`GET /api/page-docs?path=<chemin>`** : `200 { id, title, updatedAt, audience, html, docsHref }`, `400` si
   `path` manque ou dépasse 300 caractères, `401` non connecté ou compte archivé, `403` compte bloqué, `404
   { error: "NOT_FOUND" }` s'il n'y a pas de doc **ou** si l'accès est refusé (même réponse). Lecture seule,

@@ -39,7 +39,7 @@ menus est fait par `socle`). Plan de la mission `sauvegardes-site-public`, lot 6
 
 ## Avancement
 
-Statut : 🟡 en cours · Prochaine tâche : 5
+Statut : 🟡 en cours · Prochaine tâche : 6
 
 - [x] **Tâche 1** Constat des docs de page, CSS d'animation et cadre `data-state` · `feature/sauvegardes-site-public-panneau-docs`
   - [x] `make docs-check` : relever l'état avant toute modification
@@ -53,7 +53,7 @@ Statut : 🟡 en cours · Prochaine tâche : 5
   - [x] Adapter les tests de mise en page existants à l'animation
   - [x] Nouveaux tests : entrée, sortie, mouvement réduit, focus, Échap, changement de route
   - [x] Contrôle visuel à 360, 1024 et 1280 px
-- [ ] **Tâche 5** Documentation (`documentation-pages.md`) et docs de page
+- [x] **Tâche 5** Documentation (`documentation-pages.md`) et docs de page
 - [ ] **Tâche 6** Vérification du lot
 
 > Reprise : (vide)
