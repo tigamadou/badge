@@ -58,7 +58,7 @@ Statut : ⬜ à faire · Prochaine tâche : 5
   - [x] `org/[orgId]/upload`, `org/[orgId]/events/[eventId]/upload`, `print-requests/upload`
 - [x] **Tâche 4** Image de partage `pages-seo` et mineurs de #98
   - [x] `setSitePageImage`, route `image`, route publique `og-image`
-- [ ] **Tâche 5** Vérification du lot
+- [x] **Tâche 5** Vérification du lot
 
 > Reprise : (vide)
 
