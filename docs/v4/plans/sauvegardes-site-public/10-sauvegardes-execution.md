@@ -60,7 +60,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : 🟡 en cours · Prochaine tâche : 9
+Statut : ✅ terminé
 
 - [x] **Tâche 1** Contrat amont, constantes, erreurs, `requestBackup` / `deleteBackup` · `feature/sauvegardes-site-public-sauvegardes-execution`
   - [x] Vérifier les contrats de `socle`, `infra` et `réglages` contre le code fusionné
@@ -72,7 +72,7 @@ Statut : 🟡 en cours · Prochaine tâche : 9
 - [x] **Tâche 6** Échec définitif : notification dans l'app et e-mail (`triggers.ts`)
 - [x] **Tâche 7** Planification à la minute et câblage du worker (`worker-loop.ts`, `maintenance.ts`, `src/worker`)
 - [x] **Tâche 8** Restauration : `make restore-backup`, `scripts/backups/**`, doc, spec du 2026-05-31, `CLAUDE.md`
-- [ ] **Tâche 9** Vérification du lot
+- [x] **Tâche 9** Vérification du lot
 
 > Reprise : `Backup.sizeBytes` est un `BigInt?` (écrire `BigInt(octets)`). `requestScheduledBackup` déjà écrit avec la tâche 1 (tests de planification inclus) ; reste le câblage worker (tâche 7).
 
