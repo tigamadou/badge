@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { existsSync } from "node:fs";
 import { prisma } from "@/lib/prisma";
+import { __mailTesting, type ResolvedTransport } from "@/lib/mail";
 import { seedFactories } from "@/test/factories";
 import { makeBackupSettings, makeFakeBackupFtp } from "@/test/factories-backups";
 import { BACKUP_STALE_MS } from "@/lib/jobs/constants";
@@ -347,6 +348,49 @@ describe("recoverStaleBackups", () => {
   it("sans fonction de notification explicite : defaut", async () => {
     await makeBackupRow({ trigger: "MANUAL", status: "RUNNING", attempts: 1, lockedBy: "w", heartbeatAt: stale });
     expect(await recoverStaleBackups(t0)).toBe(1);
+  });
+});
+
+describe("defaultRunDeps : retention et notification", () => {
+  const withDefaults = (ftp: ReturnType<typeof makeFakeBackupFtp>) =>
+    makeRunDeps(ftp, { afterSuccess: defaultRunDeps.afterSuccess, onFinalFailure: defaultRunDeps.onFinalFailure });
+
+  it("AUTO reussie : la retention est appliquee ; MANUAL : rien n'est supprime", async () => {
+    await prisma.backupSettings.update({ where: { id: "singleton" }, data: { retention: 1 } });
+    const ftp = makeFakeBackupFtp({ files: { "old.tar": "x" } });
+    await makeBackupRow({ trigger: "AUTO", status: "DONE", fileName: "old.tar", createdAt: new Date("2026-01-01T00:00:00Z") });
+    const manual = await claimed({ trigger: "MANUAL" });
+    expect(await runBackup(manual.id, "w1", withDefaults(ftp))).toBe("DONE");
+    expect(ftp.files.has("old.tar")).toBe(true);
+    await prisma.backup.delete({ where: { id: manual.id } });
+
+    const auto = await claimed({ trigger: "AUTO" });
+    expect(await runBackup(auto.id, "w1", withDefaults(ftp))).toBe("DONE");
+    expect(ftp.files.has("old.tar")).toBe(false);
+    expect(await prisma.backup.count({ where: { trigger: "AUTO", status: "DONE" } })).toBe(1);
+  });
+
+  it("retention sans reglages : garde la derniere", async () => {
+    const ftp = makeFakeBackupFtp();
+    await prisma.backupSettings.deleteMany();
+    await defaultRunDeps.afterSuccess!(await makeBackupRow({ trigger: "AUTO", status: "DONE" }), ftp);
+    expect(await prisma.backup.count()).toBe(1);
+  });
+
+  it("echec definitif : notification creee pour un SUPER_ADMIN", async () => {
+    const sa = await prisma.user.create({
+      data: { email: `sa-${Date.now()}@x.test`, password: "x", name: "SA", isStaff: true, staffRole: "SUPER_ADMIN" },
+    });
+    __mailTesting.setResolveTransporter(
+      async () =>
+        ({ transporter: {}, from: "x@y", contactEmail: "", contactPhone: "", settings: {} }) as unknown as ResolvedTransport,
+    );
+    const row = await claimed({ trigger: "MANUAL" });
+    const deps = withDefaults(makeFakeBackupFtp({ failOn: { upload: new Error("KO") } }));
+    expect(await runBackup(row.id, "w1", deps)).toBe("FAILED");
+    __mailTesting.reset();
+    const notif = await prisma.notification.findFirst({ where: { userId: sa.id, type: "BACKUP_FAILED" } });
+    expect(notif).not.toBeNull();
   });
 });
 

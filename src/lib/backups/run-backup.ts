@@ -10,6 +10,8 @@ import { BACKUP_BEAT_MS, BACKUP_MAX_ATTEMPTS, BACKUP_STALE_MS } from "@/lib/jobs
 import { createBackupArchive } from "./archive";
 import { dumpDatabase, parseDatabaseUrl, scrubSecrets } from "./dump";
 import { connectBackupFtp, type BackupFtp } from "./ftp";
+import { notifyBackupFailed } from "@/lib/notifications/triggers";
+import { applyRetention } from "./retention";
 import { getBackupSettings, isFtpConfigured } from "./settings";
 
 export type RunDeps = {
@@ -30,6 +32,11 @@ export const defaultRunDeps: RunDeps = {
   dump: (opts) => dumpDatabase(opts),
   createArchive: createBackupArchive,
   now: () => new Date(),
+  async afterSuccess(_backup, ftp) {
+    const settings = await getBackupSettings();
+    await applyRetention(ftp, settings?.retention ?? 1, settings ? [settings.ftpPassword] : []);
+  },
+  onFinalFailure: (backup) => notifyBackupFailed(backup),
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
