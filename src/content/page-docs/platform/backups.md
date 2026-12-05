@@ -6,8 +6,12 @@ access: backups.read
 sources:
   - src/app/platform/backups/page.tsx
   - src/app/platform/page-guard.ts
+  - src/components/staff/backups/BackupStatusPill.tsx
+  - src/components/staff/backups/BackupsSection.tsx
   - src/components/staff/backups/FtpSettingsCard.tsx
   - src/components/staff/backups/ScheduleCard.tsx
+  - src/components/staff/backups/backup-format.ts
+  - src/components/staff/backups/backups-poll.ts
   - src/components/staff/backups/backups-view.ts
   - src/components/ui/Button.tsx
   - src/components/ui/Card.tsx
@@ -15,13 +19,17 @@ sources:
   - src/components/ui/FormControls.tsx
   - src/components/ui/Icon.tsx
   - src/components/ui/Input.tsx
-sourceHash: sha256:57d84d2580d8bc39d2b4e5c54c7be7777acb514dd16fbca35fac80bceb32b697
-updatedAt: 2026-12-04
+  - src/components/ui/Modal.tsx
+  - src/components/ui/Pagination.tsx
+  - src/components/ui/Table.tsx
+  - src/components/ui/TableFrame.tsx
+sourceHash: sha256:b5ed8e294049bcfe07c52b15270b209ac2e09d826aad6592375ea9d202ceefd2
+updatedAt: 2026-12-05
 ---
 
 ## À quoi sert cet écran
 
-Cet écran règle où partent les sauvegardes de la plateforme et à quel rythme. Vous y renseignez le serveur FTP qui reçoit les archives (bloc **Serveur FTP**) et la planification des sauvegardes automatiques (bloc **Planification**). Sans le droit de gérer les sauvegardes, les deux blocs sont affichés en lecture seule : le message « Ces réglages sont affichés en lecture seule : vous n'avez pas le droit de les modifier. » apparaît, les champs sont inactifs et aucun bouton n'est proposé.
+Cet écran règle où partent les sauvegardes de la plateforme et à quel rythme, et il liste les sauvegardes réalisées. Vous y renseignez le serveur FTP qui reçoit les archives (bloc **Serveur FTP**), la planification des sauvegardes automatiques (bloc **Planification**) et vous suivez, lancez, téléchargez ou supprimez les sauvegardes (bloc **Sauvegardes**). Sans le droit de gérer les sauvegardes, les deux blocs de réglages sont affichés en lecture seule : le message « Ces réglages sont affichés en lecture seule : vous n'avez pas le droit de les modifier. » apparaît, les champs sont inactifs et aucun bouton n'est proposé.
 
 ## Serveur FTP
 
@@ -54,6 +62,24 @@ La ligne « Prochaine exécution : <date> (heure du Bénin) » donne la prochain
 
 :::permission backups.manage
 **Enregistrer** enregistre la planification.
+:::
+
+## Sauvegardes
+
+Le bloc **Sauvegardes** liste les sauvegardes de la plus récente à la plus ancienne, par pages. Chaque ligne indique :
+- **Date** : le moment où la sauvegarde a été demandée.
+- **Déclenchement** : « Automatique » (planification) ou « Manuelle » (lancée depuis cet écran).
+- **Taille** : celle de l'archive, ou « — » tant qu'elle n'est pas connue.
+- **Durée** : le temps d'exécution, ou « — » tant que la sauvegarde n'est pas terminée.
+- **Statut** : « En attente… » ou « En cours… » (avec un indicateur d'activité), « Réussie », ou « Échec » suivi du message d'erreur.
+
+Tant qu'une sauvegarde est en attente ou en cours et que l'onglet est affiché, la liste se met à jour toute seule toutes les 5 secondes. Quand plus aucune sauvegarde n'est active, le rafraîchissement s'arrête. Si aucune sauvegarde n'existe, le message « Aucune sauvegarde pour le moment. » s'affiche. Les sauvegardes manuelles ne sont jamais supprimées automatiquement ; seules les automatiques sont soumises à la rétention du bloc **Planification**.
+
+:::permission backups.manage
+Une colonne **Actions** et un bouton complètent le tableau :
+- **Nouvelle sauvegarde** lance une sauvegarde manuelle : le message « Sauvegarde lancée. » confirme la demande, puis une ligne « En attente… » apparaît. Une seule sauvegarde peut être en attente ou en cours à la fois : le bouton est grisé tant qu'une sauvegarde est active. Il est aussi grisé, avec la mention « Configurez d'abord le serveur FTP. », tant que le serveur FTP n'est pas configuré.
+- **Télécharger** (sauvegardes réussies) : le fichier `badge-AAAAMMJJ-HHMMSS.tar` est relayé depuis le serveur FTP. Si le fichier a disparu du serveur, un message l'indique et rien n'est téléchargé.
+- **Supprimer** (sauvegardes réussies ou en échec) : une confirmation « Supprimer la sauvegarde ? » précise que le fichier sera supprimé du serveur FTP et que l'action est irréversible. Le fichier est supprimé du serveur FTP, puis la ligne disparaît de la liste ; si le fichier n'existe déjà plus sur le serveur, la ligne est quand même supprimée. Une sauvegarde en attente ou en cours ne peut pas être supprimée, et si le serveur FTP est injoignable la ligne est conservée.
 :::
 
 ## Questions fréquentes

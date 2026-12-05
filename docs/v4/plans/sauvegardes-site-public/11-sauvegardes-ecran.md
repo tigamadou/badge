@@ -56,27 +56,27 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : 🟡 en cours · Prochaine tâche : 7 (scénario de bout en bout bloqué par l'environnement)
 
-- [ ] **Tâche 1** Lecture des contrats, `listBackups` et route de liste · `feature/sauvegardes-site-public-sauvegardes-ecran`
-  - [ ] Vérifier les contrats amont (schéma, `requestBackup`, `deleteBackup`, `connectBackupFtp`, page existante)
-  - [ ] `src/lib/backups/list.ts` + test, route `GET /api/platform/backups` + test, ligne de matrice
-- [ ] **Tâche 2** Création manuelle (`POST /api/platform/backups`)
-  - [ ] Tests (201, 409, 422, audit) puis route
-- [ ] **Tâche 3** Téléchargement en flux (`GET /api/platform/backups/[backupId]/download`)
-  - [ ] Tests (flux non chargé en mémoire, en-têtes, 404/409/410/502, fermeture FTP, audit) puis route
-- [ ] **Tâche 4** Suppression (`DELETE /api/platform/backups/[backupId]`)
-  - [ ] Tests (fichier présent, fichier absent, actif refusé, FTP en panne, audit) puis route
-- [ ] **Tâche 5** Logique pure et présentation du tableau (formats, pastille d'état, décision de polling)
-  - [ ] Tests puis `backup-format.ts`, `backups-poll.ts`, `BackupStatusPill.tsx`
-- [ ] **Tâche 6** Composant `BackupsSection` et intégration à la page
-  - [ ] Test de rendu (colonnes, boutons masqués sans `backups.manage`) puis composant, page, confirmation, polling
-- [ ] **Tâche 7** Fabrique, aides e2e et e2e de bout en bout
-  - [ ] `makeBackup`, `e2e/helpers/backups.ts`, scénarios de `e2e/platform/backups.spec.ts`, contrôle visuel
-- [ ] **Tâche 8** Doc de page et génération
-- [ ] **Tâche 9** Vérification du lot
+- [x] **Tâche 1** Lecture des contrats, `listBackups` et route de liste · `feature/sauvegardes-site-public-sauvegardes-ecran`
+  - [x] Vérifier les contrats amont (schéma, `requestBackup`, `deleteBackup`, `connectBackupFtp`, page existante)
+  - [x] `src/lib/backups/list.ts` + test, route `GET /api/platform/backups` + test, ligne de matrice
+- [x] **Tâche 2** Création manuelle (`POST /api/platform/backups`)
+  - [x] Tests (201, 409, 422, audit) puis route
+- [x] **Tâche 3** Téléchargement en flux (`GET /api/platform/backups/[backupId]/download`)
+  - [x] Tests (flux non chargé en mémoire, en-têtes, 404/409/410/502, fermeture FTP, audit) puis route
+- [x] **Tâche 4** Suppression (`DELETE /api/platform/backups/[backupId]`)
+  - [x] Tests (fichier présent, fichier absent, actif refusé, FTP en panne, audit) puis route
+- [x] **Tâche 5** Logique pure et présentation du tableau (formats, pastille d'état, décision de polling)
+  - [x] Tests puis `backup-format.ts`, `backups-poll.ts`, `BackupStatusPill.tsx`
+- [x] **Tâche 6** Composant `BackupsSection` et intégration à la page
+  - [x] Test de rendu (colonnes, boutons masqués sans `backups.manage`) puis composant, page, confirmation, polling
+- [~] **Tâche 7** Fabrique, aides e2e et e2e de bout en bout
+  - [x] `makeBackup`, `e2e/helpers/backups.ts`, scénarios de `e2e/platform/backups.spec.ts`, contrôle visuel
+- [x] **Tâche 8** Doc de page et génération
+- [~] **Tâche 9** Vérification du lot
 
-> Reprise : (vide)
+> Reprise : le scénario e2e de bout en bout échoue car le worker de l'agent n'arrive pas à faire `mysqldump` (erreur TLS : certificat auto-signé du MySQL, `DATABASE_URL` sans `sslaccept=accept_invalid_certs`). Les 20 autres scénarios passent. Prochaine étape : correction d'environnement ou de `dump.ts` par le lead dev, puis relancer `make e2e FILE=e2e/platform/backups.spec.ts`.
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
