@@ -92,22 +92,22 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé
 
-- [ ] **Tâche 1** Contrat amont, fabriques et calcul d'échéance (`schedule.ts`) · `feature/sauvegardes-site-public-sauvegardes-reglages`
-  - [ ] Vérifier le schéma, les permissions, la matrice et l'infra fusionnés contre les hypothèses du plan
-  - [ ] `src/test/factories-backups.ts` (`makeBackupSettings`)
-  - [ ] `schedule.ts` : `nextRunAt`, `periodStart`, `formatBeninDateTime`, tests
-- [ ] **Tâche 2** Lecture, vue publique et écriture des réglages (`settings.ts`)
-- [ ] **Tâche 3** Client FTP (`ftp.ts`) et faux client
-- [ ] **Tâche 4** Route `GET` / `PATCH /api/platform/backups/settings`
-- [ ] **Tâche 5** Route `POST /api/platform/backups/test-ftp` et matrice de permissions
-- [ ] **Tâche 6** Page `/platform/backups` : blocs 1 et 2
-- [ ] **Tâche 7** Doc de page et `make generate`
-- [ ] **Tâche 8** e2e et contrôle visuel
-- [ ] **Tâche 9** Vérification du lot
+- [x] **Tâche 1** Contrat amont, fabriques et calcul d'échéance (`schedule.ts`) · `feature/sauvegardes-site-public-sauvegardes-reglages`
+  - [x] Vérifier le schéma, les permissions, la matrice et l'infra fusionnés contre les hypothèses du plan
+  - [x] `src/test/factories-backups.ts` (`makeBackupSettings`)
+  - [x] `schedule.ts` : `nextRunAt`, `periodStart`, `formatBeninDateTime`, tests
+- [x] **Tâche 2** Lecture, vue publique et écriture des réglages (`settings.ts`)
+- [x] **Tâche 3** Client FTP (`ftp.ts`) et faux client
+- [x] **Tâche 4** Route `GET` / `PATCH /api/platform/backups/settings`
+- [x] **Tâche 5** Route `POST /api/platform/backups/test-ftp` et matrice de permissions
+- [x] **Tâche 6** Page `/platform/backups` : blocs 1 et 2
+- [x] **Tâche 7** Doc de page et `make generate`
+- [x] **Tâche 8** e2e et contrôle visuel
+- [x] **Tâche 9** Vérification du lot
 
-> Reprise : (vide)
+> Reprise : (vide) Ajout au faux FTP : helper `fakeBackupFtpFactory(fake)` (fait lever `failOn.connect`) et champ `failOn` exposé sur le faux. Schéma vérifié : weekday et dayOfMonth non nullables (défaut 1), hour défaut 2, id singleton ; permissions et libellés d'audit présents ; basic-ftp installé ; FTP de test = FTP simple (pas de FTPS), dossier distant /badge-<lot>.
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
