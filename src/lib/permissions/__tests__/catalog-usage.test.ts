@@ -37,8 +37,7 @@ function citedKeys(): Map<string, string> {
 }
 
 // Clés non réservées volontairement absentes de toute vérification littérale (évaluées dynamiquement) : à justifier.
-// Citées par les routes des lots suivants de la mission sauvegardes-site-public (`backups.read` et `site_pages.read` le sont déjà par StaffShell).
-const DYNAMIC_KEYS: readonly string[] = ["backups.manage", "site_pages.update", "settings.maintenance.update"];
+const DYNAMIC_KEYS: readonly string[] = [];
 
 describe("catalogue de permissions", () => {
   it("toute clé citée dans le code existe au catalogue", () => {
