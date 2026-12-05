@@ -92,7 +92,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : 🟡 en cours · Prochaine tâche : 9
+Statut : ✅ terminé
 
 - [x] **Tâche 1** Contrat amont, fabriques et calcul d'échéance (`schedule.ts`) · `feature/sauvegardes-site-public-sauvegardes-reglages`
   - [x] Vérifier le schéma, les permissions, la matrice et l'infra fusionnés contre les hypothèses du plan
@@ -105,7 +105,7 @@ Statut : 🟡 en cours · Prochaine tâche : 9
 - [x] **Tâche 6** Page `/platform/backups` : blocs 1 et 2
 - [x] **Tâche 7** Doc de page et `make generate`
 - [x] **Tâche 8** e2e et contrôle visuel
-- [ ] **Tâche 9** Vérification du lot
+- [x] **Tâche 9** Vérification du lot
 
 > Reprise : (vide) Ajout au faux FTP : helper `fakeBackupFtpFactory(fake)` (fait lever `failOn.connect`) et champ `failOn` exposé sur le faux. Schéma vérifié : weekday et dayOfMonth non nullables (défaut 1), hour défaut 2, id singleton ; permissions et libellés d'audit présents ; basic-ftp installé ; FTP de test = FTP simple (pas de FTPS), dossier distant /badge-<lot>.
 
