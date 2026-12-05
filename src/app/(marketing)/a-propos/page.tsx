@@ -5,11 +5,11 @@ import { SectionHeading } from "@/components/marketing/SectionHeading";
 import { CtaBand } from "@/components/marketing/CtaBand";
 import { BrowserMock } from "@/components/marketing/BrowserMock";
 import { displayFont, btnOnNavy, btnGhostNavy } from "@/components/marketing/styles";
+import { buildSitePageMetadata } from "@/lib/site-pages/metadata";
 
-export const metadata: Metadata = {
-  title: "Badge — À propos",
-  description: "Badge est née d'un constat simple : gérer les inscriptions, imprimer des badges et contrôler les accès ne devrait pas être un patchwork d'outils.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSitePageMetadata("about");
+}
 
 const VALUES: { icon: IconName; title: string; desc: string }[] = [
   { icon: "sliders", title: "Sobriété", desc: "Une interface utilitaire, sans distraction. La donnée et l'action priment sur la décoration." },

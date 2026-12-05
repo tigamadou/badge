@@ -7,11 +7,11 @@ import { BadgeCredential } from "@/components/marketing/BadgeCredential";
 import { BrowserMock } from "@/components/marketing/BrowserMock";
 import { ScannerMock } from "@/components/marketing/ScannerMock";
 import { displayFont, btnOnNavy, btnGhostNavy } from "@/components/marketing/styles";
+import { buildSitePageMetadata } from "@/lib/site-pages/metadata";
 
-export const metadata: Metadata = {
-  title: "Badge — Fonctionnalités",
-  description: "De l'inscription en ligne au contrôle d'accès sur site : tout ce qu'il faut pour gérer un événement de bout en bout.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSitePageMetadata("features");
+}
 
 function Tick({ children, onNavy }: { children: React.ReactNode; onNavy?: boolean }) {
   return (

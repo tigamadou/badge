@@ -66,22 +66,22 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé · Prochaine tâche : aucune
 
-- [ ] **Tâche 1** Registre des huit pages, limites, règle d'environnement · `feature/sauvegardes-site-public-pages-seo`
-  - [ ] Vérifier le contrat du socle (modèle, permissions, `ActivityType`, matrice) contre le code fusionné
-  - [ ] `registry.ts`, `limits.ts`, `env.ts` et leurs tests
-- [ ] **Tâche 2** Fabriques et résolution des métadonnées effectives
-  - [ ] `src/test/factories-pages-seo.ts`
-  - [ ] `resolve.ts` (défaut, surcharge, champ vide, `noindex`, environnement, lecture en panne)
-- [ ] **Tâche 3** Helper `generateMetadata`, `metadataBase`, `sitemap.ts`, `robots.ts`
-- [ ] **Tâche 4** Service d'écriture avec audit (modifier, rétablir, image)
-- [ ] **Tâche 5** Routes API plateforme, route publique de l'image, matrice de permissions
-- [ ] **Tâche 6** Les huit pages publiques passent par `generateMetadata`
-- [ ] **Tâche 7** Écran « Pages » : liste, formulaire, compteurs, aperçu, image, rétablissement
-- [ ] **Tâche 8** Docs de page, doc de fonctionnalité, `make generate`
-- [ ] **Tâche 9** e2e et contrôle visuel
-- [ ] **Tâche 10** Vérification du lot
+- [x] **Tâche 1** Registre des huit pages, limites, règle d'environnement · `feature/sauvegardes-site-public-pages-seo`
+  - [x] Vérifier le contrat du socle (modèle, permissions, `ActivityType`, matrice) contre le code fusionné
+  - [x] `registry.ts`, `limits.ts`, `env.ts` et leurs tests
+- [x] **Tâche 2** Fabriques et résolution des métadonnées effectives
+  - [x] `src/test/factories-pages-seo.ts`
+  - [x] `resolve.ts` (défaut, surcharge, champ vide, `noindex`, environnement, lecture en panne)
+- [x] **Tâche 3** Helper `generateMetadata`, `metadataBase`, `sitemap.ts`, `robots.ts`
+- [x] **Tâche 4** Service d'écriture avec audit (modifier, rétablir, image)
+- [x] **Tâche 5** Routes API plateforme, route publique de l'image, matrice de permissions
+- [x] **Tâche 6** Les huit pages publiques passent par `generateMetadata`
+- [x] **Tâche 7** Écran « Pages » : liste, formulaire, compteurs, aperçu, image, rétablissement
+- [x] **Tâche 8** Docs de page, doc de fonctionnalité, `make generate`
+- [x] **Tâche 9** e2e et contrôle visuel
+- [x] **Tâche 10** Vérification du lot
 
 > Reprise : (vide)
 

@@ -7,11 +7,11 @@ import { PricingCards } from "@/components/marketing/PricingCards";
 import { ComparisonTable } from "@/components/marketing/ComparisonTable";
 import { displayFont, btnOnNavy } from "@/components/marketing/styles";
 import { listPublicPlans } from "@/lib/public-plans";
+import { buildSitePageMetadata } from "@/lib/site-pages/metadata";
 
-export const metadata: Metadata = {
-  title: "Badge — Tarifs",
-  description: "Des offres simples, à l'usage. Changez d'offre à tout moment.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSitePageMetadata("pricing");
+}
 
 const FAQ = [
   { q: "Puis-je changer d'offre en cours de route ?", a: "Oui, vous pouvez passer à une offre supérieure ou inférieure à tout moment. La montée en gamme est facturée immédiatement au prorata du montant déjà payé ; le passage à une offre moins chère prend effet à l'échéance." },
