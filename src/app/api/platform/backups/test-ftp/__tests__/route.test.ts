@@ -116,4 +116,16 @@ describe("POST /api/platform/backups/test-ftp", () => {
     expect((await post({ ftpHost: "autre.test" })).status).toBe(400);
     expect(await audits()).toHaveLength(0);
   });
+
+  it("corps absent ou non JSON : traite comme vide", async () => {
+    await as("SUPER_ADMIN");
+    await makeBackupSettings();
+    overrideBackupFtp(fakeBackupFtpFactory(makeFakeBackupFtp()));
+    const res = await POST(
+      new NextRequest("http://localhost/api/platform/backups/test-ftp", { method: "POST" }),
+      ctx,
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).ok).toBe(true);
+  });
 });
