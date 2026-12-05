@@ -41,7 +41,11 @@ async function seed(role: "ADMIN" | "OPERATOR", archived = false) {
 
 function req(orgId: string, eventId: string, file?: { name: string; type: string; size: number }) {
   const fd = new FormData();
-  if (file) fd.append("file", new Blob([new Uint8Array(file.size)], { type: file.type }), file.name);
+  if (file) {
+    const bytes = new Uint8Array(file.size);
+    if (file.type === "application/pdf") bytes.set(new TextEncoder().encode("%PDF-").slice(0, file.size));
+    fd.append("file", new Blob([bytes], { type: file.type }), file.name);
+  }
   return new NextRequest(`http://localhost/api/org/${orgId}/events/${eventId}/print-requests/upload`, {
     method: "POST",
     body: fd,
@@ -110,12 +114,12 @@ describe("POST …/print-requests/upload", () => {
 
   it("200 : clé préfixée par l'évènement, y compris évènement archivé", async () => {
     const { org, event } = await seed("ADMIN", true);
-    const res = await call(org.id, event.id, { name: "Maquette.PDF", type: "application/pdf", size: 4 });
+    const res = await call(org.id, event.id, { name: "Maquette.PDF", type: "application/pdf", size: 8 });
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.storageKey).toMatch(new RegExp(`^print-requests/${event.id}/[A-Za-z0-9._-]+\\.pdf$`));
     expect(json.originalName).toBe("Maquette.PDF");
-    expect(json.size).toBe(4);
+    expect(json.size).toBe(8);
     expect(uploadFile).toHaveBeenCalledOnce();
   });
 });
