@@ -3,8 +3,10 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { promisify } from "node:util";
 import { PassThrough, type Readable } from "node:stream";
-import tar from "tar-stream";
+import tar, { type Header } from "tar-stream";
 import { getFile, listPrefix } from "@/lib/storage";
+
+type EntryHeader = Partial<Header> & Pick<Header, "name">;
 
 export type ArchiveDeps = {
   listObjects(): Promise<Array<{ key: string; size: number }>>;
@@ -62,13 +64,13 @@ export function createBackupArchive(opts: {
   opts.signal?.addEventListener("abort", () => destroy(new Error("archive annulée")), { once: true });
 
   type EntryCallback = (err?: Error | null) => void;
-  const entryWithBody = promisify((header: tar.Headers, body: Buffer, cb: EntryCallback) => {
+  const entryWithBody = promisify((header: EntryHeader, body: Buffer, cb: EntryCallback) => {
     pack.entry(header, body, cb);
   });
   const addBuffer = (name: string, body: Buffer) => entryWithBody({ name, size: body.length }, body);
 
   // Le callback de l'entree n'est appele qu'une fois le contenu ecrit : contre-pression respectee.
-  const entryWithStream = promisify((header: tar.Headers, source: Readable, cb: EntryCallback) => {
+  const entryWithStream = promisify((header: EntryHeader, source: Readable, cb: EntryCallback) => {
     source.once("error", cb);
     source.pipe(pack.entry(header, cb));
   });
