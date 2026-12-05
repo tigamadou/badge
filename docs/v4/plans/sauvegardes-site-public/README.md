@@ -15,6 +15,7 @@ site-public ──────> pages-seo
 sauvegardes-infra ─> sauvegardes-reglages
 planches-groupees   (aucune dépendance)
 pages-erreur        (aucune dépendance)
+pages-seo ────────> televersements-mime (lot correctif ajouté en cours de mission, issue #106)
 ```
 
 ## Tableau de bord
@@ -32,6 +33,7 @@ pages-erreur        (aucune dépendance)
 | 9 | `sauvegardes-reglages` | [9-sauvegardes-reglages.md](9-sauvegardes-reglages.md) | socle, sauvegardes-infra | | | à faire |
 | 10 | `sauvegardes-execution` | [10-sauvegardes-execution.md](10-sauvegardes-execution.md) | sauvegardes-reglages | | | à faire |
 | 11 | `sauvegardes-ecran` | [11-sauvegardes-ecran.md](11-sauvegardes-ecran.md) | sauvegardes-execution | | | à faire |
+| 12 | `televersements-mime` | [12-televersements-mime.md](12-televersements-mime.md) | pages-seo | | | à faire |
 
 ## Points hors agents
 
