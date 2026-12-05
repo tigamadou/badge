@@ -87,3 +87,20 @@ export function fakeBackupFtpFactory(fake: FakeBackupFtp): (settings: BackupSett
     return fake;
   };
 }
+
+// Ligne Backup en base de test ; par defaut une sauvegarde manuelle reussie.
+export function makeBackup(data: Partial<Prisma.BackupUncheckedCreateInput> = {}) {
+  const startedAt = data.startedAt ?? faker.date.recent({ days: 5 });
+  const stamp = new Date(startedAt as Date).toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+  return prisma.backup.create({
+    data: {
+      trigger: "MANUAL",
+      status: "DONE",
+      fileName: `badge-${stamp}.tar`,
+      sizeBytes: BigInt(faker.number.int({ min: 1_000, max: 5_000_000 })),
+      startedAt,
+      finishedAt: new Date(new Date(startedAt as Date).getTime() + faker.number.int({ min: 1_000, max: 120_000 })),
+      ...data,
+    },
+  });
+}

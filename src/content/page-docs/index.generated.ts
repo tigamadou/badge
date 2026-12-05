@@ -451,7 +451,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Sauvegardes",
     "audience": "staff",
     "access": "backups.read",
-    "updatedAt": "2026-12-04"
+    "updatedAt": "2026-12-05"
   },
   {
     "id": "platform/badge-templates",
