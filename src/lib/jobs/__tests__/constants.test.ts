@@ -13,3 +13,14 @@ describe("computeRetryDelayMs", () => {
   it("clamps attempts below 1 to the first delay", () =>
     expect(computeRetryDelayMs(0)).toBe(60_000));
 });
+
+describe("constantes de sauvegarde", () => {
+  it("valeurs du contrat", async () => {
+    const c = await import("@/lib/jobs/constants");
+    expect(c.BACKUP_BEAT_MS).toBe(60_000);
+    expect(c.BACKUP_STALE_MS).toBe(900_000);
+    expect(c.BACKUP_MAX_ATTEMPTS).toEqual({ AUTO: 2, MANUAL: 1 });
+    expect(c.BACKUP_SCHEDULE_INTERVAL_MS).toBe(60_000);
+    expect(c.BACKUP_FAILED_RETENTION_MS).toBe(30 * 86_400_000);
+  });
+});

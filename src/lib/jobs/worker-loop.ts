@@ -1,4 +1,4 @@
-import { PURGE_INTERVAL_MS, SUBSCRIPTION_SWEEP_INTERVAL_MS } from "./constants";
+import { BACKUP_SCHEDULE_INTERVAL_MS, PURGE_INTERVAL_MS, SUBSCRIPTION_SWEEP_INTERVAL_MS } from "./constants";
 import type { WorkerConfig } from "./config";
 import { purgeOldJobs, recoverStaleJobs } from "./maintenance";
 import { processBatch, type BatchSummary } from "./process-batch";
@@ -10,6 +10,9 @@ import {
   releaseGeneration,
   runGeneration,
 } from "@/lib/print-sheets/run-generation";
+import { requestScheduledBackup } from "@/lib/backups/backups";
+import { claimBackup, recoverStaleBackups, releaseBackup, runBackup } from "@/lib/backups/run-backup";
+import { purgeFailedBackups } from "@/lib/backups/retention";
 
 export type WorkerLog = (message: string, meta?: Record<string, unknown>) => void;
 export type WorkerDeps = {
@@ -23,6 +26,14 @@ export type WorkerDeps = {
     release: typeof releaseGeneration;
     run: typeof runGeneration;
     recover: typeof recoverStaleGenerations;
+  };
+  backups: {
+    claim: typeof claimBackup;
+    release: typeof releaseBackup;
+    run: typeof runBackup;
+    recover: typeof recoverStaleBackups;
+    schedule: typeof requestScheduledBackup;
+    purgeFailed: typeof purgeFailedBackups;
   };
 };
 
@@ -46,6 +57,14 @@ export function createWorkerLoop(opts: {
       run: runGeneration,
       recover: recoverStaleGenerations,
     },
+    backups: {
+      claim: claimBackup,
+      release: releaseBackup,
+      run: runBackup,
+      recover: recoverStaleBackups,
+      schedule: requestScheduledBackup,
+      purgeFailed: purgeFailedBackups,
+    },
     ...opts.deps,
   };
 
@@ -57,6 +76,10 @@ export function createWorkerLoop(opts: {
   // Generation d'impression en cours dans ce worker : une seule a la fois, jamais attendue.
   let generation: Promise<unknown> | null = null;
   let generationId: string | null = null;
+  // Sauvegarde en cours : une seule a la fois, creneau independant de celui des planches, jamais attendue.
+  let backup: Promise<unknown> | null = null;
+  let backupId: string | null = null;
+  let lastScheduleAt: number | null = null;
 
   // Un journal defaillant ne doit jamais faire echouer une generation ni l'envoi des emails.
   function safeLog(message: string, meta?: Record<string, unknown>): void {
@@ -100,11 +123,47 @@ export function createWorkerLoop(opts: {
     }
   }
 
+  // Planification (au plus une fois par minute), reprise des orphelines, puis lancement (sans attente)
+  // d'une sauvegarde si le worker est libre. Une erreur ici ne bloque ni les e-mails ni les planches.
+  async function dispatchBackup(now: Date): Promise<void> {
+    try {
+      if (lastScheduleAt === null || now.getTime() - lastScheduleAt >= BACKUP_SCHEDULE_INTERVAL_MS) {
+        lastScheduleAt = now.getTime();
+        const scheduled = await deps.backups.schedule(now);
+        if (scheduled) safeLog("[worker] backup scheduled", { id: scheduled.id });
+      }
+      const recovered = await deps.backups.recover(now);
+      if (recovered > 0) safeLog("[worker] recovered stale backups", { recovered });
+      if (backup || stopping) return;
+      const claimed = await deps.backups.claim({ workerId, now });
+      if (!claimed) return;
+      safeLog("[worker] backup started", { id: claimed.id });
+      const promise: Promise<unknown> = deps.backups
+        .run(claimed.id, workerId)
+        .then((outcome) => safeLog("[worker] backup finished", { id: claimed.id, outcome }))
+        .catch((err) =>
+          safeLog("[worker] backup crashed", {
+            id: claimed.id,
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        )
+        .finally(() => {
+          backup = null;
+          backupId = null;
+        });
+      backup = promise;
+      backupId = claimed.id;
+    } catch (err) {
+      safeLog("[worker] backup dispatch failed", { error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
   // `printSheets: false` (mode --once) : ni reprise ni reservation de generation, qu'un processus
-  // qui s'arrete aussitot laisserait a moitie faite.
+  // qui s'arrete aussitot laisserait a moitie faite ; meme chose pour `backups: false` (une sauvegarde dure
+  // des minutes et ne doit jamais etre abandonnee en cours de route).
   async function runOnce(
     now: Date = new Date(),
-    opts: { printSheets?: boolean } = {},
+    opts: { printSheets?: boolean; backups?: boolean } = {},
   ): Promise<BatchSummary> {
     const recovered = await deps.recoverStaleJobs(now);
     if (recovered > 0) log("[worker] recovered stale jobs", { recovered });
@@ -116,6 +175,12 @@ export function createWorkerLoop(opts: {
       if (purgedNotifications > 0) {
         log("[worker] purged read notifications", { purged: purgedNotifications });
       }
+      try {
+        const purgedBackups = await deps.backups.purgeFailed(now);
+        if (purgedBackups > 0) log("[worker] purged failed backups", { purged: purgedBackups });
+      } catch (err) {
+        safeLog("[worker] backup purge failed", { error: err instanceof Error ? err.message : String(err) });
+      }
     }
     if (lastSweepAt === null || now.getTime() - lastSweepAt >= SUBSCRIPTION_SWEEP_INTERVAL_MS) {
       lastSweepAt = now.getTime();
@@ -125,6 +190,7 @@ export function createWorkerLoop(opts: {
       }
     }
     if (opts.printSheets !== false) await dispatchGeneration(now);
+    if (opts.backups !== false) await dispatchBackup(now);
     return deps.processBatch({ workerId, limit: config.emailConcurrency, now });
   }
 
@@ -174,6 +240,18 @@ export function createWorkerLoop(opts: {
       } catch (err) {
         safeLog("[worker] print generation release failed", {
           id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    const bid = backupId;
+    if (bid) {
+      try {
+        const released = await deps.backups.release(bid, workerId);
+        safeLog("[worker] backup released", { id: bid, released });
+      } catch (err) {
+        safeLog("[worker] backup release failed", {
+          id: bid,
           error: err instanceof Error ? err.message : String(err),
         });
       }

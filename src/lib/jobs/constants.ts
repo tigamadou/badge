@@ -24,3 +24,10 @@ export function computeRetryDelayMs(attempts: number): number {
 // RUNNING sans battement depuis ce delai est reprise (worker mort), au plus MAX_ATTEMPTS fois.
 export const PRINT_SHEETS_STALE_MS = 180_000;
 export const PRINT_SHEETS_MAX_ATTEMPTS = 3;
+
+// Sauvegardes : valeurs plus longues que celles des planches (envoi FTP long, un seul battement par minute).
+export const BACKUP_BEAT_MS = 60_000;
+export const BACKUP_STALE_MS = 900_000;
+export const BACKUP_MAX_ATTEMPTS = { AUTO: 2, MANUAL: 1 } as const;
+export const BACKUP_SCHEDULE_INTERVAL_MS = 60_000;
+export const BACKUP_FAILED_RETENTION_MS = 30 * 24 * 3_600_000;

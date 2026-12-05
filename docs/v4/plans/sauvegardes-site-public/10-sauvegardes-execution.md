@@ -60,21 +60,21 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé
 
-- [ ] **Tâche 1** Contrat amont, constantes, erreurs, `requestBackup` / `deleteBackup` · `feature/sauvegardes-site-public-sauvegardes-execution`
-  - [ ] Vérifier les contrats de `socle`, `infra` et `réglages` contre le code fusionné
-  - [ ] Constantes de `jobs/constants.ts`, aides de test, `backups.ts`
-- [ ] **Tâche 2** `dump.ts` : `mysqldump` compressé, mot de passe hors processus et journaux
-- [ ] **Tâche 3** `archive.ts` : archive `tar` en flux (dump, objets du bucket, `manifest.json`)
-- [ ] **Tâche 4** `run-backup.ts` : réservation, exécution, vérification de taille, essais, orphelines, arrêt propre
-- [ ] **Tâche 5** `retention.ts` : rétention des automatiques, purge des `FAILED` de plus de 30 jours
-- [ ] **Tâche 6** Échec définitif : notification dans l'app et e-mail (`triggers.ts`)
-- [ ] **Tâche 7** Planification à la minute et câblage du worker (`worker-loop.ts`, `maintenance.ts`, `src/worker`)
-- [ ] **Tâche 8** Restauration : `make restore-backup`, `scripts/backups/**`, doc, spec du 2026-05-31, `CLAUDE.md`
-- [ ] **Tâche 9** Vérification du lot
+- [x] **Tâche 1** Contrat amont, constantes, erreurs, `requestBackup` / `deleteBackup` · `feature/sauvegardes-site-public-sauvegardes-execution`
+  - [x] Vérifier les contrats de `socle`, `infra` et `réglages` contre le code fusionné
+  - [x] Constantes de `jobs/constants.ts`, aides de test, `backups.ts`
+- [x] **Tâche 2** `dump.ts` : `mysqldump` compressé, mot de passe hors processus et journaux
+- [x] **Tâche 3** `archive.ts` : archive `tar` en flux (dump, objets du bucket, `manifest.json`)
+- [x] **Tâche 4** `run-backup.ts` : réservation, exécution, vérification de taille, essais, orphelines, arrêt propre
+- [x] **Tâche 5** `retention.ts` : rétention des automatiques, purge des `FAILED` de plus de 30 jours
+- [x] **Tâche 6** Échec définitif : notification dans l'app et e-mail (`triggers.ts`)
+- [x] **Tâche 7** Planification à la minute et câblage du worker (`worker-loop.ts`, `maintenance.ts`, `src/worker`)
+- [x] **Tâche 8** Restauration : `make restore-backup`, `scripts/backups/**`, doc, spec du 2026-05-31, `CLAUDE.md`
+- [x] **Tâche 9** Vérification du lot
 
-> Reprise : (vide)
+> Reprise : `Backup.sizeBytes` est un `BigInt?` (écrire `BigInt(octets)`). `requestScheduledBackup` déjà écrit avec la tâche 1 (tests de planification inclus) ; reste le câblage worker (tâche 7).
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
