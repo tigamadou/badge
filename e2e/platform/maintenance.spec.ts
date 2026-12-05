@@ -131,12 +131,14 @@ test.describe("Platform — Mode maintenance", () => {
   // Contrôle responsive (plan 7, étape 5) : 360, 1024 et 1280 px, sans défilement horizontal.
   const VIEWPORTS = [360, 1024, 1280];
   const LONG_MESSAGE = "Maintenance programmée, retour prévu en soirée. ".repeat(10).trim();
+  const LONG_URL = `https://exemple.org/${"a".repeat(60)}`;
 
   test("page /maintenance : message par défaut et message long à 360, 1024 et 1280 px", async ({ page, request }) => {
     try {
       for (const [message, expected] of [
         [null, "Nous revenons très rapidement."],
         [LONG_MESSAGE, LONG_MESSAGE.slice(0, 40)],
+        [LONG_URL, LONG_URL.slice(0, 30)],
       ] as const) {
         await setMaintenance(true, message);
         await waitForClosed(request);
