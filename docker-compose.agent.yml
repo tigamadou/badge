@@ -49,7 +49,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      DATABASE_URL: mysql://root:password@host.docker.internal:33060/${DB_NAME}
+      # mysqldump du worker : le MySQL partage presente un certificat auto-signe.
+      DATABASE_URL: mysql://root:password@host.docker.internal:33060/${DB_NAME}?sslaccept=accept_invalid_certs
       S3_ENDPOINT: http://host.docker.internal:9000
       S3_BUCKET: badge-${AGENT_LOT}
       PLATFORM_SMTP_HOST: agent-mailpit
