@@ -56,7 +56,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 4
+Statut : ⬜ à faire · Prochaine tâche : 7
 
 - [x] **Tâche 1** Lecture des contrats, `listBackups` et route de liste · `feature/sauvegardes-site-public-sauvegardes-ecran`
   - [x] Vérifier les contrats amont (schéma, `requestBackup`, `deleteBackup`, `connectBackupFtp`, page existante)
@@ -65,12 +65,12 @@ Statut : ⬜ à faire · Prochaine tâche : 4
   - [x] Tests (201, 409, 422, audit) puis route
 - [x] **Tâche 3** Téléchargement en flux (`GET /api/platform/backups/[backupId]/download`)
   - [x] Tests (flux non chargé en mémoire, en-têtes, 404/409/410/502, fermeture FTP, audit) puis route
-- [ ] **Tâche 4** Suppression (`DELETE /api/platform/backups/[backupId]`)
-  - [ ] Tests (fichier présent, fichier absent, actif refusé, FTP en panne, audit) puis route
-- [ ] **Tâche 5** Logique pure et présentation du tableau (formats, pastille d'état, décision de polling)
-  - [ ] Tests puis `backup-format.ts`, `backups-poll.ts`, `BackupStatusPill.tsx`
-- [ ] **Tâche 6** Composant `BackupsSection` et intégration à la page
-  - [ ] Test de rendu (colonnes, boutons masqués sans `backups.manage`) puis composant, page, confirmation, polling
+- [x] **Tâche 4** Suppression (`DELETE /api/platform/backups/[backupId]`)
+  - [x] Tests (fichier présent, fichier absent, actif refusé, FTP en panne, audit) puis route
+- [x] **Tâche 5** Logique pure et présentation du tableau (formats, pastille d'état, décision de polling)
+  - [x] Tests puis `backup-format.ts`, `backups-poll.ts`, `BackupStatusPill.tsx`
+- [x] **Tâche 6** Composant `BackupsSection` et intégration à la page
+  - [x] Test de rendu (colonnes, boutons masqués sans `backups.manage`) puis composant, page, confirmation, polling
 - [ ] **Tâche 7** Fabrique, aides e2e et e2e de bout en bout
   - [ ] `makeBackup`, `e2e/helpers/backups.ts`, scénarios de `e2e/platform/backups.spec.ts`, contrôle visuel
 - [ ] **Tâche 8** Doc de page et génération
