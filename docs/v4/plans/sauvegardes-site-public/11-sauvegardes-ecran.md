@@ -56,11 +56,11 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Lecture des contrats, `listBackups` et route de liste · `feature/sauvegardes-site-public-sauvegardes-ecran`
-  - [ ] Vérifier les contrats amont (schéma, `requestBackup`, `deleteBackup`, `connectBackupFtp`, page existante)
-  - [ ] `src/lib/backups/list.ts` + test, route `GET /api/platform/backups` + test, ligne de matrice
+- [x] **Tâche 1** Lecture des contrats, `listBackups` et route de liste · `feature/sauvegardes-site-public-sauvegardes-ecran`
+  - [x] Vérifier les contrats amont (schéma, `requestBackup`, `deleteBackup`, `connectBackupFtp`, page existante)
+  - [x] `src/lib/backups/list.ts` + test, route `GET /api/platform/backups` + test, ligne de matrice
 - [ ] **Tâche 2** Création manuelle (`POST /api/platform/backups`)
   - [ ] Tests (201, 409, 422, audit) puis route
 - [ ] **Tâche 3** Téléchargement en flux (`GET /api/platform/backups/[backupId]/download`)
