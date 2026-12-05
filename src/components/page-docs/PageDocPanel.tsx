@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type AnimationEventHandler, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -18,6 +18,23 @@ export interface PanelDoc {
 export type PanelState = { status: "loading" } | { status: "error" } | { status: "ready"; doc: PanelDoc };
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const EXIT_MARGIN_MS = 150;
+const EXIT_FALLBACK_MS = 300;
+
+/** Delai de secours avant demontage : null si aucune animation de sortie ne viendra. */
+export function exitDelayMs(animationName: string, animationDuration: string): number | null {
+  const name = animationName.trim();
+  if (name === "" || name === "none") return null;
+  const durations = animationDuration.split(",").map((raw) => {
+    const v = raw.trim();
+    const n = Number.parseFloat(v);
+    if (Number.isNaN(n)) return Number.NaN;
+    return v.endsWith("ms") ? n : v.endsWith("s") ? n * 1000 : Number.NaN;
+  });
+  if (durations.length === 0 || durations.some(Number.isNaN)) return EXIT_FALLBACK_MS;
+  return Math.max(...durations) + EXIT_MARGIN_MS;
+}
 
 /** Contenu du panneau selon l'état de chargement (exporté pour les tests de rendu statique). */
 export function PageDocPanelContent({ state, onRetry }: { state: PanelState; onRetry: () => void }): ReactNode {
@@ -61,20 +78,39 @@ export function PageDocPanel({
   state,
   onClose,
   onRetry,
+  closing = false,
+  onExited,
 }: {
   title: string;
   state: PanelState;
   onClose: () => void;
   onRetry: () => void;
+  closing?: boolean;
+  onExited?: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    closeRef.current?.focus();
-  }, []);
+    if (!closing) closeRef.current?.focus();
+  }, [closing]);
+
+  // Sortie : on demonte a la fin de l'animation, ou apres un delai de secours si animationend ne vient pas.
+  useEffect(() => {
+    if (!closing || !onExited) return;
+    const box = panelRef.current;
+    const style = box ? getComputedStyle(box) : null;
+    const delay = style ? exitDelayMs(style.animationName, style.animationDuration) : null;
+    if (delay === null) {
+      onExited();
+      return;
+    }
+    const timer = setTimeout(onExited, delay);
+    return () => clearTimeout(timer);
+  }, [closing, onExited]);
 
   useEffect(() => {
+    if (closing) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         onClose();
@@ -99,11 +135,20 @@ export function PageDocPanel({
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [onClose, closing]);
 
   if (typeof document === "undefined") return null;
   return createPortal(
-    <PanelFrame title={title} panelRef={panelRef} closeRef={closeRef} onClose={onClose}>
+    <PanelFrame
+      title={title}
+      panelRef={panelRef}
+      closeRef={closeRef}
+      onClose={onClose}
+      closing={closing}
+      onBoxAnimationEnd={(e) => {
+        if (closing && e.target === e.currentTarget) onExited?.();
+      }}
+    >
       <PageDocPanelContent state={state} onRetry={onRetry} />
     </PanelFrame>,
     document.body,
@@ -118,11 +163,13 @@ export function PanelFrame({
   panelRef,
   closeRef,
   closing = false,
+  onBoxAnimationEnd,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   closing?: boolean;
+  onBoxAnimationEnd?: AnimationEventHandler<HTMLDivElement>;
   panelRef?: RefObject<HTMLDivElement | null>;
   closeRef?: RefObject<HTMLButtonElement | null>;
 }) {
@@ -135,6 +182,7 @@ export function PanelFrame({
       <div className="page-doc-overlay absolute inset-0 bg-black/30" aria-hidden="true" onClick={onClose} />
       <div
         ref={panelRef}
+        onAnimationEnd={onBoxAnimationEnd}
         role="dialog"
         aria-modal="true"
         aria-label={title}
