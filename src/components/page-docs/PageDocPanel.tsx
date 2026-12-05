@@ -117,22 +117,28 @@ export function PanelFrame({
   children,
   panelRef,
   closeRef,
+  closing = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  closing?: boolean;
   panelRef?: RefObject<HTMLDivElement | null>;
   closeRef?: RefObject<HTMLButtonElement | null>;
 }) {
   return (
-    <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-black/30" aria-hidden="true" onClick={onClose} />
+    <div
+      data-state={closing ? "closed" : "open"}
+      aria-hidden={closing ? true : undefined}
+      className={closing ? "pointer-events-none fixed inset-0 z-50" : "fixed inset-0 z-50"}
+    >
+      <div className="page-doc-overlay absolute inset-0 bg-black/30" aria-hidden="true" onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="absolute inset-y-0 right-0 flex w-full flex-col bg-white shadow-xl sm:max-w-md lg:max-w-lg"
+        className="page-doc-drawer absolute inset-y-0 right-0 flex w-full flex-col bg-white shadow-xl sm:max-w-md lg:max-w-lg"
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <h2 className="min-w-0 truncate text-base font-semibold text-navy">{title}</h2>

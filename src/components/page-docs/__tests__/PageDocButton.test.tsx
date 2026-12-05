@@ -58,4 +58,16 @@ describe("panneau", () => {
     expect(html).toContain("sm:max-w-md");
     expect(html).toContain('aria-label="Fermer l&#x27;aide"');
   });
+
+  it("le cadre porte l'etat ouvert/ferme et devient inerte a la sortie", () => {
+    const open = renderToStaticMarkup(<PanelFrame title="T" onClose={() => undefined}>x</PanelFrame>);
+    expect(open).toContain('data-state="open"');
+    expect(open).toContain("page-doc-overlay");
+    expect(open).toContain("page-doc-drawer");
+    expect(open).not.toContain("pointer-events-none");
+    const closing = renderToStaticMarkup(<PanelFrame title="T" onClose={() => undefined} closing>x</PanelFrame>);
+    expect(closing).toContain('data-state="closed"');
+    expect(closing).toContain('aria-hidden="true"');
+    expect(closing).toContain("pointer-events-none");
+  });
 });

@@ -39,11 +39,11 @@ menus est fait par `socle`). Plan de la mission `sauvegardes-site-public`, lot 6
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : 🟡 en cours · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Constat des docs de page, CSS d'animation et cadre `data-state` · `feature/sauvegardes-site-public-panneau-docs`
-  - [ ] `make docs-check` : relever l'état avant toute modification
-  - [ ] Test rouge du cadre ouvert/fermé, puis `globals.css` et `PanelFrame`
+- [x] **Tâche 1** Constat des docs de page, CSS d'animation et cadre `data-state` · `feature/sauvegardes-site-public-panneau-docs`
+  - [x] `make docs-check` : relever l'état avant toute modification
+  - [x] Test rouge du cadre ouvert/fermé, puis `globals.css` et `PanelFrame`
 - [ ] **Tâche 2** Panneau : sortie, démontage, inertie pendant la sortie
   - [ ] Tests rouges des fonctions pures (durée de secours, mouvement réduit) et du rendu `closing`
   - [ ] Implémenter dans `PageDocPanel.tsx`

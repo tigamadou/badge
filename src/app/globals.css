@@ -77,3 +77,47 @@
 .legal-prose a:hover {
   text-decoration: underline;
 }
+
+/* ============================================================
+   Panneau de documentation (« ? ») : entree et sortie en glissement
+   depuis la droite avec fondu, calque inclus. La duree vient d'une
+   variable pour que l'e2e puisse la ralentir. Le fill-mode forwards de la
+   sortie evite que le panneau reapparaisse avant son demontage.
+   ============================================================ */
+:root {
+  --page-doc-duration: 200ms;
+}
+@keyframes page-doc-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes page-doc-overlay-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes page-doc-drawer-in {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes page-doc-drawer-out {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(100%); opacity: 0; }
+}
+[data-state="open"] > .page-doc-overlay {
+  animation: page-doc-overlay-in var(--page-doc-duration) ease-out;
+}
+[data-state="open"] > .page-doc-drawer {
+  animation: page-doc-drawer-in var(--page-doc-duration) ease-out;
+}
+[data-state="closed"] > .page-doc-overlay {
+  animation: page-doc-overlay-out var(--page-doc-duration) ease-in forwards;
+}
+[data-state="closed"] > .page-doc-drawer {
+  animation: page-doc-drawer-out var(--page-doc-duration) ease-in forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-doc-overlay,
+  .page-doc-drawer {
+    animation: none !important;
+  }
+}
