@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { makeStaff, seedFactories } from "@/test/factories";
 import { makeSitePage } from "@/test/factories-pages-seo";
@@ -19,9 +19,14 @@ describe("GET /api/public/site-pages/[key]/og-image", () => {
     expect((await call("terms")).status).toBe(404);
   });
 
-  it("404 : objet absent du stockage", async () => {
+  it("404 : objet absent du stockage, erreur journalisée sans la clé dans la réponse", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     await makeSitePage("privacy", { ogImageKey: "site-pages/privacy/absent.png" });
-    expect((await call("privacy")).status).toBe(404);
+    const res = await call("privacy");
+    expect(res.status).toBe(404);
+    expect(JSON.stringify(await res.json())).not.toContain("absent.png");
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
   it("200 sans session, avec type et cache", async () => {
@@ -31,6 +36,7 @@ describe("GET /api/public/site-pages/[key]/og-image", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("image/png");
     expect(res.headers.get("Cache-Control")).toBe("public, max-age=300");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(Buffer.from(await res.arrayBuffer()).equals(PNG)).toBe(true);
     expect(await prisma.sitePage.count({ where: { key: "about" } })).toBe(1);
   });
