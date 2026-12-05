@@ -60,13 +60,13 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : 🟡 en cours · Prochaine tâche : 3
+Statut : 🟡 en cours · Prochaine tâche : 4
 
 - [x] **Tâche 1** Contrat amont, constantes, erreurs, `requestBackup` / `deleteBackup` · `feature/sauvegardes-site-public-sauvegardes-execution`
   - [x] Vérifier les contrats de `socle`, `infra` et `réglages` contre le code fusionné
   - [x] Constantes de `jobs/constants.ts`, aides de test, `backups.ts`
 - [x] **Tâche 2** `dump.ts` : `mysqldump` compressé, mot de passe hors processus et journaux
-- [ ] **Tâche 3** `archive.ts` : archive `tar` en flux (dump, objets du bucket, `manifest.json`)
+- [x] **Tâche 3** `archive.ts` : archive `tar` en flux (dump, objets du bucket, `manifest.json`)
 - [ ] **Tâche 4** `run-backup.ts` : réservation, exécution, vérification de taille, essais, orphelines, arrêt propre
 - [ ] **Tâche 5** `retention.ts` : rétention des automatiques, purge des `FAILED` de plus de 30 jours
 - [ ] **Tâche 6** Échec définitif : notification dans l'app et e-mail (`triggers.ts`)
