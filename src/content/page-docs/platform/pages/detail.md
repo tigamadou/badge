@@ -16,8 +16,8 @@ sources:
   - src/components/ui/Feedback.tsx
   - src/components/ui/FormControls.tsx
   - src/components/ui/Icon.tsx
-sourceHash: sha256:bdf1f96b6bfdf87388d882e0f034da3110e2991c335b635caec685edeabce069
-updatedAt: 2026-12-04
+sourceHash: sha256:10c882d0b6059438873c222d7fe94141c8b790d4e7495fec82b6222b31932ba3
+updatedAt: 2026-12-05
 ---
 
 ## À quoi sert cet écran

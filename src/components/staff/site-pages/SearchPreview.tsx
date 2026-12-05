@@ -23,7 +23,7 @@ export function SearchPreview({
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4" aria-label="Aperçu dans les résultats de recherche">
       <p className="truncate text-xs text-slate-500">{url}</p>
-      <p className="mt-1 text-lg leading-snug text-blue-700">{shownTitle}</p>
+      <p className="mt-1 text-lg leading-snug text-[#1a0dab]">{shownTitle}</p>
       <p className="mt-1 text-sm text-slate-600">{shownDescription}</p>
     </div>
   );

@@ -577,7 +577,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Détail d'une page publique",
     "audience": "staff",
     "access": "site_pages.read",
-    "updatedAt": "2026-12-04"
+    "updatedAt": "2026-12-05"
   },
   {
     "id": "platform/payments",

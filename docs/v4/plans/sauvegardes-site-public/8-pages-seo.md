@@ -66,7 +66,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 10
+Statut : ✅ terminé · Prochaine tâche : aucune
 
 - [x] **Tâche 1** Registre des huit pages, limites, règle d'environnement · `feature/sauvegardes-site-public-pages-seo`
   - [x] Vérifier le contrat du socle (modèle, permissions, `ActivityType`, matrice) contre le code fusionné
@@ -81,7 +81,7 @@ Statut : ⬜ à faire · Prochaine tâche : 10
 - [x] **Tâche 7** Écran « Pages » : liste, formulaire, compteurs, aperçu, image, rétablissement
 - [x] **Tâche 8** Docs de page, doc de fonctionnalité, `make generate`
 - [x] **Tâche 9** e2e et contrôle visuel
-- [ ] **Tâche 10** Vérification du lot
+- [x] **Tâche 10** Vérification du lot
 
 > Reprise : (vide)
 
