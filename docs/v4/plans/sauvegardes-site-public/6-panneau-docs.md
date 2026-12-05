@@ -39,22 +39,22 @@ menus est fait par `socle`). Plan de la mission `sauvegardes-site-public`, lot 6
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé · Prochaine tâche : aucune
 
-- [ ] **Tâche 1** Constat des docs de page, CSS d'animation et cadre `data-state` · `feature/sauvegardes-site-public-panneau-docs`
-  - [ ] `make docs-check` : relever l'état avant toute modification
-  - [ ] Test rouge du cadre ouvert/fermé, puis `globals.css` et `PanelFrame`
-- [ ] **Tâche 2** Panneau : sortie, démontage, inertie pendant la sortie
-  - [ ] Tests rouges des fonctions pures (durée de secours, mouvement réduit) et du rendu `closing`
-  - [ ] Implémenter dans `PageDocPanel.tsx`
-- [ ] **Tâche 3** `PageDocButton` : garder le panneau monté pendant la sortie
-  - [ ] Test rouge du rendu, puis câblage `present` / `closing` / `onExited`
-- [ ] **Tâche 4** e2e du panneau et contrôle visuel
-  - [ ] Adapter les tests de mise en page existants à l'animation
-  - [ ] Nouveaux tests : entrée, sortie, mouvement réduit, focus, Échap, changement de route
-  - [ ] Contrôle visuel à 360, 1024 et 1280 px
-- [ ] **Tâche 5** Documentation (`documentation-pages.md`) et docs de page
-- [ ] **Tâche 6** Vérification du lot
+- [x] **Tâche 1** Constat des docs de page, CSS d'animation et cadre `data-state` · `feature/sauvegardes-site-public-panneau-docs`
+  - [x] `make docs-check` : relever l'état avant toute modification
+  - [x] Test rouge du cadre ouvert/fermé, puis `globals.css` et `PanelFrame`
+- [x] **Tâche 2** Panneau : sortie, démontage, inertie pendant la sortie
+  - [x] Tests rouges des fonctions pures (durée de secours, mouvement réduit) et du rendu `closing`
+  - [x] Implémenter dans `PageDocPanel.tsx`
+- [x] **Tâche 3** `PageDocButton` : garder le panneau monté pendant la sortie
+  - [x] Test rouge du rendu, puis câblage `present` / `closing` / `onExited`
+- [x] **Tâche 4** e2e du panneau et contrôle visuel
+  - [x] Adapter les tests de mise en page existants à l'animation
+  - [x] Nouveaux tests : entrée, sortie, mouvement réduit, focus, Échap, changement de route
+  - [x] Contrôle visuel à 360, 1024 et 1280 px
+- [x] **Tâche 5** Documentation (`documentation-pages.md`) et docs de page
+- [x] **Tâche 6** Vérification du lot
 
 > Reprise : (vide)
 
