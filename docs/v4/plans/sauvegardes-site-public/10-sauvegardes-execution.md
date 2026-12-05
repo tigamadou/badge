@@ -60,7 +60,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : 🟡 en cours · Prochaine tâche : 7
+Statut : 🟡 en cours · Prochaine tâche : 8
 
 - [x] **Tâche 1** Contrat amont, constantes, erreurs, `requestBackup` / `deleteBackup` · `feature/sauvegardes-site-public-sauvegardes-execution`
   - [x] Vérifier les contrats de `socle`, `infra` et `réglages` contre le code fusionné
@@ -70,7 +70,7 @@ Statut : 🟡 en cours · Prochaine tâche : 7
 - [x] **Tâche 4** `run-backup.ts` : réservation, exécution, vérification de taille, essais, orphelines, arrêt propre
 - [x] **Tâche 5** `retention.ts` : rétention des automatiques, purge des `FAILED` de plus de 30 jours
 - [x] **Tâche 6** Échec définitif : notification dans l'app et e-mail (`triggers.ts`)
-- [ ] **Tâche 7** Planification à la minute et câblage du worker (`worker-loop.ts`, `maintenance.ts`, `src/worker`)
+- [x] **Tâche 7** Planification à la minute et câblage du worker (`worker-loop.ts`, `maintenance.ts`, `src/worker`)
 - [ ] **Tâche 8** Restauration : `make restore-backup`, `scripts/backups/**`, doc, spec du 2026-05-31, `CLAUDE.md`
 - [ ] **Tâche 9** Vérification du lot
 
