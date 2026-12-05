@@ -41,7 +41,7 @@ yarn-error.log*
 /uploads
 
 # Badge v2 - backups locaux (mysqldump + uploads.tar.gz)
-backups/
+/backups/
 
 # vercel
 .vercel
