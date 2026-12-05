@@ -56,7 +56,7 @@ travail » ; elle fait autorité). Plan de la mission `sauvegardes-site-public`,
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 7
+Statut : 🟡 en cours · Prochaine tâche : 7 (scénario de bout en bout bloqué par l'environnement)
 
 - [x] **Tâche 1** Lecture des contrats, `listBackups` et route de liste · `feature/sauvegardes-site-public-sauvegardes-ecran`
   - [x] Vérifier les contrats amont (schéma, `requestBackup`, `deleteBackup`, `connectBackupFtp`, page existante)
@@ -71,12 +71,12 @@ Statut : ⬜ à faire · Prochaine tâche : 7
   - [x] Tests puis `backup-format.ts`, `backups-poll.ts`, `BackupStatusPill.tsx`
 - [x] **Tâche 6** Composant `BackupsSection` et intégration à la page
   - [x] Test de rendu (colonnes, boutons masqués sans `backups.manage`) puis composant, page, confirmation, polling
-- [ ] **Tâche 7** Fabrique, aides e2e et e2e de bout en bout
-  - [ ] `makeBackup`, `e2e/helpers/backups.ts`, scénarios de `e2e/platform/backups.spec.ts`, contrôle visuel
-- [ ] **Tâche 8** Doc de page et génération
-- [ ] **Tâche 9** Vérification du lot
+- [~] **Tâche 7** Fabrique, aides e2e et e2e de bout en bout
+  - [x] `makeBackup`, `e2e/helpers/backups.ts`, scénarios de `e2e/platform/backups.spec.ts`, contrôle visuel
+- [x] **Tâche 8** Doc de page et génération
+- [~] **Tâche 9** Vérification du lot
 
-> Reprise : (vide)
+> Reprise : le scénario e2e de bout en bout échoue car le worker de l'agent n'arrive pas à faire `mysqldump` (erreur TLS : certificat auto-signé du MySQL, `DATABASE_URL` sans `sslaccept=accept_invalid_certs`). Les 20 autres scénarios passent. Prochaine étape : correction d'environnement ou de `dump.ts` par le lead dev, puis relancer `make e2e FILE=e2e/platform/backups.spec.ts`.
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
