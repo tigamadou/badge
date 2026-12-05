@@ -32,7 +32,7 @@ async function extract(stream: Readable, slow = false): Promise<Map<string, Buff
   const done = new Promise<void>((resolve, reject) => {
     ex.on("entry", (header, entryStream, next) => {
       const chunks: Buffer[] = [];
-      entryStream.on("data", (c: Buffer) => chunks.push(c));
+      entryStream.on("data", (c: unknown) => chunks.push(c as Buffer));
       entryStream.on("end", async () => {
         files.set(header.name, Buffer.concat(chunks));
         if (slow) await new Promise((r) => setTimeout(r, 5));

@@ -20,6 +20,9 @@ export type DatabaseCredentials = {
   user: string;
   password: string;
   database: string;
+  // Reprend le choix de l'operateur dans DATABASE_URL (`sslaccept=accept_invalid_certs`, comme pour Prisma) ;
+  // sinon le client verifie le certificat du serveur.
+  acceptInvalidCerts: boolean;
 };
 
 export function parseDatabaseUrl(url: string): DatabaseCredentials {
@@ -30,6 +33,7 @@ export function parseDatabaseUrl(url: string): DatabaseCredentials {
     user: decodeURIComponent(u.username),
     password: decodeURIComponent(u.password),
     database: decodeURIComponent(u.pathname.replace(/^\//, "")),
+    acceptInvalidCerts: u.searchParams.get("sslaccept") === "accept_invalid_certs",
   };
 }
 
@@ -54,6 +58,7 @@ export async function writeMysqlDefaultsFile(dir: string, creds: DatabaseCredent
     `port=${creds.port}`,
     `user=${quote(creds.user)}`,
     `password=${quote(creds.password)}`,
+    ...(creds.acceptInvalidCerts ? ["ssl-verify-server-cert=0"] : []),
     "",
   ].join("\n");
   await writeFile(file, body, { mode: 0o600 });

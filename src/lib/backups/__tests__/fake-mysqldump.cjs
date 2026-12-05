@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- script CommonJS lance par node */
 // Faux mysqldump des tests. Pilote par l'environnement :
 // FAKE_DUMP_MODE = ok | fail | hang ; FAKE_DUMP_REPORT = fichier ou ecrire les arguments et l'etat du fichier d'identifiants.
 const fs = require("node:fs");

@@ -37,6 +37,7 @@ describe("dumpDatabase", () => {
     expect(report.args).toContain("badge_x");
     expect(report.fileMode).toBe("600");
     expect(report.fileContent).toContain("port=3307");
+    expect(report.fileContent).not.toContain("ssl-verify-server-cert");
     expect(readdirSync(dir).filter((f) => f.startsWith("cred-"))).toEqual([]);
   });
 
@@ -77,15 +78,17 @@ describe("dumpDatabase", () => {
 
 describe("parseDatabaseUrl", () => {
   it("decode le mot de passe et applique le port par defaut", () => {
-    expect(parseDatabaseUrl(url)).toEqual({ host: "db.local", port: "3307", user: "root", password: PASSWORD, database: "badge_x" });
+    expect(parseDatabaseUrl(url)).toEqual({ host: "db.local", port: "3307", user: "root", password: PASSWORD, database: "badge_x", acceptInvalidCerts: false });
     expect(parseDatabaseUrl("mysql://u:p@h/db").port).toBe("3306");
+    expect(parseDatabaseUrl("mysql://u:p@h/db?sslaccept=accept_invalid_certs").acceptInvalidCerts).toBe(true);
   });
 });
 
 describe("writeMysqlDefaultsFile", () => {
   it("echappe guillemets et antislashs, mode 0600", async () => {
-    const f = await writeMysqlDefaultsFile(dir, { host: "h", port: "1", user: "u", password: 'a"b\\c', database: "d" });
+    const f = await writeMysqlDefaultsFile(dir, { host: "h", port: "1", user: "u", password: 'a"b\\c', database: "d", acceptInvalidCerts: true });
     expect(readFileSync(f, "utf8")).toContain('password="a\\"b\\\\c"');
+    expect(readFileSync(f, "utf8")).toContain("ssl-verify-server-cert=0");
     expect((await stat(f)).mode & 0o777).toBe(0o600);
   });
 });

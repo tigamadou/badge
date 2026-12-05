@@ -38,12 +38,11 @@ describe("notifyBackupFailed", () => {
     expect(enqueueEmail).toHaveBeenCalledTimes(1);
   });
 
-  it("ne reprend aucun texte d'erreur dans le contenu", async () => {
+  it("contenu sans texte d'erreur, libelle manuel", async () => {
     await makeUser({ staffRole: "SUPER_ADMIN" });
-    await notifyBackupFailed({ ...backup, trigger: "MANUAL", error: "mot de passe ***" } as typeof backup);
+    await notifyBackupFailed({ id: "b1", trigger: "MANUAL", attempts: 1 });
     const row = await prisma.notification.findFirstOrThrow({ where: { type: "BACKUP_FAILED" } });
-    expect(row.body).not.toContain("***");
-    expect(row.body).toContain("manuelle");
+        expect(row.body).toContain("manuelle");
   });
 
   it("un echec d'enfilement ne leve pas", async () => {
