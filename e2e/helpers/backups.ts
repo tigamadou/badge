@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { Client } from "basic-ftp";
 import { createTestStaff, getDb, type TestUser } from "./db";
 
 // Serveur FTP de test de la stack (service `ftp`, FTP simple : pas de FTPS) ; un dossier distant par agent.
@@ -43,4 +44,41 @@ export async function createBackupsReaderStaff(scope: string): Promise<TestUser>
 
 export async function deleteBackupsReaderRole(): Promise<void> {
   await getDb().role.deleteMany({ where: { name: READ_ONLY_ROLE, systemKey: null } });
+}
+
+// Enregistre les reglages du serveur `ftp` en memorisant ceux d'avant ; renvoie la restauration.
+export async function seedFtpSettings(): Promise<() => Promise<void>> {
+  const previous = await getDb().backupSettings.findUnique({ where: { id: "singleton" } });
+  await seedBackupSettings();
+  return async () => {
+    await resetBackupSettings();
+    if (previous) await getDb().backupSettings.create({ data: previous });
+  };
+}
+
+// Vrai si le fichier est present dans le dossier distant de l'agent.
+export async function remoteBackupExists(fileName: string): Promise<boolean> {
+  const { ftpHost, ftpPort, ftpUser, ftpPassword, ftpDirectory } = e2eFtpSettings() as Required<
+    Pick<Prisma.BackupSettingsUncheckedCreateInput, "ftpHost" | "ftpPort" | "ftpUser" | "ftpPassword" | "ftpDirectory">
+  >;
+  const client = new Client(15_000);
+  try {
+    await client.access({ host: ftpHost, port: ftpPort, user: ftpUser, password: ftpPassword, secure: false });
+    await client.cd(ftpDirectory);
+    return (await client.list()).some((f) => f.name === fileName);
+  } catch {
+    return false;
+  } finally {
+    client.close();
+  }
+}
+
+// Ligne Backup inseree directement (par defaut une sauvegarde manuelle en echec).
+export function createTestBackup(data: Partial<Prisma.BackupUncheckedCreateInput> = {}) {
+  return getDb().backup.create({ data: { trigger: "MANUAL", status: "FAILED", ...data } });
+}
+
+// Les e2e tournent sur une base d'agent dediee : toutes les lignes Backup sont retirees.
+export async function deleteTestBackups(): Promise<void> {
+  await getDb().backup.deleteMany();
 }

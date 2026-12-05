@@ -1,14 +1,19 @@
 import { test, expect } from "@playwright/test";
-import { cleanupE2ETestData, disconnectDb } from "../helpers/db";
+import { cleanupE2ETestData, disconnectDb, getDb } from "../helpers/db";
 import { loginAs, loginAsStaff } from "../helpers/auth";
 import { toast } from "../helpers/feedback";
 import { expectNoHorizontalOverflow } from "../helpers/pagination";
 import {
   createBackupsReaderStaff,
   deleteBackupsReaderRole,
+  createTestBackup,
+  deleteTestBackups,
+  remoteBackupExists,
   resetBackupSettings,
   seedBackupSettings,
+  seedFtpSettings,
 } from "../helpers/backups";
+import { readFile } from "node:fs/promises";
 
 // Page /platform/backups, blocs « Serveur FTP » et « Planification » (SUPER_ADMIN seul ; lecture
 // seule avec backups.read). Le test de connexion parle au vrai serveur `ftp` de la stack.
@@ -173,4 +178,135 @@ test.describe("Platform — Sauvegardes (reglages)", () => {
       await expectNoHorizontalOverflow(page);
     });
   }
+});
+
+// Bloc « Sauvegardes » : creation, liste, telechargement et suppression (serveur `ftp` et worker reels).
+test.describe("Platform — Sauvegardes (liste, telechargement et suppression)", () => {
+  let restoreSettings: (() => Promise<void>) | null = null;
+
+  test.beforeEach(async () => {
+    await deleteTestBackups();
+  });
+
+  test.afterEach(async () => {
+    if (restoreSettings) await restoreSettings();
+    restoreSettings = null;
+  });
+
+  test.afterAll(async () => {
+    await deleteTestBackups();
+    await resetBackupSettings();
+    await cleanupE2ETestData();
+    await disconnectDb();
+  });
+
+  test("bout en bout : lancer, voir la ligne reussie, telecharger, annuler puis supprimer", async ({ page }) => {
+    test.setTimeout(240_000);
+    restoreSettings = await seedFtpSettings();
+    await loginAsStaff(page, { role: "SUPER_ADMIN", scope: "e2e-backups-flow" });
+    await page.goto("/platform/backups");
+
+    const create = page.getByRole("button", { name: "Nouvelle sauvegarde" });
+    await expect(page.getByText("Aucune sauvegarde pour le moment.")).toBeVisible();
+    await create.click();
+    await expect(toast(page, "Sauvegarde lancée.")).toBeVisible();
+    const row = page.getByRole("row").filter({ hasText: "Manuelle" });
+    await expect(row).toHaveCount(1);
+    await expect(create).toBeDisabled();
+
+    // Sans recharger : le rafraichissement automatique amene la ligne a « Réussie ».
+    await expect(row).toContainText("Réussie", { timeout: 180_000 });
+    await expect(row).not.toContainText("—");
+    await expect(create).toBeEnabled();
+
+    const backup = await getDb().backup.findFirstOrThrow({ where: { status: "DONE" } });
+    const fileName = backup.fileName!;
+    const downloadPromise = page.waitForEvent("download");
+    await row.getByRole("link", { name: "Télécharger" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^badge-\d{8}-\d{6}\.tar$/);
+    const content = await readFile(await download.path());
+    expect(content.length).toBe(Number(backup.sizeBytes));
+    expect(content.includes("manifest.json")).toBe(true);
+    expect(await remoteBackupExists(fileName)).toBe(true);
+
+    await row.getByRole("button", { name: "Supprimer" }).click();
+    const dialog = page.getByRole("dialog", { name: "Supprimer la sauvegarde ?" });
+    await expect(dialog).toContainText(fileName);
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(1);
+
+    await row.getByRole("button", { name: "Supprimer" }).click();
+    await dialog.getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Aucune sauvegarde pour le moment.")).toBeVisible();
+    expect(await remoteBackupExists(fileName)).toBe(false);
+    expect(await getDb().backup.count({ where: { id: backup.id } })).toBe(0);
+    for (const type of ["BACKUP_REQUESTED", "BACKUP_DOWNLOADED", "BACKUP_DELETED"] as const) {
+      expect(await getDb().activityLog.count({ where: { type, targetId: backup.id } })).toBe(1);
+    }
+  });
+
+  test("409 : une sauvegarde en cours desactive le bouton et refuse le POST", async ({ page }) => {
+    restoreSettings = await seedFtpSettings();
+    await createTestBackup({ status: "RUNNING", lockedBy: "e2e-factice", heartbeatAt: new Date(), startedAt: new Date() });
+    await loginAsStaff(page, { role: "SUPER_ADMIN", scope: "e2e-backups-409" });
+    await page.goto("/platform/backups");
+    await expect(page.getByRole("button", { name: "Nouvelle sauvegarde" })).toBeDisabled();
+    const res = await page.request.post("/api/platform/backups");
+    expect(res.status()).toBe(409);
+    expect((await res.json()).error).toBe("BACKUP_IN_PROGRESS");
+  });
+
+  test("sans FTP configure : bouton desactive avec l'aide, POST refuse en 422", async ({ page }) => {
+    await resetBackupSettings();
+    await loginAsStaff(page, { role: "SUPER_ADMIN", scope: "e2e-backups-noftp" });
+    await page.goto("/platform/backups");
+    await expect(page.getByRole("button", { name: "Nouvelle sauvegarde" })).toBeDisabled();
+    await expect(page.getByText("Configurez d'abord le serveur FTP.")).toBeVisible();
+    const res = await page.request.post("/api/platform/backups");
+    expect(res.status()).toBe(422);
+  });
+
+  test("ligne en echec : message, Supprimer sans Telecharger, suppression sans fichier distant", async ({ page }) => {
+    restoreSettings = await seedFtpSettings();
+    await createTestBackup({ status: "FAILED", error: "Connexion FTP refusée.", startedAt: new Date(), finishedAt: new Date() });
+    await loginAsStaff(page, { role: "SUPER_ADMIN", scope: "e2e-backups-failed" });
+    await page.goto("/platform/backups");
+    const row = page.getByRole("row").filter({ hasText: "Échec" });
+    await expect(row).toContainText("Connexion FTP refusée.");
+    await expect(row.getByRole("link", { name: "Télécharger" })).toHaveCount(0);
+    await row.getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog", { name: "Supprimer la sauvegarde ?" }).getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Aucune sauvegarde pour le moment.")).toBeVisible();
+  });
+
+  test("pagination : 12 lignes, 10 puis 2", async ({ page }) => {
+    for (let i = 0; i < 12; i++) {
+      await createTestBackup({ createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)) });
+    }
+    await loginAsStaff(page, { role: "SUPER_ADMIN", scope: "e2e-backups-pages" });
+    await page.goto("/platform/backups");
+    await expect(page.getByRole("row").filter({ hasText: "Échec" })).toHaveCount(10);
+    await page.getByRole("button", { name: "Page suivante" }).click();
+    await expect(page.getByRole("row").filter({ hasText: "Échec" })).toHaveCount(2);
+  });
+
+  test("STAFF_ADMIN : redirige vers /platform en URL directe", async ({ page }) => {
+    await loginAsStaff(page, { role: "STAFF_ADMIN", scope: "e2e-backups-nomanage" });
+    await page.goto("/platform/backups");
+    await expect(page).toHaveURL(/\/platform$/);
+  });
+
+  test("lecture seule : tableau visible, aucun bouton ; actions refusees par l'API", async ({ page }) => {
+    const reader = await createBackupsReaderStaff("e2e-backups-ro-list");
+    await createTestBackup({ status: "DONE", fileName: "badge-20260101-000000.tar", sizeBytes: BigInt(1024) });
+    await loginAs(page, reader);
+    await page.goto("/platform/backups");
+    await expect(page.getByRole("row").filter({ hasText: "Réussie" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Nouvelle sauvegarde" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Télécharger" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Supprimer" })).toHaveCount(0);
+    expect((await page.request.post("/api/platform/backups")).status()).toBe(403);
+  });
 });
