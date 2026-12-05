@@ -28,7 +28,7 @@ sources:
   - src/components/ui/TableFrame.tsx
   - src/components/ui/Tabs.tsx
   - src/components/ui/Toolbar.tsx
-sourceHash: sha256:070544b93c64645699f1d066bce17b9d26495847445dec7dc8b719ab851a7491
+sourceHash: sha256:b7e0f990db26b7b29b9ba35b1d8f5767e48eb7c4c91856ed1326f889bc6e248f
 updatedAt: 2026-12-04
 ---
 
@@ -55,5 +55,5 @@ Cochez les commandes à traiter avec la case de chaque ligne (« Sélectionner l
 
 La fenêtre indique le nombre de commandes concernées (« N commandes concernées ») et propose le **Gabarit** (« Aucun gabarit : créez-en un dans « Gabarits » avant de générer. » s'il n'y en a pas). Le recto-verso reste imposé par le template de chaque commande. Si des planches existantes seraient remplacées, la fenêtre l'annonce (« N planches existantes seront remplacées ») et **Générer** reste inactif tant que vous n'avez pas coché **Je confirme le remplacement**.
 
-Après **Générer**, la fenêtre affiche le bilan (par exemple « 12 mises en file, 2 ignorées ») et, pour chaque commande ignorée, sa référence et la raison (par exemple une génération déjà en cours). Une commande ignorée n'empêche pas les autres d'être mises en file. **Fermer** vide la sélection ; le suivi des planches (état, mise à jour toutes les 5 secondes, notifications) est inchangé, et le worker génère les planches une à la fois.
+Après **Générer**, la fenêtre affiche le bilan (par exemple « 12 mises en file, 2 ignorées ») et, pour chaque commande ignorée, sa référence et la raison (par exemple une génération déjà en cours). Avec **Tout générer**, les commandes dont la planche est déjà en attente ou en cours sont laissées de côté : elles ne sont ni mises en file ni comptées parmi les ignorées. Pendant l'envoi, la fenêtre ne peut pas être fermée. Une commande ignorée n'empêche pas les autres d'être mises en file. **Fermer** vide la sélection ; le suivi des planches (état, mise à jour toutes les 5 secondes, notifications) est inchangé, et le worker génère les planches une à la fois.
 :::

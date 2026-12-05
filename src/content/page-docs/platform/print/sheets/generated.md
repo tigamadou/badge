@@ -28,7 +28,7 @@ sources:
   - src/components/ui/TableFrame.tsx
   - src/components/ui/Tabs.tsx
   - src/components/ui/Toolbar.tsx
-sourceHash: sha256:83d5ca002007d7736a2157e9b7b97271f97c2a3cf84bab74867455c8d8d18c13
+sourceHash: sha256:734c9de3dd59face40342dc6e7ca974bcc4d46a25adc95e47dacfe5742c0573e
 updatedAt: 2026-12-04
 ---
 

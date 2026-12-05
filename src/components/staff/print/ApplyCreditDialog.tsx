@@ -47,10 +47,10 @@ export function ApplyCreditDialog({
     <Dialog
       open={open}
       title="Appliquer le crédit d'impression"
-      onClose={onClose}
+      onClose={busy ? () => {} : onClose}
       footer={
         <>
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
             Annuler
           </Button>
           <Button type="button" loading={busy} disabled={!valid} onClick={() => void submit()}>

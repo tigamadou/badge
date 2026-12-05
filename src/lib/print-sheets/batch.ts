@@ -19,7 +19,17 @@ export type BatchReport = { queued: number; skipped: number; results: BatchItemR
 type OrderRef = { id: string; reference: string | null; eventId: string | null };
 
 async function resolveRefs(selection: BatchSelection): Promise<OrderRef[]> {
-  if (selection.mode === "ALL_PENDING") return listOrderRefsToGenerate();
+  if (selection.mode === "ALL_PENDING") {
+    // Une planche déjà en attente ou en cours n'est pas « à générer » : elle n'est ni mise en file
+    // ni comptée parmi les ignorées.
+    const refs = await listOrderRefsToGenerate();
+    const busy = await prisma.printSheetGeneration.findMany({
+      where: { printRequestId: { in: refs.map((r) => r.id) }, status: { in: ["PENDING", "RUNNING"] } },
+      select: { printRequestId: true },
+    });
+    const busyIds = new Set(busy.map((g) => g.printRequestId));
+    return refs.filter((r) => !busyIds.has(r.id));
+  }
   const ids = [...new Set(selection.requestIds)];
   const found = await prisma.printRequest.findMany({
     where: { id: { in: ids } },

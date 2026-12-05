@@ -44,7 +44,7 @@ sources:
   - src/components/ui/Feedback.tsx
   - src/components/ui/Icon.tsx
   - src/components/ui/Table.tsx
-sourceHash: sha256:7e5b288347735ae9386855a5028defda8703dc083e9645641ef4a875f0dd6b8f
+sourceHash: sha256:6079e39f088d78697d1fe05695ebfbd19069256c58e9ca2d82be77626ade5258
 updatedAt: 2026-12-04
 ---
 

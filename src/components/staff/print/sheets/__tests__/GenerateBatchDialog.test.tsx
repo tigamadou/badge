@@ -57,6 +57,13 @@ function render(scope: BatchScope, layoutList: LayoutOption[] = layouts, confirm
 }
 
 describe("GenerateBatchDialog", () => {
+  it("envoi en cours : Annuler inactif", () => {
+    const html = renderToStaticMarkup(
+      <BatchFooter canSubmit pending onCancel={() => {}} onSubmit={() => {}} />,
+    );
+    expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>Annuler<\/button>/);
+  });
+
   it("sélection sans planche : pas d'avertissement et Générer actif", () => {
     const html = render({ kind: "ids", rows: [row("a", null), row("b", null), row("c", null)] });
     expect(html).toContain("3 commandes concernées");
