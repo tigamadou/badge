@@ -4,8 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { listPrefix } from "@/lib/storage";
 import { makeEvent, makeStaff, seedFactories } from "@/test/factories";
 import { makeFramedTemplate, makePng, makeWebpHeader } from "@/test/factories-2a";
+import { sampleBytes } from "@/test/upload-bytes";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
+vi.mock("@/lib/storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/storage")>();
+  return { ...actual, uploadFile: vi.fn(actual.uploadFile) };
+});
+import { uploadFile } from "@/lib/storage";
 import { getServerSession } from "next-auth";
 
 function withSession(user: { id: string; email: string; name: string; isStaff: boolean }) {
@@ -36,6 +42,8 @@ function makeReq(
   }
   return new NextRequest(`http://localhost/api/org/${orgId}/upload${query}`, { method: "POST", body: fd });
 }
+
+const count = async (orgId: string) => (await listPrefix(`orgs/${orgId}/images/`)).length;
 
 describe("POST /api/org/[orgId]/upload", () => {
   beforeEach(async () => {
@@ -89,7 +97,7 @@ describe("POST /api/org/[orgId]/upload", () => {
     const { org } = await seedOrgWithMember("MANAGER");
     const { POST } = await import("@/app/api/org/[orgId]/upload/route");
     const res = await POST(
-      makeReq(org.id, { name: "d.pdf", type: "application/pdf", bytes: Buffer.from("%PDF") }),
+      makeReq(org.id, { name: "d.pdf", type: "application/pdf", bytes: sampleBytes("application/pdf") }),
       { params: Promise.resolve({ orgId: org.id }) },
     );
     expect(res.status).toBe(415);
@@ -97,15 +105,32 @@ describe("POST /api/org/[orgId]/upload", () => {
     expect(json.code).toBe("BAD_TYPE");
   });
 
+  it("returns 415 BAD_TYPE pour du HTML annoncé image/png et pour un type annoncé différent du type réel", async () => {
+    const { org } = await seedOrgWithMember("MANAGER");
+    const { POST } = await import("@/app/api/org/[orgId]/upload/route");
+    const params = { params: Promise.resolve({ orgId: org.id }) };
+    const html = { name: "p.png", type: "image/png", bytes: Buffer.from("<html><script>1</script></html>") };
+    expect((await POST(makeReq(org.id, html), params)).status).toBe(415);
+    const wrong = { name: "p.jpg", type: "image/jpeg", bytes: sampleBytes("image/png") };
+    const res = await POST(makeReq(org.id, wrong), params);
+    expect(res.status).toBe(415);
+    expect((await res.json()).code).toBe("BAD_TYPE");
+    expect(await count(org.id)).toBe(0);
+  });
+
   it("returns 413 TOO_LARGE for files over 5 Mo", async () => {
     const { org } = await seedOrgWithMember("MANAGER");
     const { POST } = await import("@/app/api/org/[orgId]/upload/route");
     const big = Buffer.alloc(5 * 1024 * 1024 + 1);
+    const spy = vi.spyOn(File.prototype, "arrayBuffer");
     const res = await POST(
       makeReq(org.id, { name: "big.jpg", type: "image/jpeg", bytes: big }),
       { params: Promise.resolve({ orgId: org.id }) },
     );
+    const read = spy.mock.calls.length;
+    spy.mockRestore();
     expect(res.status).toBe(413);
+    expect(read).toBe(0);
     const json = await res.json();
     expect(json.code).toBe("TOO_LARGE");
   });
@@ -114,12 +139,13 @@ describe("POST /api/org/[orgId]/upload", () => {
     const { org } = await seedOrgWithMember("MANAGER");
     const { POST } = await import("@/app/api/org/[orgId]/upload/route");
     const res = await POST(
-      makeReq(org.id, { name: "p.jpg", type: "image/jpeg", bytes: Buffer.from("xxx") }),
+      makeReq(org.id, { name: "p.jpg", type: "image/jpeg", bytes: sampleBytes("image/jpeg") }),
       { params: Promise.resolve({ orgId: org.id }) },
     );
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.storageKey).toMatch(new RegExp(`^orgs/${org.id}/images/.+\\.jpg$`));
+    expect(vi.mocked(uploadFile).mock.calls.at(-1)?.[2]).toBe("image/jpeg");
   });
 
   it("accepts PNG and WebP too, with the matching extension (OWNER satisfies MANAGER)", async () => {
@@ -127,18 +153,20 @@ describe("POST /api/org/[orgId]/upload", () => {
     const { POST } = await import("@/app/api/org/[orgId]/upload/route");
 
     const resPng = await POST(
-      makeReq(org.id, { name: "p.png", type: "image/png", bytes: Buffer.from("x") }),
+      makeReq(org.id, { name: "p.png", type: "image/png", bytes: sampleBytes("image/png") }),
       { params: Promise.resolve({ orgId: org.id }) },
     );
     expect(resPng.status).toBe(200);
     expect((await resPng.json()).storageKey).toMatch(/\.png$/);
+    expect(vi.mocked(uploadFile).mock.calls.at(-1)?.[2]).toBe("image/png");
 
     const resWebp = await POST(
-      makeReq(org.id, { name: "p.webp", type: "image/webp", bytes: Buffer.from("x") }),
+      makeReq(org.id, { name: "p.webp", type: "image/webp", bytes: sampleBytes("image/webp") }),
       { params: Promise.resolve({ orgId: org.id }) },
     );
     expect(resWebp.status).toBe(200);
     expect((await resWebp.json()).storageKey).toMatch(/\.webp$/);
+    expect(vi.mocked(uploadFile).mock.calls.at(-1)?.[2]).toBe("image/webp");
   });
 });
 
@@ -162,8 +190,6 @@ describe("POST /api/org/[orgId]/upload?purpose=", () => {
     return { org, event, call };
   }
   const png = (w: number, h: number) => ({ name: "i.png", type: "image/png", bytes: makePng(w, h) });
-  const count = async (orgId: string) => (await listPrefix(`orgs/${orgId}/images/`)).length;
-
   it("accepte un logo au bon ratio et rend ses dimensions", async () => {
     const { event, call } = await setup();
     const res = await call(png(136, 136), `?purpose=logo&eventId=${event.id}`);
@@ -207,7 +233,7 @@ describe("POST /api/org/[orgId]/upload?purpose=", () => {
   it("refuse un fichier .png qui contient du texte", async () => {
     const { event, call } = await setup();
     const res = await call(
-      { name: "i.png", type: "image/png", bytes: Buffer.from("texte") },
+      { name: "i.png", type: "image/png", bytes: sampleBytes("image/png") },
       `?purpose=logo&eventId=${event.id}`,
     );
     expect(res.status).toBe(400);

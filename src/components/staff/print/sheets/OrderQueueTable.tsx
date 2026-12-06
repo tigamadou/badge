@@ -6,9 +6,12 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Dialog } from "@/components/ui/Dialog";
+import { Checkbox } from "@/components/ui/FormControls";
 import { Table } from "@/components/ui/Table";
 import type { LayoutOption } from "@/components/staff/print/GenerationForm";
 import { GenerateOrderSheetDialog } from "@/components/staff/print/sheets/GenerateOrderSheetDialog";
+import { GenerateBatchDialog, type BatchScope } from "@/components/staff/print/sheets/GenerateBatchDialog";
+import { isActiveRow, selectableIds } from "@/components/staff/print/sheets/batch-summary";
 import type { OrderQueueRow } from "@/lib/print-sheets/order-queue";
 import { mergeRows } from "@/components/staff/print/sheets/merge-rows";
 import { GenerationStatePill } from "@/components/staff/print/sheets/GenerationStatePill";
@@ -20,7 +23,7 @@ export const ORDER_REFRESH_INTERVAL_MS = 5000;
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
 const fmtDate = (iso: string | null) => (iso ? dateFmt.format(new Date(iso)) : "—");
 
-const isActive = (r: OrderQueueRow) => r.sheet?.status === "PENDING" || r.sheet?.status === "RUNNING";
+const isActive = isActiveRow;
 
 // File des commandes : « À traiter » (génération) ou « Générées » (état, téléchargement, regénération).
 export function OrderQueueTable({
@@ -28,11 +31,17 @@ export function OrderQueueTable({
   initial,
   layouts,
   canGenerate,
+  maxBatch,
+  allScope,
 }: {
   mode: "pending" | "generated";
   initial: OrderQueueRow[];
   layouts: LayoutOption[];
   canGenerate: boolean;
+  // Plafond d'une sélection par identifiants (lu côté serveur).
+  maxBatch: number;
+  // « À traiter » seulement : portée de « Tout générer » sur toute la file.
+  allScope?: { total: number; existing: number };
 }) {
   const router = useRouter();
   // Lignes rafraîchies par polling, valables tant que les données serveur n'ont pas changé.
@@ -40,6 +49,10 @@ export function OrderQueueTable({
   const rows = polled && polled.from === initial ? polled.rows : initial;
   const [target, setTarget] = useState<OrderQueueRow | null>(null);
   const [preview, setPreview] = useState<OrderQueueRow | null>(null);
+  // Sélection par identifiant de commande, conservée d'une page à l'autre (la ligne est mémorisée
+  // pour annoncer les planches remplacées).
+  const [selected, setSelected] = useState<Map<string, OrderQueueRow>>(new Map());
+  const [batch, setBatch] = useState<BatchScope | null>(null);
   const inFlight = useRef(false);
   const generated = mode === "generated";
   const active = rows.some(isActive);
@@ -60,6 +73,18 @@ export function OrderQueueTable({
         const next = mergeRows(shown.current, fresh, (r) => r.requestId);
         const { ready, failed } = detectTransitions(shown.current, next);
         setPolled({ from: initial, rows: next });
+        // Une ligne rafraîchie garde son état coché ; une ligne qui n'est plus cochable (en cours, ou
+        // terminée donc sortie de « À traiter ») est décochée.
+        const freshById = new Map(fresh.map((r) => [r.requestId, r]));
+        setSelected((prev) => {
+          const out = new Map<string, OrderQueueRow>();
+          for (const [id, old] of prev) {
+            const now = freshById.get(id) ?? old;
+            if (isActive(now) || (mode === "pending" && now.sheet?.status === "DONE")) continue;
+            out.set(id, now);
+          }
+          return out;
+        });
         for (const r of ready) toastSuccess(`Planche de ${r.reference} prête`);
         for (const r of failed) toastError(`La génération de la planche de ${r.reference} a échoué`);
         // En « À traiter », une planche terminée sort de la file : relecture de la tranche serveur.
@@ -85,6 +110,49 @@ export function OrderQueueTable({
     setTarget(null);
     router.refresh();
   }
+
+  function toggle(r: OrderQueueRow, on: boolean) {
+    setSelected((prev) => {
+      const out = new Map(prev);
+      if (on) out.set(r.requestId, r);
+      else out.delete(r.requestId);
+      return out;
+    });
+  }
+
+  const pageIds = selectableIds(rows);
+  const allChecked = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+  function toggleAll(on: boolean) {
+    setSelected((prev) => {
+      const out = new Map(prev);
+      for (const r of rows) {
+        if (isActive(r)) continue;
+        if (on) out.set(r.requestId, r);
+        else out.delete(r.requestId);
+      }
+      return out;
+    });
+  }
+  const overLimit = selected.size > maxBatch;
+
+  function batchDone() {
+    setBatch(null);
+    setSelected(new Map());
+    router.refresh();
+  }
+
+  const selectColumn = {
+    key: "select",
+    header: "",
+    render: (r: OrderQueueRow) =>
+      isActive(r) ? null : (
+        <Checkbox
+          checked={selected.has(r.requestId)}
+          onChange={(on) => toggle(r, on)}
+          label={<span className="sr-only">Sélectionner la commande {r.reference}</span>}
+        />
+      ),
+  };
 
   const common = [
     {
@@ -144,7 +212,7 @@ export function OrderQueueTable({
     ),
   };
 
-  const columns = generated
+  const dataColumns = generated
     ? [
         ...common,
         stateColumn,
@@ -159,10 +227,39 @@ export function OrderQueueTable({
         actionsColumn,
       ]
     : [...common, stateColumn, actionsColumn];
+  const columns = canGenerate ? [selectColumn, ...dataColumns] : dataColumns;
 
   return (
     <Card>
       <CardBody className="px-0 py-0">
+        {canGenerate && rows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 px-4 py-3">
+            <Checkbox checked={allChecked} onChange={toggleAll} label="Tout cocher" />
+            {selected.size > 0 && <span className="text-sm text-slate-600">{selected.size} sélectionnée(s)</span>}
+            <Button
+              type="button"
+              disabled={selected.size === 0 || overLimit}
+              onClick={() => setBatch({ kind: "ids", rows: [...selected.values()] })}
+            >
+              Générer la sélection
+            </Button>
+            {!generated && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!allScope || allScope.total === 0}
+                onClick={() => allScope && setBatch({ kind: "all", ...allScope })}
+              >
+                Tout générer
+              </Button>
+            )}
+            {overLimit && (
+              <p className="basis-full text-sm text-warn">
+                Au plus {maxBatch} commandes par sélection : décochez-en {selected.size - maxBatch}.
+              </p>
+            )}
+          </div>
+        )}
         {rows.length === 0 ? (
           <p className="px-6 py-6 text-center text-sm text-slate-400">
             {generated ? "Aucune planche générée." : "Aucune commande à traiter."}
@@ -180,6 +277,7 @@ export function OrderQueueTable({
           onDone={done}
         />
       )}
+      {batch && <GenerateBatchDialog scope={batch} layouts={layouts} onClose={() => setBatch(null)} onDone={batchDone} />}
       {preview?.sheet?.downloadUrl && (
         <Dialog open title={`Planche — ${preview.reference}`} onClose={() => setPreview(null)}>
           <iframe

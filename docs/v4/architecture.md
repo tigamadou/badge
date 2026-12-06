@@ -38,6 +38,10 @@ Renommage v4 : ancien `/staff` -> `/platform`, ancien `/admin` -> `/org`.
   permission** : chaque entree porte la meme permission que la page cible et ses routes de
   lecture. Le menu suit le serveur, jamais l'inverse ; chaque page et chaque route
   reverifie sa permission cote serveur.
+- Le menu plateforme comporte « Sauvegardes » (`backups.read`) et « Pages » (`site_pages.read`) ;
+  le lien « Documentation » a disparu des quatre menus (les pages `/.../docs` restent, atteintes par le
+  panneau d'aide) ; le composant `ViewSiteLink` ajoute un lien « Voir le site » dans l'en-tete des
+  quatre espaces connectes.
 
 ## RBAC : roles et permissions
 
@@ -67,6 +71,12 @@ hierarchiques (`StaffRole`, `OrgRole`, `EventRole`) par des **permissions atomiq
   `make migrate-roles`), `src/lib/user-context.ts` retombe sur la colonne d'enum ; les routes
   de changement de role ecrivent `roleId` ET la colonne d'enum. Les colonnes d'enum sont
   conservees, inutilisees par les gardes, jusqu'a un changement ulterieur.
+
+Les cinq permissions de la spec 46 (`backups.read`, `backups.manage`, `site_pages.read`,
+`site_pages.update`, `settings.maintenance.update`) sont reservees a `SUPER_ADMIN` par defaut.
+La matrice de refus des routes plateforme repose sur un moteur partage
+(`src/app/api/platform/__tests__/permission-matrix.shared.ts`) : un fichier
+`permission-matrix-<lot>.test.ts` par lot, qui appelle `runMatrix`.
 
 ### Pouvoir staff explicite
 

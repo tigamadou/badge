@@ -14,13 +14,17 @@ niveau hiérarchique ; le code fait foi.
 
 ### Rôles en base, catalogue en code
 
-- **Catalogue** (`src/lib/permissions/catalog.ts`) : 98 permissions atomiques
-  (56 plateforme, 18 organisation, 20 évènement, 4 participant). Chaque entrée porte
+- **Catalogue** (`src/lib/permissions/catalog.ts`) : 103 permissions atomiques
+  (61 plateforme, 18 organisation, 20 évènement, 4 participant). Chaque entrée porte
   `{ key, scope, domain, label, description, reserved? }`. Le type `Permission` est dérivé du
   catalogue. Quatre clés sont `reserved` (gestion des droits : `platform.roles.manage`,
   `users.permissions.manage`, `org.roles.manage`, `org.members.permissions.manage`) : elles
   n'existent que dans les rôles système qui les portent et ne se cochent ni dans un rôle
   personnalisé ni par ajustement.
+- **Permissions de la spec 46** (sauvegardes, pages publiques, maintenance) : `backups.read`,
+  `backups.manage`, `site_pages.read`, `site_pages.update`, `settings.maintenance.update`. Aucun
+  rôle système ne les porte : `SUPER_ADMIN` seul (calculé), les autres s'obtiennent par un rôle
+  personnalisé. Voir la spec 46.
 - **Rôles** (tables `Role`, `RolePermission`, `UserPermissionOverride`) : un rôle est un
   ensemble de permissions. `User.platformRoleId`, `OrgMembership.roleId` et
   `EventMembership.roleId` le référencent (nullables pendant la transition).
@@ -260,7 +264,7 @@ observateur) ; le bandeau de rôle a disparu.
 
 | Entrée de l'organisation | Permission (l'une d'elles) |
 |---|---|
-| Tableau de bord, Notifications, Documentation | `org.read` |
+| Tableau de bord, Notifications | `org.read` |
 | Événements | `org.events.list` |
 | Membres | `org.members.read` |
 | Rôles (`/org/[orgId]/roles`, lot 2c) | `org.roles.manage` |
@@ -273,7 +277,7 @@ observateur) ; le bandeau de rôle a disparu.
 | Entrée de l'évènement | Permission (l'une d'elles) |
 |---|---|
 | Tableau de bord | `event.read.aggregated`, `event.read.detailed`, `scan.check-in` |
-| Notifications, Documentation | toute permission sur l'évènement |
+| Notifications | toute permission sur l'évènement |
 | Vue d'ensemble | `event.read.aggregated`, **sans** `event.read.detailed` (sinon Inscriptions la remplace) |
 | Inscriptions, Catégories | `event.read.detailed` |
 | Badges | `badge.print` |
@@ -285,9 +289,9 @@ observateur) ; le bandeau de rôle a disparu.
 | Journal (groupe « Administration ») | `event.activity.read` ou `scan.history.read` |
 
 Résultat par rôle système : Propriétaire voit tout ; Gestionnaire ni Rôles ni Paramètres ; Auditeur la
-consultation (sans Abonnement ni Paiements) ; **Agent** : Tableau de bord, Notifications, Événements, Documentation.
-Dans un évènement, l'**Opérateur** a Inscriptions, Badges, Catégories, Scanner et Journal ; l'**Imprimeur** Notifications,
-Badges et Documentation (sans groupe « Administration ») ; l'**Observateur** Tableau de bord et Vue d'ensemble ; l'**Agent**
+consultation (sans Abonnement ni Paiements) ; **Agent** : Tableau de bord, Notifications, Événements.
+Dans un évènement, l'**Opérateur** a Inscriptions, Badges, Catégories, Scanner et Journal ; l'**Imprimeur** Notifications
+et Badges (sans groupe « Administration ») ; l'**Observateur** Tableau de bord et Vue d'ensemble ; l'**Agent**
 Tableau de bord, Badges, Poste sur place, Scanner et Journal (ses scans).
 
 ### Pages gardées

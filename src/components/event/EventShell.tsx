@@ -4,6 +4,8 @@ import type { Permission } from "@/lib/permissions";
 import { AppShell } from "@/components/layout/AppShell";
 import { SidebarNav } from "@/components/admin/SidebarNav";
 import { eventNavFor } from "./event-nav";
+import { MaintenanceBanner } from "@/components/maintenance/MaintenanceBanner";
+import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { UserAvatar } from "@/components/layout/UserAvatar";
 import {
   SHELL_BANNER,
@@ -66,13 +68,16 @@ export function EventShell({
       sidebar={<SidebarNav items={nav} />}
       sidebarFooter={<div className={SIDEBAR_FOOTER_TEXT}>{user.email}</div>}
       banner={
-        isStaffMode ? (
-          <div className={`${SHELL_BANNER} sm:flex sm:items-center sm:gap-2.5 sm:px-5 sm:py-2.5`}>
-            <strong className="font-semibold">Mode staff</strong>
-            <span className="sm:hidden"> — actions auditées</span>
-            <span className="hidden sm:inline">— vos actions sont auditées et visibles par le OWNER.</span>
-          </div>
-        ) : undefined
+        <>
+          <MaintenanceBanner />
+          {isStaffMode && (
+            <div className={`${SHELL_BANNER} sm:flex sm:items-center sm:gap-2.5 sm:px-5 sm:py-2.5`}>
+              <strong className="font-semibold">Mode staff</strong>
+              <span className="sm:hidden"> — actions auditées</span>
+              <span className="hidden sm:inline">— vos actions sont auditées et visibles par le OWNER.</span>
+            </div>
+          )}
+        </>
       }
       header={
         <>
@@ -83,6 +88,7 @@ export function EventShell({
           </nav>
           <PageDocButton />
           <NotificationBell scope={{ kind: "event", eventId: event.id }} />
+          <ViewSiteLink />
           <UserAvatar name={user.name} photoUrl={photoUrl ?? null} size={30} />
         </>
       }

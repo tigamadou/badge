@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { displayFont } from "@/components/marketing/styles";
 import { ContactForm } from "./ContactForm";
+import { buildSitePageMetadata } from "@/lib/site-pages/metadata";
 
-export const metadata: Metadata = {
-  title: "Badge — Contact",
-  description: "Demandez une démonstration ou posez-nous vos questions. Notre équipe vous répond sous un jour ouvré.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSitePageMetadata("contact");
+}
 
 const INFO: { icon: IconName; title: string; value: string; href?: string }[] = [
   { icon: "mail", title: "E-mail", value: "contact@badge.app", href: "mailto:contact@badge.app" },

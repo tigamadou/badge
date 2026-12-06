@@ -16,7 +16,12 @@ vi.mock("@/lib/subscription-access", async () => {
     })),
   };
 });
+vi.mock("@/lib/storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/storage")>();
+  return { ...actual, uploadFile: vi.fn(actual.uploadFile) };
+});
 import { getServerSession } from "next-auth";
+import { uploadFile } from "@/lib/storage";
 
 // v4 Task 5.4 : upload photo/piece d'identite par un ADMIN d'evenement (fonctionne meme
 // event.registrationOpen=false, contrairement a /api/upload). Reserve au role ADMIN.
@@ -29,6 +34,7 @@ function noSession() {
 }
 
 import { makePng } from "@/test/factories-2a";
+import { sampleBytes } from "@/test/upload-bytes";
 
 const stamp = () => `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -151,8 +157,12 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     const { POST } = await import("../route");
     const big = Buffer.alloc(5 * 1024 * 1024 + 1);
     const req = makeReq(org.id, event.id, "photo", { name: "big.jpg", type: "image/jpeg", bytes: big });
+    const spy = vi.spyOn(File.prototype, "arrayBuffer");
     const res = await POST(req, { params: Promise.resolve({ orgId: org.id, eventId: event.id }) });
+    const read = spy.mock.calls.length;
+    spy.mockRestore();
     expect(res.status).toBe(413);
+    expect(read).toBe(0);
     const json = await res.json();
     expect(json.code).toBe("TOO_LARGE");
   });
@@ -165,6 +175,7 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.storageKey).toMatch(new RegExp(`^events/${event.id}/photos/.+\\.png$`));
+    expect(vi.mocked(uploadFile).mock.calls.at(-1)?.[2]).toBe("image/png");
   });
 
   it("accepts a valid PDF for kind=document and returns an events/.../idDocuments storage key", async () => {
@@ -173,12 +184,13 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     const req = makeReq(org.id, event.id, "document", {
       name: "d.pdf",
       type: "application/pdf",
-      bytes: Buffer.from("%PDF"),
+      bytes: sampleBytes("application/pdf"),
     });
     const res = await POST(req, { params: Promise.resolve({ orgId: org.id, eventId: event.id }) });
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.storageKey).toMatch(new RegExp(`^events/${event.id}/idDocuments/.+\\.pdf$`));
+    expect(vi.mocked(uploadFile).mock.calls.at(-1)?.[2]).toBe("application/pdf");
   });
 
   it("rejects a PDF when kind=photo", async () => {
@@ -187,10 +199,24 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     const req = makeReq(org.id, event.id, "photo", {
       name: "d.pdf",
       type: "application/pdf",
-      bytes: Buffer.from("%PDF"),
+      bytes: sampleBytes("application/pdf"),
     });
     const res = await POST(req, { params: Promise.resolve({ orgId: org.id, eventId: event.id }) });
     expect(res.status).toBe(415);
+  });
+
+  it("refuse du HTML annoncé image/png et un type annoncé différent du type réel", async () => {
+    const { org, event } = await seedEventWithMember();
+    const { POST } = await import("../route");
+    const params = { params: Promise.resolve({ orgId: org.id, eventId: event.id }) };
+    const html = { name: "p.png", type: "image/png", bytes: Buffer.from("<html><script>1</script></html>") };
+    expect((await POST(makeReq(org.id, event.id, "photo", html), params)).status).toBe(415);
+    const wrong = { name: "p.jpg", type: "image/jpeg", bytes: makePng(420, 540) };
+    const res = await POST(makeReq(org.id, event.id, "photo", wrong), params);
+    expect(res.status).toBe(415);
+    expect((await res.json()).code).toBe("BAD_TYPE");
+    const pdfAsDoc = { name: "d.pdf", type: "image/png", bytes: sampleBytes("application/pdf") };
+    expect((await POST(makeReq(org.id, event.id, "document", pdfAsDoc), params)).status).toBe(415);
   });
 
   async function sender(kind: "photo" | "document") {
@@ -221,7 +247,7 @@ describe("POST /api/org/[orgId]/events/[eventId]/upload", () => {
     expect((await send(png(428, 540))).status).toBe(200);
     expect((await send(png(429, 540))).status).toBe(422);
 
-    const text = await send({ name: "p.png", type: "image/png", bytes: Buffer.from("texte") });
+    const text = await send({ name: "p.png", type: "image/png", bytes: sampleBytes("image/png") });
     expect(text.status).toBe(400);
     expect((await text.json()).code).toBe("INVALID_IMAGE");
   });

@@ -22,7 +22,6 @@ export const ORG_NAV: readonly OrgNavSpec[] = [
   { suffix: "/payments", label: "Paiements", icon: "file", anyOf: ["billing.payments.read"] },
   { suffix: "/settings", label: "Paramètres", icon: "settings", anyOf: ["org.update"] },
   { suffix: "/activity", label: "Journal", icon: "scroll-text", anyOf: ["org.activity.read"] },
-  { suffix: "/docs", label: "Documentation", icon: "file", anyOf: ["org.read"] },
 ];
 
 export function orgNavFor(orgId: string, permissions: ReadonlySet<Permission>): NavLink[] {

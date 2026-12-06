@@ -13,6 +13,15 @@ const perms = (k: SystemRoleKey) => new Set<string>(SYSTEM_ROLES[k].permissions)
 const sorted = (k: SystemRoleKey) => [...perms(k)].sort();
 const exact = (list: string[]) => [...list].sort();
 
+describe("permissions de la mission sauvegardes-site-public", () => {
+  it.each(["backups.read", "backups.manage", "site_pages.read", "site_pages.update", "settings.maintenance.update"])(
+    "%s : SUPER_ADMIN seul",
+    (key) => {
+      expect(KEYS.filter((k) => perms(k).has(key))).toEqual(["SUPER_ADMIN"]);
+    },
+  );
+});
+
 describe("invariants des rôles système", () => {
   it("définit les 14 rôles avec un nom et une description", () => {
     expect(KEYS).toHaveLength(14);
@@ -122,7 +131,7 @@ describe("valeurs exactes", () => {
     expect([...s].filter((p) => p.startsWith("print.sheets") || p === "badge.print")).toEqual([]);
   });
 
-  it("STAFF_ADMIN = SUPER_ADMIN moins les clés réservées au sommet et à l'OWNER", () => {
+  it("STAFF_ADMIN = SUPER_ADMIN moins les clés réservées au sommet, à l'OWNER et à SUPER_ADMIN seul", () => {
     const missing = [
       "organizations.delete",
       "users.staff.assign_top_role",
@@ -133,6 +142,11 @@ describe("valeurs exactes", () => {
       "org.members.permissions.manage",
       "billing.subscription.pay",
       "print.quote.accept",
+      "backups.read",
+      "backups.manage",
+      "site_pages.read",
+      "site_pages.update",
+      "settings.maintenance.update",
     ];
     const expected = [...perms("SUPER_ADMIN")].filter((p) => !missing.includes(p));
     expect(sorted("STAFF_ADMIN")).toEqual(exact(expected));

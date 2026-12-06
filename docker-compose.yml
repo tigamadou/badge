@@ -20,9 +20,10 @@ services:
       - app
     restart: unless-stopped
 
-  # Initialisation ponctuelle, relancee a chaque `up` : synchronise le schema
+  # Initialisation ponctuelle, relancee a chaque `up` : applique les migrations
   # Prisma puis cree le SUPER_ADMIN (SEED_SUPER_ADMIN_*) si la base n'en a aucun.
-  # Seul endroit du deploiement ou tourne `prisma db push`. `app` attend sa fin.
+  # Seul endroit ou le schema est applique (`scripts/db/migrer.sh` : `migrate deploy`, bascule
+  # automatique d'une base existante). `app` attend sa fin.
   init:
     container_name: badge-init
     # Image `tools` (stage builder) : contient prisma, tsx et src/.
@@ -35,10 +36,17 @@ services:
     networks:
       - default
       - rendu
-    command: ["sh", "-c", "npx prisma db push --accept-data-loss && SEED_MODE=super-admin npx tsx prisma/seed.ts"]
+    # Spec 42 : donnees de reference remplies seulement si leurs tables sont vides (jamais
+    # modifiees), SUPER_ADMIN initial si absent. Les templates de badge passent par le
+    # stockage et le service de rendu : init attend qu'ils soient sains.
+    command: ["sh", "-c", "sh scripts/db/migrer.sh && SEED_MODE=reference npx tsx prisma/seed.ts"]
     restart: "no"
     depends_on:
       mysql:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+      renderer:
         condition: service_healthy
 
   # Service de rendu des badges (Chromium) : PDF, document fige, epreuve PNG. Jamais
@@ -145,7 +153,10 @@ services:
     # Spec 41 : aucun port publie (Docker contourne ufw). Acces : phpMyAdmin par
     # tunnel SSH, ou `docker exec -it badge-db mysql`.
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      # Spec 42 : par TCP. Au premier demarrage d'un volume vide, MySQL fait tourner un
+      # serveur temporaire joignable seulement par le socket : `-h localhost` (socket) le
+      # declarait sain trop tot et `init` echouait (P1001).
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
       interval: 5s
       timeout: 5s
       retries: 10

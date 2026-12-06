@@ -16,6 +16,8 @@ export const DOMAIN_LABELS: Record<PermissionDomain, string> = {
   badge_templates: "Templates de badge",
   email_jobs: "Envois d'e-mails",
   activity: "Journal d'activité",
+  backups: "Sauvegardes",
+  site_pages: "Pages publiques",
   print_requests: "Commandes d'impression",
   print_catalog: "Catalogue d'impression",
   print_layouts: "Gabarits de planche",

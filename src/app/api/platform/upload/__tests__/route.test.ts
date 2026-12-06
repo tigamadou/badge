@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { makeStaff, makeUser } from "@/test/factories";
+import { sampleBytes } from "@/test/upload-bytes";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("@/lib/storage", async (orig) => ({
@@ -9,6 +10,7 @@ vi.mock("@/lib/storage", async (orig) => ({
   uploadFile: vi.fn(async () => undefined),
 }));
 import { getServerSession } from "next-auth";
+import { uploadFile } from "@/lib/storage";
 
 const uniq = (p: string) => `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -31,8 +33,8 @@ function makeReq(context: string | null, file?: F, requestId?: string): NextRequ
   return new NextRequest(`http://localhost/api/platform/upload${qs}`, { method: "POST", body: fd });
 }
 const noParams = { params: Promise.resolve({}) };
-const jpg: F = { name: "p.jpg", type: "image/jpeg", bytes: Buffer.from("xxx") };
-const pdf: F = { name: "d.pdf", type: "application/pdf", bytes: Buffer.from("%PDF") };
+const jpg: F = { name: "p.jpg", type: "image/jpeg", bytes: sampleBytes("image/jpeg") };
+const pdf: F = { name: "d.pdf", type: "application/pdf", bytes: sampleBytes("application/pdf") };
 
 async function post(req: NextRequest) {
   const { POST } = await import("@/app/api/platform/upload/route");
@@ -107,8 +109,12 @@ describe("POST /api/platform/upload", () => {
   it("print-product : 5 Mo + 1 octet -> 413 TOO_LARGE", async () => {
     await login("STAFF_ADMIN");
     const big = { name: "b.jpg", type: "image/jpeg", bytes: Buffer.alloc(5 * 1024 * 1024 + 1) };
+    const spy = vi.spyOn(File.prototype, "arrayBuffer");
     const res = await post(makeReq("print-product", big));
+    const read = spy.mock.calls.length;
+    spy.mockRestore();
     expect(res.status).toBe(413);
+    expect(read).toBe(0);
     expect((await res.json()).code).toBe("TOO_LARGE");
   });
 
@@ -116,7 +122,7 @@ describe("POST /api/platform/upload", () => {
     await login("STAFF_ADMIN");
     const re = /^platform\/print-products\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
     for (const [type, ext] of [["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"]]) {
-      const res = await post(makeReq("print-product", { name: `p.${ext}`, type, bytes: Buffer.from("x") }));
+      const res = await post(makeReq("print-product", { name: `p.${ext}`, type, bytes: sampleBytes(type as "image/jpeg" | "image/png" | "image/webp") }));
       expect(res.status).toBe(200);
       const { storageKey } = await res.json();
       expect(storageKey).toMatch(re);
@@ -158,6 +164,26 @@ describe("POST /api/platform/upload", () => {
     const r = await aRequest();
     const res = await post(makeReq("print-request", { name: "a.txt", type: "text/plain", bytes: Buffer.from("x") }, r.id));
     expect(res.status).toBe(415);
+  });
+
+  it("refuse du HTML annonce image/png et un type annonce different du type reel, sans rien stocker", async () => {
+    await login("STAFF_ADMIN");
+    vi.mocked(uploadFile).mockClear();
+    const html = { name: "p.png", type: "image/png", bytes: Buffer.from("<html><script>1</script></html>") };
+    expect((await post(makeReq("print-product", html))).status).toBe(415);
+    const wrong = { name: "p.jpg", type: "image/jpeg", bytes: sampleBytes("image/png") };
+    const res = await post(makeReq("print-product", wrong));
+    expect(res.status).toBe(415);
+    expect((await res.json()).code).toBe("BAD_TYPE");
+    expect(uploadFile).not.toHaveBeenCalled();
+  });
+
+  it("stocke avec le type detecte", async () => {
+    await login("STAFF_ADMIN");
+    vi.mocked(uploadFile).mockClear();
+    const res = await post(makeReq("print-product", { name: "p.png", type: "image/png", bytes: sampleBytes("image/png") }));
+    expect(res.status).toBe(200);
+    expect(vi.mocked(uploadFile).mock.calls[0][2]).toBe("image/png");
   });
 });
 

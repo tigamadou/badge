@@ -7,7 +7,6 @@ const COLUMNS = [
     links: [
       { label: "Fonctionnalités", href: "/fonctionnalites" },
       { label: "Tarifs", href: "/tarifs" },
-      { label: "Vérifier un badge", href: "/verify" },
       { label: "Se connecter", href: "/login" },
     ],
   },
@@ -16,7 +15,6 @@ const COLUMNS = [
     links: [
       { label: "À propos", href: "/a-propos" },
       { label: "Contact", href: "/contact" },
-      { label: "Galerie des écrans", href: "/styleguide" },
     ],
   },
   {

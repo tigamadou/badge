@@ -19,8 +19,8 @@ sources:
   - src/components/ui/Labels.tsx
   - src/components/ui/StatCard.tsx
   - src/components/ui/StatusBadge.tsx
-sourceHash: sha256:1b8f66d8ddd3ef47432639b6bacc1ada71512a33f65f498c3623983c853e1b48
-updatedAt: 2026-11-13
+sourceHash: sha256:666f31e117dba17ba5f6bb939b7fee8cd7689f16a52caa65c5d9ea3ca0eca9ad
+updatedAt: 2026-12-04
 ---
 
 ## À quoi sert cet écran

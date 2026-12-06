@@ -4,6 +4,8 @@ import { orgNavFor } from "./org-nav";
 import type { Permission } from "@/lib/permissions";
 import { AppShell } from "@/components/layout/AppShell";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { MaintenanceBanner } from "@/components/maintenance/MaintenanceBanner";
+import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { UserAvatar } from "@/components/layout/UserAvatar";
 import {
   SIDEBAR_BRAND,
@@ -36,6 +38,7 @@ export function OrgShell({
 
   return (
     <AppShell
+      banner={<MaintenanceBanner />}
       sidebarHeader={
         <>
           <div className={SIDEBAR_BRAND}>Badge</div>
@@ -57,6 +60,7 @@ export function OrgShell({
           <OrgSelector currentOrgId={org.id} orgs={orgs} isStaff={user.isStaff} />
           <PageDocButton />
           <NotificationBell scope={{ kind: "org", orgId: org.id }} />
+          <ViewSiteLink />
           <UserAvatar name={user.name} photoUrl={photoUrl ?? null} size={30} />
         </>
       }

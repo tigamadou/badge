@@ -1,10 +1,5 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { loadUserContext } from "@/lib/user-context";
-import { resolveHomeRedirect } from "@/lib/org-redirect";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/marketing/SectionHeading";
 import { CtaBand } from "@/components/marketing/CtaBand";
@@ -14,12 +9,11 @@ import { BrowserMock } from "@/components/marketing/BrowserMock";
 import { ScannerMock } from "@/components/marketing/ScannerMock";
 import { PricingCards } from "@/components/marketing/PricingCards";
 import { displayFont, btnPrimaryLg, btnSecondaryLg, btnOnNavy, btnGhostNavy } from "@/components/marketing/styles";
+import { buildSitePageMetadata } from "@/lib/site-pages/metadata";
 
-export const metadata: Metadata = {
-  title: "Badge — Inscriptions, badges & contrôle d'accès pour vos événements",
-  description:
-    "Collectez les inscriptions, modérez-les, générez des badges PDF avec QR code et contrôlez chaque entrée par scan, depuis une seule plateforme.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSitePageMetadata("home");
+}
 
 const FEATURES: { icon: IconName; title: string; desc: string }[] = [
   { icon: "user-check", title: "Inscriptions en ligne", desc: "Formulaires publics personnalisables par événement, avec catégories, champs sur mesure et protection anti-spam." },
@@ -61,13 +55,7 @@ function Tick({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default async function HomePage() {
-  const session = await getServerSession(authOptions);
-  if (session?.user?.id) {
-    const ctx = await loadUserContext(session.user.id);
-    redirect(resolveHomeRedirect(ctx));
-  }
-
+export default function HomePage() {
   return (
     <>
       {/* HERO */}

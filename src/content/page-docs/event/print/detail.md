@@ -41,8 +41,8 @@ sources:
   - src/components/ui/Table.tsx
   - src/components/ui/TableFrame.tsx
   - src/components/ui/Timeline.tsx
-sourceHash: sha256:e8ca1c2cc5c5d9ced1c18920f8edfcfe8392ffb995006029044a2672433be158
-updatedAt: 2026-11-13
+sourceHash: sha256:23577600d2c9755e994e8a68dd1b40b9709a4f073c31c9283cf7ac3544517cac
+updatedAt: 2026-12-04
 ---
 
 ## À quoi sert cet écran

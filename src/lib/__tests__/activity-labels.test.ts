@@ -70,9 +70,43 @@ const ALL_ACTIVITY_TYPES = [
   "ROLE_ARCHIVED",
   "ROLE_RESTORED",
   "USER_PERMISSIONS_CHANGED",
+  "BACKUP_SETTINGS_UPDATED",
+  "BACKUP_FTP_TESTED",
+  "BACKUP_REQUESTED",
+  "BACKUP_DOWNLOADED",
+  "BACKUP_DELETED",
+  "BACKUP_FAILED",
+  "SITE_PAGE_UPDATED",
+  "MAINTENANCE_UPDATED",
 ] as const;
 
 const as = (s: string) => s as ActivityType;
+
+describe("sauvegardes, pages publiques, maintenance", () => {
+  it("libelle les huit types", () => {
+    const labels: Record<string, string> = {
+      BACKUP_SETTINGS_UPDATED: "Réglages de sauvegarde modifiés",
+      BACKUP_FTP_TESTED: "Connexion au serveur de sauvegarde testée",
+      BACKUP_REQUESTED: "Sauvegarde lancée",
+      BACKUP_DOWNLOADED: "Sauvegarde téléchargée",
+      BACKUP_DELETED: "Sauvegarde supprimée",
+      BACKUP_FAILED: "Sauvegarde en échec",
+      SITE_PAGE_UPDATED: "Page publique modifiée",
+      MAINTENANCE_UPDATED: "Mode maintenance modifié",
+    };
+    for (const [type, label] of Object.entries(labels)) expect(describeActivity(as(type))).toBe(label);
+  });
+
+  it("classe les huit types", () => {
+    expect(logKind(as("BACKUP_REQUESTED"))).toBe("creation");
+    expect(logKind(as("BACKUP_DOWNLOADED"))).toBe("acces");
+    expect(logKind(as("BACKUP_DELETED"))).toBe("suppression");
+    for (const t of ["BACKUP_SETTINGS_UPDATED", "SITE_PAGE_UPDATED", "MAINTENANCE_UPDATED"]) {
+      expect(logKind(as(t))).toBe("modification");
+    }
+    for (const t of ["BACKUP_FTP_TESTED", "BACKUP_FAILED"]) expect(logKind(as(t))).toBe("systeme");
+  });
+});
 
 describe("logKind", () => {
   it("classifies the connexion category (USER_LOGIN)", () => {

@@ -70,10 +70,10 @@ export function GenerateOrderSheetDialog({
     <Dialog
       open
       title={`${regenerate ? "Regénérer" : "Générer"} la planche — ${row.reference}`}
-      onClose={onClose}
+      onClose={submit.pending ? () => {} : onClose}
       footer={
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="secondary" disabled={submit.pending} onClick={onClose}>
             Annuler
           </Button>
           <Button type="button" disabled={!layout} loading={submit.pending} onClick={() => void submit.run()}>

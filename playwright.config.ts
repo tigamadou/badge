@@ -30,10 +30,13 @@ export default defineConfig({
   // une regression.
   retries: 1,
   workers: 1,
-  reporter: process.env.CI ? "github" : "list",
+  // Le reporter github seul ne produit aucun rapport : le html alimente l'artefact de la CI.
+  reporter: process.env.CI
+    ? [["github"], ["html", { outputFolder: "playwright-report", open: "never" }]]
+    : "list",
   use: {
     baseURL: BASE_URL,
-    trace: "retain-on-failure", 
+    trace: "retain-on-failure",
     screenshot: "only-on-failure",
     // Une video .webm par test, uniquement en mode UI hote (PLAYWRIGHT_VIDEO=on,
     // pose par `make test-e2e-ui`). Off en mode conteneur pour ne pas generer

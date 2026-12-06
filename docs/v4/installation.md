@@ -19,7 +19,7 @@ make init
 | 2 | `init-env` | Garantit `NPM_TOKEN` dans `.env` : valeur existante, sinon variable du shell, sinon saisie masquee (voir « Jeton du registre »). N'ecrit que cette ligne. |
 | 3 | `dev-build` | Build de l'image dev et demarrage de la stack. |
 | 4 | `init-wait` | Attend que l'app reponde sur `localhost:3785` (5 min max ; le premier `yarn install` est long). |
-| 5 | `db-push` puis `db-seed` | Schema Prisma et donnees de dev (dont les templates de badge). |
+| 5 | `db-migrate` (alias `db-push`) puis `db-seed` | Migrations Prisma et donnees de dev (dont les templates de badge). |
 | 6 | `dev-https` puis `dev-https-check` | `/etc/hosts` + CA Caddy (mot de passe admin demande), puis verification. |
 
 Compte cree par le seed minimal (`make db-seed`) : `admin@badge.local` (SUPER_ADMIN, dev
@@ -72,10 +72,32 @@ sa CA interne (`tls internal`). Le HTTP est redirige vers HTTPS.
 | `renderer` | -- (jamais publie) | -- | Service de rendu des badges (Chromium) : PDF, document fige, epreuve PNG. Image `ghcr.io/tigamadou/pdf-engine-renderer`, tag egal a la version du moteur, **linux/amd64** (emulee par Rosetta sur Mac Apple Silicon). Reseau compose interne `rendu`, joint par `app` via `RENDERER_URL=http://renderer:3000`. Premier telechargement : `docker login ghcr.io` (jeton `read:packages`). |
 | `mailpit` | 8025 | `https://mail.badge.local` | Capture d'emails |
 | `rustfs` | 9001 | `https://s3.badge.local` | Console RustFS (stockage S3, `rustfsadmin` / `rustfsadmin`) |
+| `ftp` | -- (jamais publie) | -- | Serveur FTP de test des sauvegardes (`badge` / `badge`). Reseau compose interne `sauvegardes` (`badge_sauvegardes`), hote `ftp` port 21, joint par `app` et `worker` seulement. |
 | `caddy` | 80 / 443 | -- | Reverse proxy dev HTTPS |
 
 Les ports directs (`localhost:3785`, `localhost:8080`, `localhost:8025`)
 restent exposes en parallele.
+
+## Sauvegardes : outillage (FTP de test et mysqldump)
+
+**Client MySQL.** Les images `app` et `worker` (`Dockerfile.dev`, et stage `runner` de `Dockerfile`) installent
+`mysql-client` et `mariadb-connector-c` (Alpine 3.24 : client **MariaDB** 11.8, `mysqldump` de MariaDB). Le second
+paquet est obligatoire : il fournit le plugin `caching_sha2_password` de MySQL 8 (sans lui : `Plugin
+caching_sha2_password could not be loaded`). Le client verifie le certificat TLS par defaut, or celui de MySQL est
+auto-signe : ajouter **`--skip-ssl-verify-server-cert`**. Commande mesuree (code 0, dump complet et reimportable) :
+`mysqldump -h mysql -u<user> -p<mdp> --skip-ssl-verify-server-cert --single-transaction --routines --triggers <base>`.
+
+**Serveur FTP.** Service `ftp` (`delfer/alpine-ftp-server`, vsftpd, image multi-arch figee par son condensat ;
+pure-ftpd, amd64 seul, plante sous Rosetta), compte `badge` / `badge` (identifiants de test), FTP simple (pas de FTPS :
+l'image l'impose des qu'il est configure ; les e2e n'en ont pas besoin). Ports passifs 30000-30009. Il n'est **jamais
+publie** : aucune cle `ports:`, reseau interne `sauvegardes`. Le volume `ftp_data_dev` grossit a chaque sauvegarde ;
+le vider (stack arretee) : `docker volume rm badge_ftp_data_dev`. La racine FTP d'un compte est son dossier :
+`/badge-<AGENT_LOT>` pour un agent, `/badge-dev` hors agent et en CI (dossier cree par le client a la premiere ecriture).
+
+**Apres une modification de `Dockerfile.dev` ou de `docker-compose.dev.yml`** : geste manuel du developpeur, depuis le
+depot principal, `make dev-build` puis `make dev` (images, service `ftp`, reseau `badge_sauvegardes`), puis
+`make agent-down` / `make agent-up` de chaque lot actif. Tant que ce n'est pas fait, `agent-up` refuse (`ftp` fait
+partie des services d'infrastructure requis).
 
 ## HTTPS local
 
@@ -195,18 +217,23 @@ Toutes les commandes tournent dans le conteneur dev (`make dev` prealable).
 | Commande | Description |
 |----------|-------------|
 | `make test [FILE=chemin]` | Suite Vitest complete (unitaire lib + integration API), ou un seul fichier, sur la **base de test** `badge_test` et le bucket `badge-test` (jamais la base de dev). |
-| `make test-db` | Cree et met au schema la base de test (`prisma db push`) ; appele par `make test`, `test-unit` et `test-coverage`. |
+| `make test-db` | Cree la base de test et applique les migrations (`prisma migrate deploy`, comme en CI) ; une base creee par l'ancien `db push` est recreee ; appele par `make test`, `test-unit` et `test-coverage`. |
 | `make test-unit` | Sous-ensemble unitaire cible sur `src/lib`. |
 | `make test-coverage` | Vitest + rapport de couverture V8. **Seuils 100%** (lignes/branches/fonctions/statements) sur `src/lib/**` et `src/app/api/**` = gate (`vitest.config.ts`). |
 | `make test-e2e [FILE=chemin]` | Playwright (chromium systeme) dans le conteneur, contre `http://localhost:3000`. Le worker doit tourner (les specs qui lisent Mailpit en dependent). |
 | `make test-e2e-ui` | Playwright mode UI depuis l'hote (fenetre Electron ; app sur `localhost:3785`). |
 | `make test-all` | `lint` + `typecheck` + `test` + `test-e2e`, s'arrete au premier echec. |
-| `make ci` | Memes checks que la CI GitHub : `db-push` + `lint` + `typecheck` + `test-coverage` (seuils 100 %) + `test-e2e`. |
+| `make db-migrate` (alias `make db-push`) | Applique les migrations a la base de dev ou d'agent par `scripts/db/migrer.sh` ; relance le worker. |
+| `make migration NOM=<nom>` | Ecrit `prisma/migrations/<horodatage>_<nom>/migration.sql` (diff entre les migrations et `schema.prisma`, via la base fantome) a relire. |
+| `make migrations-check` | Echoue si `schema.prisma` et `prisma/migrations` divergent. |
+| `make shadow-db` | Cree la base fantome `<base>_shadow` (`badge_shadow`) si absente. |
+| `make db-reset` | Remise a zero de la base de dev par `prisma migrate reset` puis seed (destructif). |
+| `make ci` | Memes checks que la CI GitHub : `db-migrate` + `lint` + `typecheck` + `test-coverage` (seuils 100 %) + `test-e2e`. |
 
 > **Worker d'emails** (spec 23) : les emails passent par une queue MySQL traitee par le service
 > `worker`. Variables `JOB_POLL_INTERVAL_MS` (defaut 2000, 500 en dev) et
 > `JOB_EMAIL_CONCURRENCY` (defaut 5). Diagnostic :
-> `docker compose -f docker-compose.dev.yml logs -f worker`. `make db-push` relance le
+> `docker compose -f docker-compose.dev.yml logs -f worker`. `make db-migrate` (ou `make db-push`) relance le
 > worker (il a son propre client Prisma). Voir `docs/v4/features/queue-emails.md`.
 
 > **Base de test** : Vitest tourne sur `<base de dev>_test` (`badge_test`), que
@@ -246,27 +273,79 @@ Voir `docs/v4/features/templates-badges.md` pour le format du manifeste.
 `app` (cf. commentaire de la cible `test-e2e` dans le `Makefile`) ; le stockage objet
 (RustFS) doit tourner (`make dev` le demarre) pour les tests d'upload.
 
+## Changer le schema
+
+1. Modifier `prisma/schema.prisma`.
+2. `make migration NOM=<nom>` ecrit la migration dans `prisma/migrations/`.
+3. Relire le SQL et le completer si des donnees doivent etre migrees.
+4. `make db-migrate`, puis `make migrations-check` (doit etre vert).
+5. Commiter ensemble le schema et la migration.
+
+Ne jamais editer une migration deja fusionnee. Une base creee par l'ancien `db push` est marquee
+appliquee sans perte au premier `make db-migrate` (voir `DEPLOYMENT.md`).
+
 ## Stacks d'agents
 
 Pour paralleliser le travail de sous-agents, chacun dispose d'un worktree et d'une **stack
-legere** : `app`, `worker` et `agent-mailpit` lui sont propres ; MySQL, RustFS et le renderer
-sont ceux de la stack principale, qui doit tourner (`make dev`). Surcouche :
-`docker-compose.agent.yml` ; configuration locale du worktree : `.agent.env` (non versionne),
-lu par le `Makefile` (`DEV_COMPOSE`, `DB_NAME`, `DB_HOST`, `S3_TEST_BUCKET`).
+legere** : `app`, `worker` et `agent-mailpit` lui sont propres (profil `complet`) ; MySQL,
+RustFS, le renderer et le FTP de test sont ceux de la stack principale, qui doit tourner (`make dev`). Le
+moteur est celui du plugin devteam (`scripts/devteam/**`, `make/devteam-agent.mk` : fichiers
+du kit, jamais modifies a la main) ; les valeurs de Badge sont dans `devteam.agent.conf` et
+`scripts/devteam-adaptateurs/`.
 
 | Commande | Description |
 |----------|-------------|
-| `scripts/agent-stack.sh up <lot> <branche-base>` | Cree `../badge-wt-<lot>` sur `feat/commandes-impression-<lot>`, demarre la stack `badge-ag-<lot>` (port 3790-3799, `127.0.0.1`), applique le schema et seede `badge_<lot>`, prepare `badge_<lot>_test` |
-| `scripts/agent-stack.sh status` | Stacks d'agents, ports, worktrees |
-| `scripts/agent-stack.sh down <lot>` | Arrete la stack et supprime ses volumes ; garde worktree, branche, bases et buckets |
-| `make db-drop-agent LOT=<lot>` | Supprime les bases `badge_<lot>` et `badge_<lot>_test` (destructif, apres fusion) |
+| `make agent-up LOT=<lot> PROFIL=complet BASE=<branche>` | Cree le worktree `../badge-wt-<lot>` sur la branche `<BASE>-<lot>`, reserve les ressources du lot et demarre le projet Compose `badge-ag-<lot>` (idempotent). Refuse (code 75, « pas de place ») si le budget machine est atteint : reessayer plus tard |
+| `make agent-down LOT=<lot>` | Supprime les conteneurs de l'agent et leurs volumes anonymes (`compose down -v`) et libere ses ports. Conserve le worktree, la branche, les bases et le fichier `.agent.env` |
+| `make agent-status` | Lots actifs, budget memoire total, utilise et libre |
+| `make db-drop-agent LOT=<lot>` | Supprime les bases `badge_<lot>`, `badge_<lot>_test` et la base fantome `badge_<lot>_shadow` (destructif, apres fusion du lot ; `<lot>` en minuscules, chiffres et tirets, les tirets devenant `_` dans le nom de base) |
 
-Dans le worktree, toutes les commandes `make` visent la stack de l'agent (base `badge_<lot>`,
-tests sur `badge_<lot>_test` et le bucket `badge-<lot>-test`). Limites : 3 stacks au plus
-(environ 1,5 Go de RAM chacune, surtout le serveur Next), images `badge-app` et `badge-worker`
-reutilisees (construites par la stack principale), `NPM_TOKEN` requis dans `.env`. L'agent ne
-rejoint pas le reseau par defaut de la stack principale (le Caddy principal y resout `app`) :
-MySQL et RustFS sont joints par `host.docker.internal`, le renderer par le reseau `badge_rendu`.
+**Configuration.** `devteam.agent.conf` (racine) liste les profils et leurs services, les
+fichiers Compose (`docker-compose.dev.yml` + `docker-compose.agent.yml`), les services de la
+stack principale requis et les ressources isolees par lot. Il est aussi le seul endroit du
+budget memoire (cout d'un agent, stack principale, marge, plafond d'agents) : ne pas recopier
+ces chiffres dans la documentation. Un seul `make e2e` complet a la fois (jeton e2e : 1) :
+son surcout est reserve une fois dans la marge, pas par agent.
+
+**Ressources par lot** (`DEVTEAM_RESSOURCES`, un adaptateur par type dans
+`scripts/devteam-adaptateurs/`) :
+
+| Adaptateur | Effet |
+|------------|-------|
+| `mysql:badge_{lot}` | Cree la base `badge_<lot>` (les tirets du lot deviennent `_`) ; refuse `badge` et tout nom en `_test` |
+| `port:3790-3799` | Reserve un port libre de la plage pour l'app de l'agent, publie sur `127.0.0.1` |
+| `plafond:<n>` (valeur dans `devteam.agent.conf`) | Nombre maximal d'environnements d'agent simultanes |
+| `envfile:.env` | `app` et `worker` de l'agent lisent le `.env` du depot principal (le worktree n'a pas le sien) |
+
+Les adaptateurs ecrivent le fichier `.agent.env` du worktree (non versionne), lu par le
+`Makefile` : des qu'il definit `AGENT_LOT`, `DEV_COMPOSE`, `DB_HOST` et `S3_TEST_BUCKET`
+visent la stack de l'agent. Dans le worktree, toutes les commandes `make` travaillent donc sur
+la base `badge_<lot>`, les tests sur `badge_<lot>_test` et le bucket `badge-<lot>-test`.
+
+**Base fantome.** Chaque lot dispose aussi de `badge_<lot>_shadow` (creee par `make shadow-db`), utilisee par
+`make migration` et `make migrations-check` ; l'adaptateur `mysql` refuse les noms en `_shadow`.
+
+**Garde-fou par lot.** Avec `AGENT_LOT`, `src/test-guard.ts` n'accepte que la base
+`badge_<lot>_test` : ni `badge`, ni `badge_test`, ni la base d'un autre lot.
+
+**Demarrage de l'agent.** La base du lot est creee vide : au demarrage, `app` applique les migrations
+(`scripts/db/migrer.sh`) avant de lancer le serveur de dev, et `worker` attend que `app` soit
+sain. Le premier `agent-up` d'un lot prend donc une trentaine de secondes. L'agent ne rejoint
+pas le reseau par defaut de la stack principale (le Caddy principal y resout `app`) : MySQL et
+RustFS sont joints par `host.docker.internal`, le renderer par le reseau `badge_rendu`, le FTP de test par le reseau interne `badge_sauvegardes` (partage : un dossier distant par agent, `/badge-<lot>`). Images
+`badge-app` et `badge-worker` reutilisees (construites par la stack principale), `NPM_TOKEN`
+requis dans `.env`.
+
+**Apres une modification de `docker-compose.agent.yml`**, `agent-up` ne recree pas les
+conteneurs d'un lot deja actif (il refuse : lot deja actif). Faire `make agent-down LOT=<lot>`
+puis `make agent-up LOT=<lot> PROFIL=complet BASE=<branche>` : le worktree et les bases sont
+conserves, seuls les conteneurs sont recrees.
+
+**Nettoyage d'un lot termine** (manuel, apres fusion, avec accord) : `make agent-down`, puis
+`make db-drop-agent LOT=<lot>` (bases), `git worktree remove ../badge-wt-<lot>` et
+`git branch -d <BASE>-<lot>`. Les buckets RustFS `badge-<lot>` et `badge-<lot>-test` ne sont supprimes
+par aucune cible : a retirer depuis la console RustFS. `make db-drop-agent` accepte les lots a tiret
+(`2a-b` supprime `badge_2a_b` et `badge_2a_b_test`).
 
 ## Jeton du registre
 
@@ -288,13 +367,37 @@ un fichier versionné. Trois emplacements :
 
 ## Integration continue (GitHub Actions)
 
-Le workflow `.github/workflows/ci.yml` s'execute sur chaque **push** et **pull request**
-vers `development`. Quatre jobs paralleles bloquants :
+Le workflow `.github/workflows/ci.yml` s'execute sur chaque **push** vers `development`, sur toute **pull
+request** et a la demande (`workflow_dispatch`). Un job **selection** ouvre le workflow : il lit les fichiers
+modifies par rapport a la branche cible (`scripts/ci/selection-tests.sh`, spec 44) et decide ce que lancent les
+cinq jobs paralleles bloquants :
 
 1. **lint** — `yarn lint` (ESLint, 0 erreur ; warnings au niveau baseline toleres).
 2. **typecheck** — `yarn tsc --noEmit`.
-3. **unit-integration** — service MySQL 8, `prisma db push`, `yarn vitest run --coverage` (les seuils 100% font gate). Le service de rendu y est remplace par un faux exporteur (`src/test-setup.ts`) : aucune image Chromium.
-4. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`), `prisma db seed`, build Next + `yarn start`, `yarn playwright test` (rapport uploade en artefact si echec).
+3. **migrations-check** — service MySQL 8, `make migrations-check` : echoue si `schema.prisma` a change sans migration (les migrations sont rejouees dans une base fantome puis comparees au schema).
+4. **unit-integration** — service MySQL 8, `prisma migrate deploy`, Vitest (les seuils 100% font gate). Le service de rendu y est remplace par un faux exporteur (`src/test-setup.ts`) : aucune image Chromium.
+5. **e2e** — services MySQL + Mailpit + RustFS + `renderer` (`ghcr.io/tigamadou/pdf-engine-renderer`, port 3100, `RENDERER_URL=http://127.0.0.1:3100`) + `ftp` (`delfer/alpine-ftp-server`, hote `ftp` resolu par `/etc/hosts`, port 21, `badge` / `badge`, comme en dev ; client `mysqldump` garanti sur le runner), `prisma db seed`, build Next + `yarn start`, Playwright (rapport uploade en artefact si echec).
+
+### Passage complet ou cible
+
+- **Complet** (`yarn vitest run --coverage`, `yarn playwright test`) : push sur `development` (apres fusion), PR
+  vers `main`, lancement manuel, PR portant le label **`ci:complet`**, ou PR qui touche un fichier transversal
+  (`prisma/schema.prisma`, `prisma/seed/**`, `package.json`, `yarn.lock`, configs Vitest/Playwright/TypeScript/Next,
+  `src/test-setup.ts`, `src/test/**`, `e2e/helpers/**`, `e2e/fixtures/**`, `.github/workflows/**`, `Dockerfile*`,
+  `docker-compose*.yml`, `docker/**`, ou une page hors de la table du script). Poser ou retirer le label relance la CI.
+- **Cible** (les autres PR, vers `development` ou `feature/<slug>`) : `yarn vitest related --run <fichiers modifies>`,
+  avec couverture a 100 % mesuree sur les seuls fichiers modifies de `src/lib/**` et `src/app/api/**` ; e2e limite aux
+  dossiers de la zone touchee (`e2e/event/`, `e2e/org/`, `e2e/platform/`, `e2e/public/`, plus `e2e/transverse/` des
+  qu'une page change), a la spec `page-docs` pour une doc de page, aux specs modifiees pour un changement d'e2e, et
+  complet si `src/components/**`, le layout, le middleware ou `globals.css` changent. Une PR de documentation seule
+  ne lance rien (lint, Vitest et e2e sautes).
+- Un job saute par la selection compte comme reussi ; le job agregateur **`ci-ok`** echoue si `selection` ou un
+  autre job echoue ou est annule.
+
+En local, la meme logique est exposee par `make coverage-diff BASE=<branche>` (Vitest cible + couverture des fichiers
+modifies) et `make e2e-cible BASE=<branche>` (e2e choisis par le diff). Une nouvelle zone de pages hors table passe
+la CI en complet : ajouter sa ligne dans `scripts/ci/selection-tests.sh` (et son cas dans
+`scripts/__tests__/selection-tests.test.ts`).
 
 > Le job **e2e** reste rouge tant que la couverture E2E (Phase 3 du plan
 > `v4-02`) n'est pas verte. Ne l'ajouter aux checks **requis** qu'une fois la
@@ -302,12 +405,11 @@ vers `development`. Quatre jobs paralleles bloquants :
 
 ### Protection de branche (action manuelle GitHub)
 
-A configurer a la main dans **Settings > Branches > Branch protection rules** du depot :
+Regles sur `development` et `main` (**Settings > Branches**, ou `gh api` par l'administrateur du depot) :
 
-- Regle sur `development` : **Require a pull request before merging** (interdit le push direct).
-- **Require status checks to pass before merging** + selectionner les checks requis :
-  `lint`, `typecheck`, `unit-integration` (ajouter `e2e` une fois la Phase 3 verte).
-- **Require branches to be up to date before merging** (recommande).
+- **Require a pull request before merging** (interdit le push direct).
+- **Require status checks to pass before merging** avec un seul check requis : `ci-ok`, le job
+  agregateur de `ci.yml` qui n'est vert que si `selection` a reussi et si `lint`, `typecheck`, `unit-integration` et `e2e` ont reussi ou ete sautes par la selection.
+- **Require branches to be up to date before merging**.
 
-> Cette activation est une operation **manuelle** de l'administrateur du depot :
-> elle ne peut pas etre automatisee par le workflow lui-meme.
+> Le workflow ne peut pas activer ces regles lui-meme : c'est une operation de l'administrateur du depot.

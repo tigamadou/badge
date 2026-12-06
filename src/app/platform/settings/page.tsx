@@ -12,6 +12,7 @@ import { resolveSettingsTab, visibleSettingsTabs } from "@/lib/platform-settings
 import { PlatformSettingsForm } from "@/components/staff/PlatformSettingsForm";
 import { TestSmtpForm } from "@/components/staff/TestSmtpForm";
 import { RejectionReasonsManager } from "@/components/staff/RejectionReasonsManager";
+import { MaintenanceSettingsForm } from "@/components/staff/MaintenanceSettingsForm";
 import { OnsitePrintSettingsForm } from "@/components/staff/OnsitePrintSettingsForm";
 import { SubscriptionRightsForm } from "@/components/staff/SubscriptionRightsForm";
 import BadgeTemplatePicker from "@/components/admin/BadgeTemplatePicker";
@@ -168,6 +169,21 @@ export default async function StaffSettingsPage({
                 previewSrc: templateImageUrl(t, "preview"),
               }))}
               initial={await getOnsitePrintSettings()}
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {tab === "maintenance" && (
+        <Card>
+          <CardHead
+            title="Mode maintenance"
+            subtitle="Ferme le site (pages et API) aux utilisateurs non-staff. Le staff plateforme garde l'accès."
+          />
+          <CardBody>
+            <MaintenanceSettingsForm
+              initial={{ enabled: s.maintenanceEnabled, message: s.maintenanceMessage?.trim() || null }}
+              canEdit={permissions.has("settings.maintenance.update")}
             />
           </CardBody>
         </Card>

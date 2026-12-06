@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { uploadFile } from "@/lib/storage";
 import { getDb } from "./db";
 
@@ -83,7 +83,9 @@ export async function seedEventImage(
   return key;
 }
 
-// Valide le cadrage dans la fenetre de recadrage.
+// Valide le cadrage et attend la fermeture de la fenetre. Sous la fenetre, « Enregistrer » est encore actif :
+// cliquer avant la fermeture le vise au moment ou le formulaire passe en envoi (bouton inactif), clic perdu.
 export async function confirmCrop(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Valider le cadrage" }).click();
+  await expect(page.getByRole("button", { name: "Valider le cadrage" })).toBeHidden();
 }

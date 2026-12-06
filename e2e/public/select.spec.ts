@@ -35,6 +35,20 @@ test.describe("Public — Selecteur d'espace", () => {
     await expect(page.getByText(orgA!.name)).toBeVisible();
   });
 
+  test("Depuis l'accueil, Mon espace ouvre le sélecteur", async ({ page }) => {
+    const { owner: user } = await createTestOrgWithOwner({ scope: "sel-home-a" });
+    const { orgId: orgIdB } = await createTestOrgWithOwner({ scope: "sel-home-b" });
+    await getDb().orgMembership.create({
+      data: { userId: user.id, orgId: orgIdB, role: "MANAGER" },
+    });
+    await loginAs(page, user);
+
+    await page.goto("/");
+    await page.getByRole("banner").getByRole("link", { name: "Mon espace" }).click();
+    await expect(page).toHaveURL(/\/select$/);
+    await expect(page.getByRole("heading", { name: /choisissez un espace/i })).toBeVisible();
+  });
+
   test("Une seule cible : redirection automatique vers l'org", async ({ page }) => {
     const { orgId, owner } = await createTestOrgWithOwner({ scope: "sel-single" });
     await loginAs(page, owner);

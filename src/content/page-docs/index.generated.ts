@@ -8,7 +8,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "space": "account",
     "title": "Mes inscriptions",
     "audience": "participant",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "account/notifications",
@@ -120,7 +120,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "space": "event",
     "title": "Tableau de bord",
     "audience": "organisateur",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "event/members",
@@ -155,7 +155,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Commande d'impression",
     "audience": "organisateur",
     "access": "print.request",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "event/print/edit",
@@ -445,6 +445,15 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "updatedAt": "2026-11-13"
   },
   {
+    "id": "platform/backups",
+    "route": "/platform/backups",
+    "space": "platform",
+    "title": "Sauvegardes",
+    "audience": "staff",
+    "access": "backups.read",
+    "updatedAt": "2026-12-05"
+  },
+  {
     "id": "platform/badge-templates",
     "route": "/platform/badge-templates",
     "space": "platform",
@@ -562,6 +571,24 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "updatedAt": "2026-11-13"
   },
   {
+    "id": "platform/pages",
+    "route": "/platform/pages",
+    "space": "platform",
+    "title": "Pages publiques",
+    "audience": "staff",
+    "access": "site_pages.read",
+    "updatedAt": "2026-12-04"
+  },
+  {
+    "id": "platform/pages/detail",
+    "route": "/platform/pages/[key]",
+    "space": "platform",
+    "title": "Détail d'une page publique",
+    "audience": "staff",
+    "access": "site_pages.read",
+    "updatedAt": "2026-12-05"
+  },
+  {
     "id": "platform/payments",
     "route": "/platform/payments",
     "space": "platform",
@@ -649,7 +676,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Commande d'impression",
     "audience": "staff",
     "access": "print.requests.read",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "platform/print/orders/onsite",
@@ -685,7 +712,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Planches générées",
     "audience": "staff",
     "access": "print.sheets.read",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "platform/print/sheets/pending",
@@ -694,7 +721,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Planches à traiter",
     "audience": "staff",
     "access": "print.sheets.read",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-04"
   },
   {
     "id": "platform/profiles",
@@ -748,7 +775,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Paramètres de la plateforme",
     "audience": "staff",
     "access": "platform.access",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-05"
   },
   {
     "id": "platform/settings/badge",

@@ -44,8 +44,8 @@ sources:
   - src/components/ui/Feedback.tsx
   - src/components/ui/Icon.tsx
   - src/components/ui/Table.tsx
-sourceHash: sha256:786d030936f299f7245a830990a7cc53a170b25718d804289ad6da44c261c01e
-updatedAt: 2026-11-13
+sourceHash: sha256:6079e39f088d78697d1fe05695ebfbd19069256c58e9ca2d82be77626ade5258
+updatedAt: 2026-12-04
 ---
 
 ## À quoi sert cet écran

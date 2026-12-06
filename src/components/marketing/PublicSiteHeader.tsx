@@ -21,7 +21,7 @@ function deriveActive(pathname: string | null): string | null {
   return null;
 }
 
-export function PublicSiteHeader() {
+export function PublicSiteHeader({ signedIn = false }: { signedIn?: boolean }) {
   const [open, setOpen] = useState(false);
   const active = deriveActive(usePathname());
 
@@ -47,10 +47,10 @@ export function PublicSiteHeader() {
         <span className="flex-1" />
         <div className="hidden items-center gap-2.5 md:flex">
           <Link
-            href="/login"
+            href={signedIn ? "/select" : "/login"}
             className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-navy hover:bg-mist"
           >
-            Se connecter
+            {signedIn ? "Mon espace" : "Se connecter"}
           </Link>
           <Link
             href="/contact"
@@ -82,8 +82,12 @@ export function PublicSiteHeader() {
                 {n.label}
               </Link>
             ))}
-            <Link href="/login" className="mt-2 text-sm font-medium text-slate-700" onClick={() => setOpen(false)}>
-              Se connecter
+            <Link
+              href={signedIn ? "/select" : "/login"}
+              className="mt-2 text-sm font-medium text-slate-700"
+              onClick={() => setOpen(false)}
+            >
+              {signedIn ? "Mon espace" : "Se connecter"}
             </Link>
             <Link
               href="/contact"
