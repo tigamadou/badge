@@ -384,7 +384,8 @@ cinq jobs paralleles bloquants :
   vers `main`, lancement manuel, PR portant le label **`ci:complet`**, ou PR qui touche un fichier transversal
   (`prisma/schema.prisma`, `prisma/seed/**`, `package.json`, `yarn.lock`, configs Vitest/Playwright/TypeScript/Next,
   `src/test-setup.ts`, `src/test/**`, `e2e/helpers/**`, `e2e/fixtures/**`, `.github/workflows/**`, `Dockerfile*`,
-  `docker-compose*.yml`, `docker/**`, ou une page hors de la table du script). Poser ou retirer le label relance la CI.
+  `docker-compose*.yml`, `docker/**`, ou une page hors de la table du script). Poser ou retirer le label relance la CI. Les autres labels
+  (`etat:*`, `revue:ok`...) ne relancent rien : `ci-ok` reprend le dernier resultat du meme commit.
 - **Cible** (les autres PR, vers `development` ou `feature/<slug>`) : `yarn vitest related --run <fichiers modifies>`,
   avec couverture a 100 % mesuree sur les seuls fichiers modifies de `src/lib/**` et `src/app/api/**` ; e2e limite aux
   dossiers de la zone touchee (`e2e/event/`, `e2e/org/`, `e2e/platform/`, `e2e/public/`, plus `e2e/transverse/` des
