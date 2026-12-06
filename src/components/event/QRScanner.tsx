@@ -86,11 +86,7 @@ export function QRScanner({ orgId, eventId }: { orgId: string; eventId: string }
             </Button>
           </form>
         ) : (
-          <QrCamera
-            elementId="qr-scanner-container"
-            onDecode={verifyPayload}
-            className="mx-auto max-w-[360px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 p-2"
-          />
+          <QrCamera elementId="qr-scanner-container" onDecode={verifyPayload} />
         )}
       </div>
 
