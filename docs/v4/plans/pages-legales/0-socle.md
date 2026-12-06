@@ -33,23 +33,23 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 0 (`s
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 9
 
-- [ ] **Tâche 1** Schéma Prisma, migration, reset de test · `feature/pages-legales-socle`
-  - [ ] Test de contraintes du schéma (écrit d'abord, rouge)
-  - [ ] Modèles, enum, champs `PlatformSettings`, `ActivityType`
-  - [ ] `make migration NOM=legal_schema`, relecture, `make migrations-check`
-  - [ ] Reset des nouvelles tables dans `src/test-setup.ts`
-- [ ] **Tâche 2** Permissions (catalogue, rôles système, tests)
-- [ ] **Tâche 3** Priorité d'e-mail `low`
-- [ ] **Tâche 4** Rendu Markdown sûr partagé
-- [ ] **Tâche 5** Registre, variables, rendu légal, dates
-- [ ] **Tâche 6** Fabriques de test
-- [ ] **Tâche 7** Lecture des versions
-- [ ] **Tâche 8** Squelette de la doc feature
-- [ ] **Tâche 9** Vérification du lot
+- [x] **Tâche 1** Schéma Prisma, migration, reset de test · `feature/pages-legales-socle`
+  - [x] Test de contraintes du schéma (écrit d'abord, rouge)
+  - [x] Modèles, enum, champs `PlatformSettings`, `ActivityType`
+  - [x] `make migration NOM=legal_schema`, relecture, `make migrations-check`
+  - [x] Reset des nouvelles tables dans `src/test-setup.ts`
+- [x] **Tâche 2** Permissions (catalogue, rôles système, tests)
+- [x] **Tâche 3** Priorité d'e-mail `low`
+- [x] **Tâche 4** Rendu Markdown sûr partagé
+- [x] **Tâche 5** Registre, variables, rendu légal, dates
+- [x] **Tâche 6** Fabriques de test
+- [x] **Tâche 7** Lecture des versions
+- [x] **Tâche 8** Squelette de la doc feature
+- [~] **Tâche 9** Vérification du lot
 
-> Reprise : (vide)
+> Reprise : tâche 9 : lint, typecheck, couverture 100 % du lot, migrations-check et périmètre OK ; reste 1 test rouge hors périmètre (prisma/seed/demo/notifications/activity.ts : ajouter les 5 nouveaux ActivityType à ACTIVITY_NOT_SEEDED), à trancher par le lead.
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine

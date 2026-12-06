@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { __mailTesting } from "@/lib/mail";
 import { enqueueEmail, EMAIL_KIND } from "@/lib/jobs/enqueue-email";
+import { claimEmailJobs } from "@/lib/jobs/process-batch";
 import { fakeTransport } from "./helpers";
 
 const msg = {
@@ -34,6 +35,21 @@ describe("enqueueEmail", () => {
   it("maps priority high to 10", async () => {
     await enqueueEmail({ ...msg, priority: "high" });
     expect((await prisma.job.findFirstOrThrow()).priority).toBe(10);
+  });
+
+  it("maps priority low to -10", async () => {
+    await enqueueEmail({ ...msg, priority: "low" });
+    expect((await prisma.job.findFirstOrThrow()).priority).toBe(-10);
+  });
+
+  it("reserves a low job after a more recent normal job", async () => {
+    await enqueueEmail({ ...msg, to: "low@x.test", priority: "low" });
+    await enqueueEmail({ ...msg, to: "normal@x.test" });
+    const now = new Date(Date.now() + 60_000);
+    const first = await claimEmailJobs({ workerId: "w1", limit: 1, now });
+    expect(first.map((j) => j.recipient)).toEqual(["normal@x.test"]);
+    const second = await claimEmailJobs({ workerId: "w1", limit: 1, now });
+    expect(second.map((j) => j.recipient)).toEqual(["low@x.test"]);
   });
 
   it("stores ctx and replyTo in the payload when provided", async () => {
