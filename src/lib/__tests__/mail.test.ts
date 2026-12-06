@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
+import { fillLegalSettings } from "@/test/factories";
 import { BRAND } from "@/lib/brand-colors";
 import {
   resolveTransporter,
@@ -148,6 +149,52 @@ describe("resolveTransporter", () => {
   it("builds nodemailer transporter with correct host/port", async () => {
     const r = await resolveTransporter({});
     expect(typeof r.transporter.sendMail).toBe("function");
+  });
+});
+
+describe("resolveTransporter : repli sur le contact plateforme", () => {
+  beforeEach(async () => {
+    await resetSettings();
+  });
+
+  it("sans évènement ni organisation : contact plateforme", async () => {
+    await fillLegalSettings({ contactEmail: "plateforme@exemple.test", contactTelephone: "+229 11" });
+    const r = await resolveTransporter({});
+    expect(r.contactEmail).toBe("plateforme@exemple.test");
+    expect(r.contactPhone).toBe("+229 11");
+    expect(r.settings.contactEmail).toBe("");
+  });
+
+  it("le contact de l'évènement prime sur la plateforme", async () => {
+    await fillLegalSettings({ contactEmail: "plateforme@exemple.test", contactTelephone: "+229 11" });
+    const org = await prisma.organization.create({ data: { name: "O", slug: "repli-evt" } });
+    const event = await prisma.event.create({
+      data: { orgId: org.id, title: "E", slug: "repli-evt-e", location: "L", date: new Date() },
+    });
+    await prisma.eventSettings.create({
+      data: { eventId: event.id, contactEmail: "evt@exemple.test", contactPhone: "+229 22" },
+    });
+    const r = await resolveTransporter({ eventId: event.id });
+    expect(r.contactEmail).toBe("evt@exemple.test");
+    expect(r.contactPhone).toBe("+229 22");
+  });
+
+  it("évènement et organisation sans contact : repli plateforme", async () => {
+    await fillLegalSettings({ contactEmail: "plateforme@exemple.test", contactTelephone: "+229 11" });
+    const org = await prisma.organization.create({ data: { name: "O", slug: "repli-org" } });
+    const event = await prisma.event.create({
+      data: { orgId: org.id, title: "E", slug: "repli-org-e", location: "L", date: new Date() },
+    });
+    const r = await resolveTransporter({ eventId: event.id });
+    expect(r.contactEmail).toBe("plateforme@exemple.test");
+    expect(r.contactPhone).toBe("+229 11");
+  });
+
+  it("contact plateforme vide : repli sur le libellé, comme avant", async () => {
+    await fillLegalSettings({ contactEmail: "", contactTelephone: "" });
+    const r = await resolveTransporter({});
+    expect(r.contactEmail).toBe("");
+    expect(r.contactPhone).toBe("");
   });
 });
 

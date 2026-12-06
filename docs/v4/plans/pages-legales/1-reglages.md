@@ -34,24 +34,24 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 1 sur
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé
 
-- [ ] **Tâche 1** Lib `settings.ts` : champs, validation, lecture, écriture, règle « champ utilisé » · `feature/pages-legales-reglages`
-  - [ ] Tests de `src/lib/legal/__tests__/settings.test.ts` écrits et rouges
-  - [ ] `settings.ts` implémenté, tests verts
-- [ ] **Tâche 2** Route API `/api/platform/settings/legal`
-  - [ ] Tests de route écrits et rouges
-  - [ ] Route implémentée, tests verts
-- [ ] **Tâche 3** Onglet et formulaire `LegalSettingsForm`
-  - [ ] Onglet `legal` dans `platform-settings-tabs.ts` (test mis à jour)
-  - [ ] `LegalSettingsForm` + branchement dans `page.tsx`
-- [ ] **Tâche 4** Pied de page public et page `/contact`
-  - [ ] `PublicSiteFooter` (vue pure + Server Component) et son test
-  - [ ] Page `/contact` lue en base
-- [ ] **Tâche 5** Pied des e-mails plateforme (`mail.ts`)
-- [ ] **Tâche 6** Documentation : doc de page `platform/settings.md` et section de la doc feature
-- [ ] **Tâche 7** e2e et contrôle visuel 360/1024/1280
-- [ ] **Tâche 8** Vérification du lot
+- [x] **Tâche 1** Lib `settings.ts` : champs, validation, lecture, écriture, règle « champ utilisé » · `feature/pages-legales-reglages`
+  - [x] Tests de `src/lib/legal/__tests__/settings.test.ts` écrits et rouges
+  - [x] `settings.ts` implémenté, tests verts
+- [x] **Tâche 2** Route API `/api/platform/settings/legal`
+  - [x] Tests de route écrits et rouges
+  - [x] Route implémentée, tests verts
+- [x] **Tâche 3** Onglet et formulaire `LegalSettingsForm`
+  - [x] Onglet `legal` dans `platform-settings-tabs.ts` (test mis à jour)
+  - [x] `LegalSettingsForm` + branchement dans `page.tsx`
+- [x] **Tâche 4** Pied de page public et page `/contact`
+  - [x] `PublicSiteFooter` (vue pure + Server Component) et son test
+  - [x] Page `/contact` lue en base
+- [x] **Tâche 5** Pied des e-mails plateforme (`mail.ts`)
+- [x] **Tâche 6** Documentation : doc de page `platform/settings.md` et section de la doc feature
+- [x] **Tâche 7** e2e et contrôle visuel 360/1024/1280
+- [x] **Tâche 8** Vérification du lot
 
 > Reprise : (vide)
 

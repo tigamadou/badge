@@ -2,20 +2,34 @@ import type { Metadata } from "next";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { displayFont } from "@/components/marketing/styles";
 import { ContactForm } from "./ContactForm";
+import { getPlatformContact, loadLegalSettingsSafe } from "@/lib/legal/settings";
 import { buildSitePageMetadata } from "@/lib/site-pages/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildSitePageMetadata("contact");
 }
 
-const INFO: { icon: IconName; title: string; value: string; href?: string }[] = [
-  { icon: "mail", title: "E-mail", value: "contact@badge.app", href: "mailto:contact@badge.app" },
-  { icon: "smartphone", title: "Téléphone", value: "+33 (0)1 84 80 00 00 · du lundi au vendredi, 9h–18h" },
-  { icon: "map-pin", title: "Adresse", value: "12 rue de la Convention, 75015 Paris, France" },
-  { icon: "shield-check", title: "Sécurité & RGPD", value: "privacy@badge.app", href: "mailto:privacy@badge.app" },
-];
+type Info = { icon: IconName; title: string; value: string; href?: string };
 
-export default function ContactPage() {
+export const dynamic = "force-dynamic";
+
+export default async function ContactPage() {
+  const values = await loadLegalSettingsSafe();
+  const contact = getPlatformContact(values);
+  const phone = [contact.phone, contact.hours].filter((x) => x.trim() !== "").join(" · ");
+  const candidates: (Info | false)[] = [
+    contact.email !== "" && { icon: "mail", title: "E-mail", value: contact.email, href: `mailto:${contact.email}` },
+    contact.supportEmail !== "" && { icon: "mail", title: "Support", value: contact.supportEmail, href: `mailto:${contact.supportEmail}` },
+    phone !== "" && { icon: "smartphone", title: "Téléphone", value: phone },
+    contact.address !== "" && { icon: "map-pin", title: "Adresse", value: contact.address },
+    contact.privacyEmail !== "" && {
+      icon: "shield-check",
+      title: "Données personnelles",
+      value: contact.privacyEmail,
+      href: `mailto:${contact.privacyEmail}`,
+    },
+  ];
+  const INFO = candidates.filter((x): x is Info => x !== false);
   return (
     <section className="py-[88px]">
       <div className="mx-auto grid max-w-[1160px] items-start gap-14 px-7 md:grid-cols-2">
@@ -27,6 +41,9 @@ export default function ContactPage() {
           <p className="mt-4 text-lg leading-relaxed text-slate-600">
             Demandez une démonstration ou posez-nous vos questions. Notre équipe vous répond sous un jour ouvré.
           </p>
+          {INFO.length === 0 && (
+            <p className="mt-9 text-sm text-slate-500">Utilisez le formulaire pour nous écrire : nous vous répondrons.</p>
+          )}
           <div className="mt-9 flex flex-col gap-6">
             {INFO.map((it) => (
               <div key={it.title} className="flex items-start gap-3.5">
