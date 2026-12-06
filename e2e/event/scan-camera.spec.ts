@@ -22,8 +22,25 @@ test.describe("Event — Scanner, caméra", () => {
   async function openScanner(page: import("@playwright/test").Page, scope: string) {
     const { orgId, eventId } = await createTestEvent({ scope });
     const operator = await createTestEventMember({ scope, orgId, eventId, role: "OPERATOR" });
+    // Diagnostic : console du navigateur et essai direct de getUserMedia, recopiés dans le log du test.
+    page.on("console", (m) => console.log(`[navigateur ${m.type()}] ${m.text()}`));
+    page.on("pageerror", (e) => console.log(`[navigateur pageerror] ${e.message}`));
     await loginAndEnter(page, operator, { kind: "event", id: eventId });
     await page.goto(`/event/${eventId}/scan`);
+    console.log(
+      `[getUserMedia direct] ${await page.evaluate(() =>
+        navigator.mediaDevices.getUserMedia({ video: true }).then(
+          (s) => {
+            const t = s.getVideoTracks()[0];
+            const r = `ok ${t?.label} ${JSON.stringify(t?.getSettings())}`;
+            s.getTracks().forEach((x) => x.stop());
+            return r;
+          },
+          (e: Error) => `${e.name}: ${e.message}`,
+        ),
+      )}`,
+    );
+    console.log(`[navigateur] ${await page.evaluate(() => navigator.userAgent)}`);
   }
 
   test("Permission accordée : la caméra démarre seule et affiche le flux", async ({ page, context }) => {
