@@ -38,7 +38,7 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 4 sur
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 6
+Statut : ⬜ à faire · Terminé
 
 - [x] **Tâche 1** Chargement d'une page légale (`loadLegalPage`, statuts, dates) · `feature/pages-legales-pages-publiques`
   - [x] tests d'intégration sur la vraie base `_test`
@@ -52,7 +52,7 @@ Statut : ⬜ à faire · Prochaine tâche : 6
   - [x] deux nouvelles pages
 - [x] **Tâche 4** Documentation (`pages-publiques.md`, section « Pages publiques » de la doc feature)
 - [x] **Tâche 5** e2e `pages-legales` et contrôle visuel 360 / 1024 / 1280
-- [ ] **Tâche 6** Vérification du lot
+- [x] **Tâche 6** Vérification du lot
 
 > Reprise : (vide)
 
