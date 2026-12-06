@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { makeOrg, makeUser } from "@/test/factories";
+import { makeLegalAcceptance, makeLegalDraft, makeLegalVersion, makeOrg, makeUser } from "@/test/factories";
+import { legalTextHash } from "@/lib/legal/render";
 
 const LEGAL_SETTINGS_FIELDS = [
   "editeurDenomination", "editeurForme", "editeurCapital", "editeurRccm", "editeurIfu", "editeurAdresse",
@@ -89,5 +90,19 @@ describe("schéma des pages légales", () => {
     })) as unknown as Record<string, unknown>;
     expect(LEGAL_SETTINGS_FIELDS).toHaveLength(17);
     for (const f of LEGAL_SETTINGS_FIELDS) expect(row[f]).toBe("");
+  });
+
+  it("les fabriques légales écrivent des lignes cohérentes", async () => {
+    const user = await makeUser();
+    const org = await makeOrg();
+    const draft = await makeLegalDraft("terms");
+    const version = await makeLegalVersion("terms");
+    const own = await makeLegalAcceptance({ userId: user.id, versionId: version.id });
+    const forOrg = await makeLegalAcceptance({ userId: user.id, versionId: version.id, orgId: org.id });
+    expect(draft.documentKey).toBe("terms");
+    expect(own.scopeKey).toBe("");
+    expect(own.renderedTextHash).toBe(legalTextHash(version.body));
+    expect(forOrg.scopeKey).toBe(org.id);
+    expect(forOrg.renderedTextHash).toBe(own.renderedTextHash);
   });
 });
