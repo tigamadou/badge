@@ -7,6 +7,8 @@ import { getApprovedPhotoUrl } from "@/lib/approved-photo";
 import { countOrdersWithUnread } from "@/lib/print-requests/read-state";
 import { effectivePermissions, hasPermission } from "@/lib/permissions";
 import { EventShell } from "@/components/event/EventShell";
+import { requireLegalAcceptance } from "@/components/legal/require-legal-acceptance";
+import { LegalBanners } from "@/components/legal/LegalBanners";
 
 export default async function EventLayout({
   params,
@@ -44,6 +46,7 @@ export default async function EventLayout({
 
   const permissions = effectivePermissions(ctx, { kind: "event", eventId: event.id, orgId: event.orgId });
   if (permissions.size === 0) redirect("/select");
+  const legalStatus = await requireLegalAcceptance({ userId: ctx.user.id, fallbackPath: `/event/${eventId}` });
   const photoUrl = await getApprovedPhotoUrl(ctx.user.id);
 
   // Meme definition que `EventAuthCtx.isStaffActor` : staff sans appartenance a l'organisation ni a l'evenement.
@@ -70,6 +73,7 @@ export default async function EventLayout({
       user={{ name: ctx.user.name, email: ctx.user.email }}
       photoUrl={photoUrl}
     >
+      <LegalBanners status={legalStatus} orgId={event.orgId} />
       {children}
     </EventShell>
   );

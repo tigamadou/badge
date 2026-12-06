@@ -12,6 +12,8 @@ import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { UserAvatar } from "@/components/layout/UserAvatar";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { PageDocButton } from "@/components/page-docs/PageDocButton";
+import { requireLegalAcceptance } from "@/components/legal/require-legal-acceptance";
+import { LegalBanners } from "@/components/legal/LegalBanners";
 
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -27,6 +29,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
     redirect("/login?callbackUrl=/account");
   }
 
+  const legalStatus = await requireLegalAcceptance({ userId: session.user.id as string, fallbackPath: "/account" });
   const photoUrl = await getApprovedPhotoUrl(session.user.id as string);
 
   return (
@@ -54,7 +57,10 @@ export default async function AccountLayout({ children }: { children: React.Reac
           </div>
         </div>
       </header>
-      <main className="max-w-5xl mx-auto px-4 py-8 sm:px-6">{children}</main>
+      <main className="max-w-5xl mx-auto px-4 py-8 sm:px-6">
+        <LegalBanners status={legalStatus} />
+        {children}
+      </main>
     </div>
   );
 }
