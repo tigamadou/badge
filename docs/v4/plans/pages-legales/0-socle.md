@@ -33,7 +33,7 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 0 (`s
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 6
+Statut : ⬜ à faire · Prochaine tâche : 7
 
 - [x] **Tâche 1** Schéma Prisma, migration, reset de test · `feature/pages-legales-socle`
   - [x] Test de contraintes du schéma (écrit d'abord, rouge)
@@ -44,7 +44,7 @@ Statut : ⬜ à faire · Prochaine tâche : 6
 - [x] **Tâche 3** Priorité d'e-mail `low`
 - [x] **Tâche 4** Rendu Markdown sûr partagé
 - [x] **Tâche 5** Registre, variables, rendu légal, dates
-- [ ] **Tâche 6** Fabriques de test
+- [x] **Tâche 6** Fabriques de test
 - [ ] **Tâche 7** Lecture des versions
 - [ ] **Tâche 8** Squelette de la doc feature
 - [ ] **Tâche 9** Vérification du lot

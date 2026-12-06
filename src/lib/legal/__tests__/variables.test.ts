@@ -1,9 +1,12 @@
 import { describe, it, expect } from "vitest";
+import { fillLegalSettings } from "@/test/factories";
+import { prisma } from "@/lib/prisma";
 import {
   LEGAL_SETTINGS_FIELDS,
   LEGAL_VARIABLES,
   extractVariables,
   isLegalVariableKey,
+  loadLegalValues,
   resolveVariables,
   toLegalValues,
 } from "@/lib/legal/variables";
@@ -109,5 +112,23 @@ describe("toLegalValues", () => {
     expect(values["editeur.denomination"]).toBe("Acme");
     expect(values["contact.email"]).toBe("a@b.fr");
     expect(values["contact.horaires"]).toBe("");
+  });
+});
+
+describe("loadLegalValues", () => {
+  it("renvoie 17 chaînes vides sans ligne PlatformSettings", async () => {
+    await prisma.platformSettings.deleteMany();
+    const values = await loadLegalValues();
+    expect(Object.keys(values)).toHaveLength(17);
+    expect(Object.values(values).every((x) => x === "")).toBe(true);
+  });
+
+  it("lit le singleton", async () => {
+    await fillLegalSettings({ editeurDenomination: "X" });
+    const values = await loadLegalValues();
+    expect(values["editeur.denomination"]).toBe("X");
+    const others = Object.entries(values).filter(([k]) => k !== "editeur.denomination");
+    expect(others).toHaveLength(16);
+    expect(others.every(([, x]) => x.length > 0)).toBe(true);
   });
 });
