@@ -14,7 +14,7 @@ sources:
   - src/components/ui/Input.tsx
   - src/components/ui/Labels.tsx
   - src/components/ui/StatusBadge.tsx
-sourceHash: sha256:4790f5f591a0fd9a91b5da864039c0680a9cfd69c7df231e4a87598e581ae561
+sourceHash: sha256:4e64db9b13a9da4cceb6278906911a26993e6ec2851ef57d72ebb4254816417d
 updatedAt: 2026-12-06
 ---
 
