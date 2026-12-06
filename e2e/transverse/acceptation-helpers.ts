@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { getDb } from "../helpers/db";
 
 // Numéros élevés pour ne pas heurter d'éventuelles versions existantes ; tout ce que ce fichier crée
@@ -59,4 +60,20 @@ export async function cleanupLegal(): Promise<void> {
     await prisma.legalDocumentVersion.deleteMany({ where: { id: { in: ids } } });
   }
   await prisma.legalRenderedText.deleteMany({ where: { content: { contains: MARKER }, acceptances: { none: {} } } });
+}
+
+export async function expectNoHorizontalScroll(page: Page) {
+  const ok = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  expect(ok).toBe(true);
+}
+
+// Le contrôle est visible, actif (sauf `enabled = false`) et tient dans la largeur de la fenêtre.
+export async function expectUsable(locator: Locator, width: number, enabled = true) {
+  await locator.scrollIntoViewIfNeeded();
+  await expect(locator).toBeVisible();
+  if (enabled) await expect(locator).toBeEnabled();
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(width);
 }

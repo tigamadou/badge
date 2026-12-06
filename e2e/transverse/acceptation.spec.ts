@@ -11,7 +11,7 @@ import {
 } from "../helpers/db";
 import { loginAs, loginAsStaff } from "../helpers/auth";
 import { expectLastActivity } from "../helpers/audit";
-import { cleanupLegal, seedAcceptance, seedLegalVersion } from "./acceptation-helpers";
+import { cleanupLegal, expectNoHorizontalScroll, expectUsable, seedAcceptance, seedLegalVersion } from "./acceptation-helpers";
 
 // Acceptation des conditions : garde des layouts /account, /org et /event, écran /conditions/accepter, bandeaux.
 // Chaque test sème ses versions et les retire ensuite : une CGU en vigueur non acceptée bloquerait les autres specs.
@@ -199,5 +199,37 @@ test.describe("Transverse — Acceptation des conditions", () => {
     await expect(page.getByRole("heading", { name: "Document momentanément indisponible" })).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Se déconnecter" })).toBeVisible();
+  });
+
+  test("Écran et bandeau : pas de débordement à 360, 1024 et 1280 px, formulaire utilisable", async ({ page }, testInfo) => {
+    const user = await participant("acc-viewports");
+    await seedLegalVersion({ key: "terms", offset: 1 });
+    await loginAs(page, user);
+
+    for (const width of [360, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/conditions/accepter");
+      await expect(page.getByRole("heading", { name: "Conditions à accepter" })).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      await expectUsable(page.getByLabel(/j'ai lu et j'accepte les conditions générales/i), width);
+      await expectUsable(page.getByRole("button", { name: "Accepter et continuer" }), width, false);
+      await expectNoHorizontalScroll(page);
+      await testInfo.attach(`ecran-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    }
+
+    // Bandeau : l'utilisateur accepte la version en vigueur, une version à venir est annoncée.
+    const current = await getDb().legalDocumentVersion.findFirstOrThrow({ where: { number: 9001 } });
+    await seedAcceptance({ userId: user.id, versionId: current.id });
+    await seedLegalVersion({ key: "terms", offset: 2, effectiveInDays: 10 });
+    for (const width of [360, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/account");
+      const banner = page.getByRole("status").filter({ hasText: "Les CGU changent le" });
+      await expect(banner).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      await expectUsable(banner.getByRole("link", { name: "Consulter et accepter" }), width);
+      await expectUsable(banner.getByRole("button", { name: "Masquer ce message" }), width);
+      await testInfo.attach(`bandeau-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    }
   });
 });
