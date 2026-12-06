@@ -98,6 +98,7 @@ describe("lecture", () => {
     expect(await prisma.legalDocumentDraft.count()).toBe(0);
     expect((await previewPOST(req("POST", { body: "x" }), k("nope"))).status).toBe(404);
     expect((await previewPOST(req("POST", {}), k("terms"))).status).toBe(422);
+    expect((await previewPOST(req("POST", undefined, "pas du json"), k("terms"))).status).toBe(422);
   });
 
   it("versions : liste, détail, 404", async () => {

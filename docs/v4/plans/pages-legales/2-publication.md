@@ -31,7 +31,7 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 2 sur
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 7
+Statut : ✅ terminé · Prochaine tâche : aucune
 
 - [x] **Tâche 1** Brouillon : lecture, enregistrement, audit `LEGAL_DRAFT_UPDATED` · `feature/pages-legales-publication`
   - [x] tests `drafts.test.ts` (rouge)
@@ -49,7 +49,7 @@ Statut : ⬜ à faire · Prochaine tâche : 7
   - [x] test de la migration (`initial-content.test.ts`)
   - [x] `migration.sql`
 - [x] **Tâche 6** Section « Publication » de la doc feature
-- [ ] **Tâche 7** Vérification du lot
+- [x] **Tâche 7** Vérification du lot
 
 > Reprise : (vide)
 
