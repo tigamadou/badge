@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
   const pending = await getPendingAcceptances(user.id, now, { includeInitial: true });
   const accepted = new Set(acceptServiceTermsOrgIds ?? []);
   const missing = pending
-    .filter((p) => (p.documentKey === "terms" ? acceptTerms !== true : !accepted.has(p.orgId ?? "")))
+    .filter((p) => (p.documentKey === "terms" ? acceptTerms !== true : !accepted.has(p.orgId as string)))
     .map((p) => ({ documentKey: p.documentKey, orgId: p.orgId }));
   if (missing.length > 0) {
     return NextResponse.json(
