@@ -34,12 +34,12 @@ travail » ; elle fait autorité ; § 5.5 « À l'inscription »). Plan de la mi
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** `/api/auth/register` : refus sans acceptation, preuve dans la transaction · `feature/pages-legales-inscription`
-  - [ ] tests d'abord (422, transaction, IP / agent, aucune version publiée)
-  - [ ] route
-  - [ ] mise à jour de `src/app/api/auth/__tests__/register.test.ts`
+- [x] **Tâche 1** `/api/auth/register` : refus sans acceptation, preuve dans la transaction · `feature/pages-legales-inscription`
+  - [x] tests d'abord (422, transaction, IP / agent, aucune version publiée)
+  - [x] route
+  - [x] mise à jour de `src/app/api/auth/__tests__/register.test.ts`
 - [ ] **Tâche 2** Page `/register` : case « J'accepte les CGU » + adaptation des e2e existants
   - [ ] helper e2e `inscription-cgu`
   - [ ] page
