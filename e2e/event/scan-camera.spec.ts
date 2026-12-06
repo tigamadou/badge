@@ -4,7 +4,10 @@ import { loginAndEnter } from "../helpers/nav";
 
 // Caméra du scanner — /event/[eventId]/scan, avec la caméra simulée de Chromium
 // (--use-fake-device-for-media-stream). La permission est accordée ou non par test.
+// Hors conteneur (CI), le Chromium complet (`channel: "chromium"`) : le chromium-headless-shell
+// utilisé par défaut ne gère pas la capture (getUserMedia rejette en NotSupportedError).
 test.use({
+  ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? {} : { channel: "chromium" }),
   launchOptions: {
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
@@ -22,25 +25,8 @@ test.describe("Event — Scanner, caméra", () => {
   async function openScanner(page: import("@playwright/test").Page, scope: string) {
     const { orgId, eventId } = await createTestEvent({ scope });
     const operator = await createTestEventMember({ scope, orgId, eventId, role: "OPERATOR" });
-    // Diagnostic : console du navigateur et essai direct de getUserMedia, recopiés dans le log du test.
-    page.on("console", (m) => console.log(`[navigateur ${m.type()}] ${m.text()}`));
-    page.on("pageerror", (e) => console.log(`[navigateur pageerror] ${e.message}`));
     await loginAndEnter(page, operator, { kind: "event", id: eventId });
     await page.goto(`/event/${eventId}/scan`);
-    console.log(
-      `[getUserMedia direct] ${await page.evaluate(() =>
-        navigator.mediaDevices.getUserMedia({ video: true }).then(
-          (s) => {
-            const t = s.getVideoTracks()[0];
-            const r = `ok ${t?.label} ${JSON.stringify(t?.getSettings())}`;
-            s.getTracks().forEach((x) => x.stop());
-            return r;
-          },
-          (e: Error) => `${e.name}: ${e.message}`,
-        ),
-      )}`,
-    );
-    console.log(`[navigateur] ${await page.evaluate(() => navigator.userAgent)}`);
   }
 
   test("Permission accordée : la caméra démarre seule et affiche le flux", async ({ page, context }) => {
