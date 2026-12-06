@@ -20,8 +20,8 @@ sources:
   - src/components/ui/Icon.tsx
   - src/components/ui/Input.tsx
   - src/components/ui/Labels.tsx
-sourceHash: sha256:0681a40928698c5f167644db6085e9e3bf62e91fa777d839410eea5cfbe40457
-updatedAt: 2026-11-13
+sourceHash: sha256:6df5eca162c79413d034b78fdf68a140b53fc1ebd7600b866fc81a53a484b20d
+updatedAt: 2026-12-06
 ---
 
 ## À quoi sert cet écran
@@ -39,6 +39,11 @@ La carte de compteur affiche « n / m badges imprimés » (imprimés sur command
 ## Identifier un participant
 
 - **Caméra** : active par défaut, elle lit le QR d'accueil du participant ; **Désactiver la caméra** / **Activer la caméra** la coupe ou la rallume.
+
+  La caméra démarre seule, sur la caméra arrière ou sur celle choisie la dernière fois sur cet appareil. Pendant le démarrage, le cadre affiche « Activation de la caméra… » : acceptez la demande d'accès du navigateur. Une fois la caméra active, l'image s'affiche avec la mention « En direct ». Si l'appareil a plusieurs caméras, la liste **Caméra** sous le cadre permet d'en choisir une (« Caméra arrière 1 », « Caméra arrière 2 », « Caméra avant »…) ; le choix est mémorisé sur cet appareil. Sur un téléphone, si le QR code reste flou, essayez une autre caméra arrière.
+
+  Si la caméra ne peut pas démarrer, le cadre l'explique : accès refusé (autorisez la caméra dans les réglages du navigateur), aucune caméra détectée, caméra utilisée par une autre application, ou connexion non sécurisée (la caméra n'est disponible qu'en https). Sauf pour la connexion non sécurisée, **Réessayer** relance la caméra.
+
 - **Recherche** : saisissez un nom, un e-mail, un identifiant ou le contenu d'un QR (au moins 2 caractères) puis **Rechercher**. Les résultats affichent le nom, l'e-mail et la mention « Déjà imprimé » le cas échéant ; cliquer sur un résultat ouvre sa fiche. « Aucun résultat. » si rien ne correspond.
 
 Tant qu'aucune fiche n'est ouverte, l'écran invite à scanner le QR d'accueil d'un participant ou à le rechercher. Un participant refusé s'affiche en alerte, par exemple « Inscription non approuvée (en attente) : le poste n'approuve personne. »

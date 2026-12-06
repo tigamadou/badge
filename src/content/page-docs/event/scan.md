@@ -14,8 +14,8 @@ sources:
   - src/components/ui/Input.tsx
   - src/components/ui/Labels.tsx
   - src/components/ui/StatusBadge.tsx
-sourceHash: sha256:717820bef00e1584a8443fbe96006e132685dcd6b8b2cafe60bc38db5ec74cb8
-updatedAt: 2026-11-13
+sourceHash: sha256:4e64db9b13a9da4cceb6278906911a26993e6ec2851ef57d72ebb4254816417d
+updatedAt: 2026-12-06
 ---
 
 ## À quoi sert cet écran
@@ -24,7 +24,11 @@ Le scanner contrôle l'accès à l'évènement en lisant le QR code des badges. 
 
 ## Lire un badge
 
-Par défaut, la caméra est active (« Caméra active ») : présentez le QR code du badge devant elle. Si la caméra ne convient pas, **Saisie manuelle** permet de saisir l'**ID de badge ou contenu QR** puis de cliquer sur **Vérifier** ; **Activer la caméra** revient à la lecture par caméra.
+Par défaut, la caméra est active (« Caméra active ») : présentez le QR code du badge devant elle. La caméra démarre seule, sur la caméra arrière ou sur celle choisie la dernière fois sur cet appareil. Pendant le démarrage, le cadre affiche « Activation de la caméra… » : acceptez la demande d'accès du navigateur. Une fois la caméra active, l'image s'affiche avec la mention « En direct ». Si l'appareil a plusieurs caméras, la liste **Caméra** sous le cadre permet d'en choisir une (« Caméra arrière 1 », « Caméra arrière 2 », « Caméra avant »…) ; le choix est mémorisé sur cet appareil. Sur un téléphone, si le QR code reste flou, essayez une autre caméra arrière.
+
+Si la caméra ne peut pas démarrer, le cadre l'explique : accès refusé (autorisez la caméra dans les réglages du navigateur), aucune caméra détectée, caméra utilisée par une autre application, ou connexion non sécurisée (la caméra n'est disponible qu'en https). Sauf pour la connexion non sécurisée, **Réessayer** relance la caméra.
+
+Si la caméra ne convient pas, **Saisie manuelle** permet de saisir l'**ID de badge ou contenu QR** puis de cliquer sur **Vérifier** ; **Activer la caméra** revient à la lecture par caméra.
 
 ## Le résultat
 

@@ -191,7 +191,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Poste d'impression",
     "audience": "staff",
     "access": "print.onsite.operate",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-06"
   },
   {
     "id": "event/print/return",
@@ -245,7 +245,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Scanner",
     "audience": "staff",
     "access": "scan.check-in",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-06"
   },
   {
     "id": "event/settings",
@@ -685,7 +685,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Poste d'impression sur place",
     "audience": "staff",
     "access": "platform.access",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-06"
   },
   {
     "id": "platform/print/sheets",

@@ -26,7 +26,7 @@ sources:
   - src/components/ui/TabLinks.tsx
   - src/components/ui/TableFrame.tsx
   - src/components/ui/TemplatePreview.tsx
-sourceHash: sha256:a6fa6e976111b3decdb327d695940459c8a41db46fad6d29039791357ec3e015
+sourceHash: sha256:d2242db07573134216947ef0e3b1ba112c370af51424983083cb6acbac872773
 updatedAt: 2026-12-06
 ---
 
