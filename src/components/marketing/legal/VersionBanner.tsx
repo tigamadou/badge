@@ -14,7 +14,7 @@ export function VersionBanner({
   path: string;
 }) {
   if (status === "current") return null;
-  const tone = status === "cancelled" ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50";
+  const tone = status === "cancelled" ? "border-rose-200 bg-rose-50" : "border-gold bg-gold-soft";
   return (
     <p role="status" className={`rounded-[10px] border px-4 py-3 text-[14px] text-slate-800 ${tone}`}>
       {status === "cancelled" ? `La version ${number} a été annulée : elle n'est jamais entrée en vigueur.` : null}
