@@ -13,7 +13,7 @@ import { makeEventAdminUser } from "../helpers/db";
 
 // Page Scanner — /event/[eventId]/scan
 // Rôles : OPERATOR + ADMIN (PRINTER/VIEWER refuses). Deux modes de saisie :
-// camera (Html5Qrcode, NON automatisable en E2E) et saisie manuelle (testee ici).
+// camera (Html5Qrcode, testee avec une camera simulee dans scan-camera.spec.ts) et saisie manuelle (testee ici).
 // Le check-in direct par regId n'a pas de surface UI : teste en API.
 test.describe("Event — Scanner", () => {
   test.afterAll(async () => {
