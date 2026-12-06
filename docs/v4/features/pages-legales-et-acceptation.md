@@ -55,11 +55,89 @@ masse.
 
 ## Informations légales et contact
 
-_À rédiger par le lot `reglages`._
+Le super-admin saisit ces informations dans `/platform/settings`, onglet « Informations légales ». Les clés sont les
+variables du socle (`LEGAL_VARIABLES`) ; chaque clé est stockée dans la colonne de `PlatformSettings` qui lui est liée.
+
+| Variable | Usage |
+| --- | --- |
+| `editeur.*` (dénomination, forme, capital, RCCM, IFU, adresse, directeur de la publication) | Pages légales ; la dénomination suit « © année » dans le pied de page public |
+| `hebergeur.*` (nom, adresse, pays) | Pages légales |
+| `donnees.contact_email`, `donnees.apdp_reference` | Pages légales ; le contact figure aussi sur `/contact` (« Données personnelles ») |
+| `contact.email`, `contact.support_email`, `contact.telephone`, `contact.adresse`, `contact.horaires` | Pied de page public, page `/contact` ; `contact.email` et `contact.telephone` servent aussi de repli au pied des e-mails de la plateforme |
+
+- **Route** : `GET` (permission `settings.read`) et `PATCH` (permission `settings.legal.update`) sur
+  `/api/platform/settings/legal`. Le corps du `PATCH` ne contient que les champs modifiés (schéma strict, e-mails valides
+  ou vides, longueurs bornées) ; réponses `200 { values, changed }`, `400 INVALID_BODY`, `409 LEGAL_FIELD_IN_USE`.
+- **Règle du 409** : un champ effectivement vidé (non vide avant, vide après `trim`) et cité par la version en vigueur
+  ou à venir d'une des cinq pages est refusé avec la liste des pages ; l'écriture est tout ou rien. Les versions annulées
+  et les brouillons sont ignorés ; vider un champ déjà vide n'est jamais un conflit.
+- **Signalement** : le formulaire avertit des champs vides cités par une version en vigueur ou à venir ; la page publique
+  affiche `[non renseigné]` en attendant.
+- **Audit** : `PLATFORM_LEGAL_SETTINGS_UPDATED`, avec les seuls champs modifiés et leurs nouvelles valeurs ; aucune
+  écriture ni audit si rien ne change.
+- **Repli** : champ vide = ligne absente du pied de page et de `/contact` ; base illisible = valeurs vides
+  (`loadLegalSettingsSafe`), jamais d'erreur 500.
+- **E-mails** : le contact Événement puis Organisation garde la priorité ; le contact plateforme ne sert que de repli, et
+  une lecture plateforme en échec n'empêche jamais l'envoi.
 
 ## Publication
 
-_À rédiger par le lot `publication`._
+**Brouillon** (`src/lib/legal/drafts.ts`) : un brouillon par document, enregistré par `PUT .../draft`. Il survit aux
+publications et peut contenir des variables inconnues ou vides : seule la publication les refuse, le contrôle (`check`)
+les signale au panneau. Si la ligne manque, la lecture repart du corps de la dernière version non annulée sans rien
+écrire. L'audit `LEGAL_DRAFT_UPDATED` ne contient jamais le corps (clé, longueur, changement ou non).
+
+**Règles de publication** (`src/lib/legal/publish.ts`) : le corps publié est celui du brouillon, relu dans la
+transaction ; la requête ne transporte jamais de corps. Corps vide, variable inconnue ou variable vide : refus, aucune
+version créée.
+
+| Document | Type | Entrée en vigueur | E-mail |
+|---|---|---|---|
+| À accepter (`terms`, `service-terms`) | Modification substantielle (`MAJOR`) | Minuit local du lendemain au plus tôt, défaut J+30 | Obligatoire |
+| Informatif (`legal-notice`, `privacy`, `cookies`) | Modification substantielle (`MAJOR`) | Immédiate | Facultatif, défaut non |
+| Tous | Correction mineure (`MINOR`) | Immédiate | Jamais |
+
+Une seule version à venir par document : tant qu'une version non annulée n'est pas entrée en vigueur, toute nouvelle
+publication (même mineure) est refusée. Deux publications simultanées ne peuvent pas prendre le même numéro. Le type
+`INITIAL` n'est jamais publiable par l'API.
+
+**Annulation** : possible si la version n'est pas annulée, pas encore en vigueur et sans aucune acceptation (conditions
+posées dans le `where` de l'écriture). Elle n'envoie aucun e-mail et ne rappelle pas ceux déjà enfilés ; la version
+précédente redevient la version exigée. Une version annulée garde son numéro, le suivant est toujours max + 1.
+
+**E-mail unique** (`src/lib/legal/notify.ts`) : la publication et l'enfilement des `Job` se font dans une même
+transaction, par paquets de 500, avec la priorité basse et le `kind` `legal.version-published`. La réclamation
+(`emailsEnqueuedAt` nul vers posé) rend l'opération rejouable sans effet. Destinataires : pour `terms` et les documents
+informatifs, utilisateurs non archivés, non bloqués, non staff, à e-mail vérifié ; pour `service-terms`, propriétaires
+d'au moins une organisation non archivée (sans exigence d'e-mail vérifié). Une adresse n'apparaît jamais dans une
+réponse d'API ni dans l'audit.
+
+**Contenu initial** (migration `legal_initial_content`) : version 1 `INITIAL` en vigueur et brouillon identique pour
+chacun des cinq documents, rejouable sans doublon et sans écraser un brouillon existant. Les textes sont **provisoires**
+(conversion des pages codées en dur, variables `{{…}}` pour l'éditeur, l'hébergeur et les contacts) : le juriste les
+réécrira, la première publication réelle sera une modification substantielle.
+
+**Routes** (`/api/platform/legal/**`, staff plateforme) :
+
+| Route | Permission | Réponse |
+|---|---|---|
+| `GET /documents` | `site_pages.read` | `{ documents }` |
+| `GET /variables` | `site_pages.read` | `{ variables }` (valeurs actuelles) |
+| `GET /documents/[key]/draft` | `site_pages.read` | `{ draft }` |
+| `PUT /documents/[key]/draft` | `site_pages.update` | `{ draft }` |
+| `POST /documents/[key]/preview` | `site_pages.read` | `{ html, unknown, empty }` (rien n'est écrit) |
+| `GET /documents/[key]/versions` | `site_pages.read` | `{ versions }` |
+| `GET /documents/[key]/versions/[number]` | `site_pages.read` | `{ version }` (avec le corps) |
+| `POST /documents/[key]/publish` | `legal.publish` | `201 { version, emailsEnqueued }` |
+| `POST /documents/[key]/versions/[number]/cancel` | `legal.publish` | `{ version }` |
+| `GET /documents/[key]/acceptances` | `legal.acceptances.read` | `{ counts }` (`[]` pour un document informatif) |
+
+Codes d'erreur : `404 NOT_FOUND` (clé ou numéro inconnu), `422 VALIDATION` (corps invalide), `422 VARIABLES`
+(`unknown`, `empty`), `422 EMPTY_BODY`, `422 EFFECTIVE_DATE`, `409 UPCOMING_EXISTS` (`number`, `effectiveAt`),
+`409 CONCURRENT`, `409 CANCEL_NOT_ALLOWED` (`reason` : `ALREADY_CANCELLED`, `IN_FORCE` ou `HAS_ACCEPTANCES`).
+
+**Audits** : `LEGAL_DRAFT_UPDATED`, `LEGAL_VERSION_PUBLISHED` (clé, numéro, type, entrée en vigueur, e-mail, nombre de
+destinataires), `LEGAL_VERSION_CANCELLED`.
 
 ## Panel
 
@@ -106,7 +184,53 @@ journalisée (clé, jamais le corps).
 
 ## Acceptation
 
-_À rédiger par le lot `acceptation`._
+**Qui doit accepter quoi.** Les CGU (`terms`) sont acceptées par chaque utilisateur ; les conditions de service
+(`service-terms`) par un propriétaire de chaque organisation, au nom de celle-ci. Un propriétaire d'une organisation en
+attente est redirigé ; les autres membres voient un bandeau « Les conditions de service doivent être acceptées par un
+propriétaire de … ». Un seul propriétaire suffit pour tous, et un propriétaire ajouté ensuite n'est pas bloqué. Un
+propriétaire de plusieurs organisations coche une case par organisation. Les organisations archivées sont ignorées.
+
+**Version exigée.** C'est la dernière version `MAJOR` en vigueur (`getRequiredVersion`). Elle est satisfaite par une
+acceptation de numéro supérieur ou égal : une correction `MINOR` ne redemande rien, et accepter en avance une version à
+venir couvre son entrée en vigueur. La version `INITIAL` ne bloque jamais la garde (comptes antérieurs sans
+acceptation) ; elle n'est exigée qu'à l'inscription.
+
+**Garde.** `requireLegalAcceptance` est appelée par les layouts `/account`, `/org/[orgId]` et `/event/[eventId]` et
+redirige vers `/conditions/accepter?retour=<chemin>`. Ne sont jamais bloqués : `/e/[slug]`, le scan, la vérification
+d'un badge, les routes API. Le staff plateforme est exempté.
+
+**Écran `/conditions/accepter`.** Un bloc par document et par organisation : texte rendu dans une zone défilante, case
+« J'ai lu et j'accepte… » non cochée par défaut ; « Accepter et continuer » reste désactivé tant que toutes les cases
+bloquantes ne sont pas cochées. Une version à venir apparaît avec « Entre en vigueur le JJ/MM/AAAA » et une case
+facultative. Liens : « Se déconnecter » et « Demander la fermeture de mon compte » (`mailto:` vers
+`donnees.contact_email`, sinon `contact.email`, sinon masqué). Si le texte est irrésoluble ou la base illisible, l'écran
+affiche « Document momentanément indisponible » et l'adresse de secours, sans formulaire. Après acceptation, retour
+sur la page d'origine, ou `/select` si le chemin de retour est invalide.
+
+**Bandeaux.** Une version `MAJOR` à venir non acceptée affiche « Les CGU changent le JJ/MM/AAAA — Consulter et
+accepter » (ou la variante conditions de service d'une organisation) ; masquable, mémorisé pour la session du
+navigateur (`sessionStorage`, par version et organisation).
+
+**Preuve conservée.** Le texte rendu exact (dédoublonné par son sha256 dans `LegalRenderedText`), son hash, l'adresse IP,
+l'agent utilisateur, la version, l'utilisateur et l'organisation éventuelle, plus l'audit `LEGAL_TERMS_ACCEPTED`. La
+route refuse (409 `TEXT_CHANGED`) un hash qui ne correspond plus au rendu courant.
+
+**API** : `POST /api/legal/accept`, corps `{ items: [{ versionId, orgId?, renderedTextHash }], retour? }`, réponse
+`{ ok, redirectTo }`. Codes : 400 `INVALID_BODY`, 401 `NOT_AUTHENTICATED`, 409 `TEXT_CHANGED`, 422 `NOTHING_TO_ACCEPT` |
+`INVALID_ITEM` | `MISSING_ITEMS`, 429 `RATE_LIMITED` (20 par minute et par utilisateur). Le statut est recalculé côté
+serveur : aucune confiance dans `orgId` ni dans les versions envoyées. Un rejeu identique répond 200 sans doublon.
+
+**Contrat pour le lot `inscription`** (`src/lib/legal/acceptance.ts`) :
+- `getPendingAcceptances(userId, now?, { includeInitial })` : acceptations bloquantes (`PendingAcceptance[]`) ;
+  `includeInitial: true` compte aussi la version `INITIAL`.
+- `recordAcceptance(db, { userId, versionId, orgId?, expectedHash?, meta? })` : utilisable avec `prisma` ou le `tx`
+  d'une transaction ; écrit texte rendu, acceptation et audit `LEGAL_TERMS_ACCEPTED` (par `db.activityLog.create`, donc
+  dans la transaction) ; idempotent (`created: false`, rien d'écrit) ; refuse une version annulée
+  (`VERSION_NOT_FOUND`). L'appelant ne journalise pas une seconde fois. `acceptanceMetaFromRequest(req)` fournit
+  `meta`.
+
+**Hors périmètre volontaire** : aucun blocage des routes API, du scan, de `/e/[slug]` ni de la vérification de badge ;
+pas de middleware ; pas de nouvelle permission (l'acceptation est l'acte de l'utilisateur sur son compte).
 
 ## Inscription
 

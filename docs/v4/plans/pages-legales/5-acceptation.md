@@ -63,19 +63,19 @@ Contrats du socle confirmés par le plan 0 (les hypothèses de la première réd
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé
 
-- [ ] **Tâche 1** Contrat amont, rendu du texte et `recordAcceptance` · `feature/pages-legales-acceptation`
-  - [ ] Vérifier les contrats du socle contre le code fusionné (schéma, `versions-read`, `variables`, `render`, fabriques)
-  - [ ] Critère de propriété, `computeRenderedText`, `recordAcceptance` (tests d'abord)
-- [ ] **Tâche 2** `getAcceptanceStatus` / `getPendingAcceptances`
-- [ ] **Tâche 3** Garde `requireLegalAcceptance` et URL de retour
-- [ ] **Tâche 4** Route `POST /api/legal/accept`
-- [ ] **Tâche 5** Écran `/conditions/accepter`
-- [ ] **Tâche 6** Bandeaux et câblage des trois layouts
-- [ ] **Tâche 7** e2e et contrôle visuel 360 / 1024 / 1280
-- [ ] **Tâche 8** Documentation : architecture et section « Acceptation »
-- [ ] **Tâche 9** Vérification du lot
+- [x] **Tâche 1** Contrat amont, rendu du texte et `recordAcceptance` · `feature/pages-legales-acceptation`
+  - [x] Vérifier les contrats du socle contre le code fusionné (schéma, `versions-read`, `variables`, `render`, fabriques)
+  - [x] Critère de propriété, `computeRenderedText`, `recordAcceptance` (tests d'abord)
+- [x] **Tâche 2** `getAcceptanceStatus` / `getPendingAcceptances`
+- [x] **Tâche 3** Garde `requireLegalAcceptance` et URL de retour
+- [x] **Tâche 4** Route `POST /api/legal/accept`
+- [x] **Tâche 5** Écran `/conditions/accepter`
+- [x] **Tâche 6** Bandeaux et câblage des trois layouts
+- [x] **Tâche 7** e2e et contrôle visuel 360 / 1024 / 1280
+- [x] **Tâche 8** Documentation : architecture et section « Acceptation »
+- [x] **Tâche 9** Vérification du lot
 
 > Reprise : (vide)
 

@@ -31,25 +31,25 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 2 sur
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé · Prochaine tâche : aucune
 
-- [ ] **Tâche 1** Brouillon : lecture, enregistrement, audit `LEGAL_DRAFT_UPDATED` · `feature/pages-legales-publication`
-  - [ ] tests `drafts.test.ts` (rouge)
-  - [ ] `drafts.ts`
-- [ ] **Tâche 2** Destinataires et e-mail de publication (`notify.ts`, nouveau `kind`)
-  - [ ] tests `notify.test.ts` et `email-kinds` (rouge)
-  - [ ] `email-kinds.ts` et `notify.ts`
-- [ ] **Tâche 3** Publication, annulation, lecture d'administration (`publish.ts`)
-  - [ ] tests `publish.test.ts` (rouge)
-  - [ ] `publish.ts`
-- [ ] **Tâche 4** Routes `/api/platform/legal/**`
-  - [ ] tests de routes (rouge)
-  - [ ] routes et convertisseur d'erreurs
-- [ ] **Tâche 5** Migration de données `legal_initial_content`
-  - [ ] test de la migration (`initial-content.test.ts`)
-  - [ ] `migration.sql`
-- [ ] **Tâche 6** Section « Publication » de la doc feature
-- [ ] **Tâche 7** Vérification du lot
+- [x] **Tâche 1** Brouillon : lecture, enregistrement, audit `LEGAL_DRAFT_UPDATED` · `feature/pages-legales-publication`
+  - [x] tests `drafts.test.ts` (rouge)
+  - [x] `drafts.ts`
+- [x] **Tâche 2** Destinataires et e-mail de publication (`notify.ts`, nouveau `kind`)
+  - [x] tests `notify.test.ts` et `email-kinds` (rouge)
+  - [x] `email-kinds.ts` et `notify.ts`
+- [x] **Tâche 3** Publication, annulation, lecture d'administration (`publish.ts`)
+  - [x] tests `publish.test.ts` (rouge)
+  - [x] `publish.ts`
+- [x] **Tâche 4** Routes `/api/platform/legal/**`
+  - [x] tests de routes (rouge)
+  - [x] routes et convertisseur d'erreurs
+- [x] **Tâche 5** Migration de données `legal_initial_content`
+  - [x] test de la migration (`initial-content.test.ts`)
+  - [x] `migration.sql`
+- [x] **Tâche 6** Section « Publication » de la doc feature
+- [x] **Tâche 7** Vérification du lot
 
 > Reprise : (vide)
 
