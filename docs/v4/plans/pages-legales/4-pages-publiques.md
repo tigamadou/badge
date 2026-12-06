@@ -38,15 +38,15 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 4 sur
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 2
+Statut : ⬜ à faire · Prochaine tâche : 3
 
 - [x] **Tâche 1** Chargement d'une page légale (`loadLegalPage`, statuts, dates) · `feature/pages-legales-pages-publiques`
   - [x] tests d'intégration sur la vraie base `_test`
   - [x] `format.ts`, `load-legal-page.ts`
-- [ ] **Tâche 2** `LegalLayout`, composants d'affichage et réécriture des trois pages existantes
-  - [ ] tests de rendu des composants
-  - [ ] `LegalLayout`, `LegalDocumentPage` et sous-composants
-  - [ ] `/cgu`, `/confidentialite`, `/mentions-legales` réécrites (texte codé en dur supprimé)
+- [x] **Tâche 2** `LegalLayout`, composants d'affichage et réécriture des trois pages existantes
+  - [x] tests de rendu des composants
+  - [x] `LegalLayout`, `LegalDocumentPage` et sous-composants
+  - [x] `/cgu`, `/confidentialite`, `/mentions-legales` réécrites (texte codé en dur supprimé)
 - [ ] **Tâche 3** Pages `/cookies` et `/conditions-de-service` + registre SEO
   - [ ] `registry.ts` (dix pages), tests registre, sitemap, câblage
   - [ ] deux nouvelles pages
