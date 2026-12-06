@@ -72,6 +72,7 @@ de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours,
 - `src/lib/legal/__tests__/schema.test.ts` [nouveau] (contraintes du schéma ; A11)
 - `src/lib/activity-labels.ts` (libellés des 5 `ActivityType`, A11)
 - `src/lib/__tests__/activity-labels.test.ts` (A11)
+- `prisma/seed/demo/notifications/activity.ts` (A12 : les 5 nouveaux types ajoutés à `ACTIVITY_NOT_SEEDED`)
 - `src/lib/markdown/**` [nouveau]
 - `src/lib/page-docs/render.ts`
 - `src/lib/jobs/constants.ts`

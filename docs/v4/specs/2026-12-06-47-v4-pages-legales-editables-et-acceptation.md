@@ -425,3 +425,5 @@ Ces arbitrages priment sur les plans ; les plans sont amendés en conséquence.
 - **A14 — Acceptation et annulation.** `recordAcceptance` refuse une version annulée (`VERSION_NOT_FOUND`).
 - **A15 — Description SEO de `privacy`.** `pages-publiques` la neutralise (« Comment Badge protège et traite les
   données personnelles. ») et met à jour le test qui la cite.
+
+- **A12 (2026-12-06) — Seed de démo.** `prisma/seed/demo/notifications/activity.ts` entre dans le périmètre exclusif du socle (qui introduit les 5 `ActivityType`) : ajouter `PLATFORM_LEGAL_SETTINGS_UPDATED`, `LEGAL_DRAFT_UPDATED`, `LEGAL_VERSION_PUBLISHED`, `LEGAL_VERSION_CANCELLED`, `LEGAL_TERMS_ACCEPTED` à `ACTIVITY_NOT_SEEDED` (test `activity.test.ts`). Aucun autre lot n'y touche.
