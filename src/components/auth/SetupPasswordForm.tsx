@@ -79,6 +79,9 @@ export default function SetupPasswordForm({ token, pending = [] }: Props) {
           return null;
         }
       }
+      if (res.status === 503 && (await res.clone().json().catch(() => null))?.code === "LEGAL_SETTINGS_INCOMPLETE") {
+        throw new ActionError("Inscription momentanément indisponible : les informations légales de la plateforme ne sont pas renseignées.");
+      }
       if (!res.ok) throw res;
       const data = await res.json();
       return typeof data.email === "string" ? data.email : "";

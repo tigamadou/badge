@@ -51,6 +51,9 @@ function RegisterForm() {
         setFieldErrors({ terms: TERMS_ERROR });
         return false;
       }
+      if (res.status === 503 && (await res.clone().json().catch(() => null))?.code === "LEGAL_SETTINGS_INCOMPLETE") {
+        throw new ActionError("Inscription momentanément indisponible : les informations légales de la plateforme ne sont pas renseignées.");
+      }
       if (!res.ok) throw res;
       return true;
     },

@@ -15,7 +15,7 @@ import {
 import { sendAccountVerifyEmail } from "@/lib/mail";
 import { safeInternalPath } from "@/lib/safe-path";
 import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
-import { acceptanceMetaFromRequest, recordAcceptance } from "@/lib/legal/acceptance";
+import { LegalAcceptanceError, acceptanceMetaFromRequest, recordAcceptance } from "@/lib/legal/acceptance";
 import { getRequiredVersion } from "@/lib/legal/versions-read";
 
 const bodySchema = z.object({
@@ -30,6 +30,16 @@ const bodySchema = z.object({
   // quand la page n'a pas de destination.
   next: z.string().max(512).nullish(),
 });
+
+function legalSettingsIncomplete() {
+  return NextResponse.json(
+    {
+      code: "LEGAL_SETTINGS_INCOMPLETE",
+      error: "Inscription momentanément indisponible : les informations légales de la plateforme ne sont pas renseignées.",
+    },
+    { status: 503 },
+  );
+}
 
 export async function POST(req: NextRequest) {
   const ip = extractClientIp(req.headers);
@@ -112,22 +122,30 @@ export async function POST(req: NextRequest) {
   const meta = acceptanceMetaFromRequest(req);
 
   // Compte et preuve d'acceptation (audit compris) dans la meme transaction.
-  const user = await prisma.$transaction(async (tx) => {
-    const created = await tx.user.create({
-      data: {
-        email,
-        password: hashed,
-        name,
-        emailVerifyToken: tokenHash,
-        emailVerifyTokenExpiry: expiry,
-      },
-      select: { id: true },
+  let user: { id: string };
+  try {
+    user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email,
+          password: hashed,
+          name,
+          emailVerifyToken: tokenHash,
+          emailVerifyTokenExpiry: expiry,
+        },
+        select: { id: true },
+      });
+      if (required) {
+        await recordAcceptance(tx, { userId: created.id, versionId: required.id, meta });
+      }
+      return created;
     });
-    if (required) {
-      await recordAcceptance(tx, { userId: created.id, versionId: required.id, meta });
+  } catch (error) {
+    if (error instanceof LegalAcceptanceError && error.code === "TEXT_UNRESOLVED") {
+      return legalSettingsIncomplete();
     }
-    return created;
-  });
+    throw error;
+  }
 
   await sendAccountVerifyEmail(user.id, plainToken, safeInternalPath(parsed.data.next));
 

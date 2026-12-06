@@ -30,7 +30,7 @@ vi.mock("@/lib/recaptcha", () => ({
 
 import { sendAccountVerifyEmail } from "@/lib/mail";
 import { verifyRecaptcha } from "@/lib/recaptcha";
-import { recordAcceptance } from "@/lib/legal/acceptance";
+import { LegalAcceptanceError, recordAcceptance } from "@/lib/legal/acceptance";
 
 function makeRawReq(rawBody: string): NextRequest {
   return new NextRequest("http://localhost/api/auth/register", {
@@ -360,6 +360,24 @@ describe("POST /api/auth/register", () => {
       await expect(POST(makeReq(body))).rejects.toThrow("boom");
       expect(await prisma.user.findUnique({ where: { email: body.email } })).toBeNull();
       expect(sendAccountVerifyEmail).not.toHaveBeenCalled();
+    });
+
+    it("repond 503 LEGAL_SETTINGS_INCOMPLETE sans creer de compte quand les reglages legaux sont vides (A16)", async () => {
+      await makeLegalVersion("terms", { change: "INITIAL" });
+      vi.mocked(recordAcceptance).mockRejectedValueOnce(new LegalAcceptanceError("TEXT_UNRESOLVED"));
+      const { POST } = await import("@/app/api/auth/register/route");
+      const res = await POST(makeReq(body));
+      expect(res.status).toBe(503);
+      expect((await res.json()).code).toBe("LEGAL_SETTINGS_INCOMPLETE");
+      expect(await prisma.user.findUnique({ where: { email: body.email } })).toBeNull();
+      expect(sendAccountVerifyEmail).not.toHaveBeenCalled();
+    });
+
+    it("propage une autre LegalAcceptanceError", async () => {
+      await makeLegalVersion("terms", { change: "INITIAL" });
+      vi.mocked(recordAcceptance).mockRejectedValueOnce(new LegalAcceptanceError("TEXT_CHANGED"));
+      const { POST } = await import("@/app/api/auth/register/route");
+      await expect(POST(makeReq(body))).rejects.toThrow("TEXT_CHANGED");
     });
 
     it("repond 422 avant 409 : un refus ne revele pas l'existence d'un compte", async () => {

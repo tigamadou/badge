@@ -15,7 +15,7 @@ vi.mock("@/lib/recaptcha", () => ({
 }));
 
 import { verifyRecaptcha } from "@/lib/recaptcha";
-import { recordAcceptance } from "@/lib/legal/acceptance";
+import { LegalAcceptanceError, recordAcceptance } from "@/lib/legal/acceptance";
 import { seedRecaptchaPlatform, clearRecaptchaPlatform } from "./recaptcha-platform";
 
 async function cleanDb() {
@@ -390,6 +390,23 @@ describe("POST /api/auth/setup-password", () => {
       await expect(post({ acceptTerms: true })).rejects.toThrow("boom");
       await unchanged(user.id);
       expect(await prisma.activityLog.count({ where: { type: "USER_PASSWORD_SET" } })).toBe(0);
+    });
+
+    it("repond 503 LEGAL_SETTINGS_INCOMPLETE et laisse le compte intact quand les reglages legaux sont vides (A16)", async () => {
+      await makeLegalVersion("terms", { change: "INITIAL" });
+      const user = await makeOrgMember((await makeOrg()).id, "AGENT", invited());
+      vi.mocked(recordAcceptance).mockRejectedValueOnce(new LegalAcceptanceError("TEXT_UNRESOLVED"));
+      const res = await post({ acceptTerms: true });
+      expect(res.status).toBe(503);
+      expect((await res.json()).code).toBe("LEGAL_SETTINGS_INCOMPLETE");
+      await unchanged(user.id);
+    });
+
+    it("propage une autre LegalAcceptanceError", async () => {
+      await makeLegalVersion("terms", { change: "INITIAL" });
+      await makeOrgMember((await makeOrg()).id, "AGENT", invited());
+      vi.mocked(recordAcceptance).mockRejectedValueOnce(new LegalAcceptanceError("TEXT_CHANGED"));
+      await expect(post({ acceptTerms: true })).rejects.toThrow("TEXT_CHANGED");
     });
   });
 });

@@ -7,7 +7,7 @@ import { logActivity } from "@/lib/activity-log";
 import { getPlatformRecaptcha } from "@/lib/settings";
 import { verifyRecaptcha } from "@/lib/recaptcha";
 import { extractClientIp } from "@/lib/rate-limit";
-import { acceptanceMetaFromRequest, getPendingAcceptances, recordAcceptance } from "@/lib/legal/acceptance";
+import { LegalAcceptanceError, acceptanceMetaFromRequest, getPendingAcceptances, recordAcceptance } from "@/lib/legal/acceptance";
 
 // Schema Zod : token + password (min 6 caracteres, regle metier projet)
 const bodySchema = z.object({
@@ -89,23 +89,36 @@ export async function POST(req: NextRequest) {
   const meta = acceptanceMetaFromRequest(req);
 
   // Mot de passe et preuves d'acceptation (audit compris) dans la meme transaction.
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: user.id },
-      data: {
-        password: hashed,
-        inviteToken: null,
-        inviteTokenExpiry: null,
-        // v2-11 : finaliser l'invitation vaut preuve de possession de l'email.
-        // authorize NextAuth refuse les comptes sans emailVerifiedAt -- on le pose ici
-        // si pas deja fait pour ne pas bloquer le login des staff invites.
-        emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
-      },
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          password: hashed,
+          inviteToken: null,
+          inviteTokenExpiry: null,
+          // v2-11 : finaliser l'invitation vaut preuve de possession de l'email.
+          // authorize NextAuth refuse les comptes sans emailVerifiedAt -- on le pose ici
+          // si pas deja fait pour ne pas bloquer le login des staff invites.
+          emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+        },
+      });
+      for (const p of pending) {
+        await recordAcceptance(tx, { userId: user.id, versionId: p.versionId, orgId: p.orgId, meta });
+      }
     });
-    for (const p of pending) {
-      await recordAcceptance(tx, { userId: user.id, versionId: p.versionId, orgId: p.orgId, meta });
+  } catch (error) {
+    if (error instanceof LegalAcceptanceError && error.code === "TEXT_UNRESOLVED") {
+      return NextResponse.json(
+        {
+          code: "LEGAL_SETTINGS_INCOMPLETE",
+          error: "Inscription momentanément indisponible : les informations légales de la plateforme ne sont pas renseignées.",
+        },
+        { status: 503 },
+      );
     }
-  });
+    throw error;
+  }
 
   // Ne jamais inclure le mot de passe (clair ou hash) dans le log
   await logActivity({
