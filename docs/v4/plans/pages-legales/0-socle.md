@@ -47,9 +47,9 @@ Statut : ⬜ à faire · Prochaine tâche : 9
 - [x] **Tâche 6** Fabriques de test
 - [x] **Tâche 7** Lecture des versions
 - [x] **Tâche 8** Squelette de la doc feature
-- [ ] **Tâche 9** Vérification du lot
+- [~] **Tâche 9** Vérification du lot
 
-> Reprise : (vide)
+> Reprise : tâche 9 : lint, typecheck, couverture 100 % du lot, migrations-check et périmètre OK ; reste 1 test rouge hors périmètre (prisma/seed/demo/notifications/activity.ts : ajouter les 5 nouveaux ActivityType à ACTIVITY_NOT_SEEDED), à trancher par le lead.
 
 Statuts : ⬜ à faire · 🟡 en cours · ✅ terminé. Cocher une case **seulement après tests verts**. Interruption en cours
 de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours, les fichiers touchés et la prochaine
