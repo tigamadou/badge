@@ -8,6 +8,7 @@ import {
   disconnectDb,
   getDb,
 } from "../helpers/db";
+import { seedLegalVersion } from "../transverse/acceptation-helpers";
 import { acceptTermsOnRegister, cleanupInscriptionLegal, seedInscriptionTerms } from "../helpers/inscription-cgu";
 import { expectNoHorizontalScroll, expectUsable } from "../transverse/acceptation-helpers";
 
@@ -68,6 +69,34 @@ test.describe("Inscription : acceptation des CGU et des conditions de service", 
     const rows = await getDb().legalAcceptance.findMany({ where: { userId: user.id } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ versionId: termsId, orgId: null, scopeKey: "" });
+  });
+
+  test("/register avec des réglages légaux vides : message 503, aucun compte créé", async ({ page }) => {
+    const db = getDb();
+    const email = `e2e-cgu-503-${Date.now()}@e2e.local`;
+    const before = await db.platformSettings.findUnique({ where: { id: "singleton" }, select: { editeurDenomination: true } });
+    const variable = await seedLegalVersion({
+      key: "terms",
+      offset: 3,
+      change: "MAJOR",
+      body: "## Texte E2E\n\nÉditeur : {{editeur.denomination}}.",
+    });
+    await db.platformSettings.upsert({
+      where: { id: "singleton" },
+      update: { editeurDenomination: "" },
+      create: { id: "singleton", editeurDenomination: "" },
+    });
+    try {
+      await fillRegister(page, email);
+      await acceptTermsOnRegister(page);
+      await page.getByRole("button", { name: /créer mon compte/i }).click();
+      await expect(page.getByText(/les informations légales de la plateforme ne sont pas renseignées/i)).toBeVisible();
+      expect(await db.user.findUnique({ where: { email } })).toBeNull();
+    } finally {
+      await db.legalAcceptance.deleteMany({ where: { versionId: variable.id } });
+      await db.legalDocumentVersion.delete({ where: { id: variable.id } });
+      if (before) await db.platformSettings.update({ where: { id: "singleton" }, data: before });
+    }
   });
 
   test("l'API directe sans acceptTerms renvoie 422", async ({ request }) => {
