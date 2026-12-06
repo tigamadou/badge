@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import { BRAND } from "@/lib/brand-colors";
 import nodemailer, { type Transporter } from "nodemailer";
 import { prisma } from "@/lib/prisma";
+import { getPlatformContact, loadLegalSettingsSafe } from "@/lib/legal/settings";
 import { resolveSettings, getPlatformSmtp, type ResolvedSettings } from "@/lib/settings";
 import { buildBaseUrl, formatFromAddress } from "@/lib/mail-helpers";
 import { formatEventPeriod } from "@/lib/format-date";
@@ -90,6 +91,8 @@ async function resolveTransporterImpl(ctx: TransportContext): Promise<ResolvedTr
   // Branding (logo, contactEmail, contactPhone) reste cascade Event -> Org -> Platform.
   const settings = await resolveSettings(ctx.eventId, ctx.orgId);
   const branding = await loadBrandingContext(ctx);
+  // Le contact plateforme ne sert que de repli : Événement puis Organisation gardent la priorité.
+  const platformContact = getPlatformContact(await loadLegalSettingsSafe());
 
   const transporter = nodemailer.createTransport({
     host: smtp.smtpHost || "localhost",
@@ -105,8 +108,8 @@ async function resolveTransporterImpl(ctx: TransportContext): Promise<ResolvedTr
   return {
     transporter,
     from,
-    contactEmail: settings.contactEmail,
-    contactPhone: settings.contactPhone,
+    contactEmail: settings.contactEmail || platformContact.email,
+    contactPhone: settings.contactPhone || platformContact.phone,
     eventTitle: branding.eventTitle,
     orgName: branding.orgName,
     orgWebsite: branding.orgWebsite,
