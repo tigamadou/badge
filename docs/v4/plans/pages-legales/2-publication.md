@@ -31,14 +31,14 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 2 sur
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 2
+Statut : ⬜ à faire · Prochaine tâche : 3
 
 - [x] **Tâche 1** Brouillon : lecture, enregistrement, audit `LEGAL_DRAFT_UPDATED` · `feature/pages-legales-publication`
   - [x] tests `drafts.test.ts` (rouge)
   - [x] `drafts.ts`
-- [ ] **Tâche 2** Destinataires et e-mail de publication (`notify.ts`, nouveau `kind`)
-  - [ ] tests `notify.test.ts` et `email-kinds` (rouge)
-  - [ ] `email-kinds.ts` et `notify.ts`
+- [x] **Tâche 2** Destinataires et e-mail de publication (`notify.ts`, nouveau `kind`)
+  - [x] tests `notify.test.ts` et `email-kinds` (rouge)
+  - [x] `email-kinds.ts` et `notify.ts`
 - [ ] **Tâche 3** Publication, annulation, lecture d'administration (`publish.ts`)
   - [ ] tests `publish.test.ts` (rouge)
   - [ ] `publish.ts`
