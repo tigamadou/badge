@@ -59,7 +59,62 @@ _À rédiger par le lot `reglages`._
 
 ## Publication
 
-_À rédiger par le lot `publication`._
+**Brouillon** (`src/lib/legal/drafts.ts`) : un brouillon par document, enregistré par `PUT .../draft`. Il survit aux
+publications et peut contenir des variables inconnues ou vides : seule la publication les refuse, le contrôle (`check`)
+les signale au panneau. Si la ligne manque, la lecture repart du corps de la dernière version non annulée sans rien
+écrire. L'audit `LEGAL_DRAFT_UPDATED` ne contient jamais le corps (clé, longueur, changement ou non).
+
+**Règles de publication** (`src/lib/legal/publish.ts`) : le corps publié est celui du brouillon, relu dans la
+transaction ; la requête ne transporte jamais de corps. Corps vide, variable inconnue ou variable vide : refus, aucune
+version créée.
+
+| Document | Type | Entrée en vigueur | E-mail |
+|---|---|---|---|
+| À accepter (`terms`, `service-terms`) | Modification substantielle (`MAJOR`) | Minuit local du lendemain au plus tôt, défaut J+30 | Obligatoire |
+| Informatif (`legal-notice`, `privacy`, `cookies`) | Modification substantielle (`MAJOR`) | Immédiate | Facultatif, défaut non |
+| Tous | Correction mineure (`MINOR`) | Immédiate | Jamais |
+
+Une seule version à venir par document : tant qu'une version non annulée n'est pas entrée en vigueur, toute nouvelle
+publication (même mineure) est refusée. Deux publications simultanées ne peuvent pas prendre le même numéro. Le type
+`INITIAL` n'est jamais publiable par l'API.
+
+**Annulation** : possible si la version n'est pas annulée, pas encore en vigueur et sans aucune acceptation (conditions
+posées dans le `where` de l'écriture). Elle n'envoie aucun e-mail et ne rappelle pas ceux déjà enfilés ; la version
+précédente redevient la version exigée. Une version annulée garde son numéro, le suivant est toujours max + 1.
+
+**E-mail unique** (`src/lib/legal/notify.ts`) : la publication et l'enfilement des `Job` se font dans une même
+transaction, par paquets de 500, avec la priorité basse et le `kind` `legal.version-published`. La réclamation
+(`emailsEnqueuedAt` nul vers posé) rend l'opération rejouable sans effet. Destinataires : pour `terms` et les documents
+informatifs, utilisateurs non archivés, non bloqués, non staff, à e-mail vérifié ; pour `service-terms`, propriétaires
+d'au moins une organisation non archivée (sans exigence d'e-mail vérifié). Une adresse n'apparaît jamais dans une
+réponse d'API ni dans l'audit.
+
+**Contenu initial** (migration `legal_initial_content`) : version 1 `INITIAL` en vigueur et brouillon identique pour
+chacun des cinq documents, rejouable sans doublon et sans écraser un brouillon existant. Les textes sont **provisoires**
+(conversion des pages codées en dur, variables `{{…}}` pour l'éditeur, l'hébergeur et les contacts) : le juriste les
+réécrira, la première publication réelle sera une modification substantielle.
+
+**Routes** (`/api/platform/legal/**`, staff plateforme) :
+
+| Route | Permission | Réponse |
+|---|---|---|
+| `GET /documents` | `site_pages.read` | `{ documents }` |
+| `GET /variables` | `site_pages.read` | `{ variables }` (valeurs actuelles) |
+| `GET /documents/[key]/draft` | `site_pages.read` | `{ draft }` |
+| `PUT /documents/[key]/draft` | `site_pages.update` | `{ draft }` |
+| `POST /documents/[key]/preview` | `site_pages.read` | `{ html, unknown, empty }` (rien n'est écrit) |
+| `GET /documents/[key]/versions` | `site_pages.read` | `{ versions }` |
+| `GET /documents/[key]/versions/[number]` | `site_pages.read` | `{ version }` (avec le corps) |
+| `POST /documents/[key]/publish` | `legal.publish` | `201 { version, emailsEnqueued }` |
+| `POST /documents/[key]/versions/[number]/cancel` | `legal.publish` | `{ version }` |
+| `GET /documents/[key]/acceptances` | `legal.acceptances.read` | `{ counts }` (`[]` pour un document informatif) |
+
+Codes d'erreur : `404 NOT_FOUND` (clé ou numéro inconnu), `422 VALIDATION` (corps invalide), `422 VARIABLES`
+(`unknown`, `empty`), `422 EMPTY_BODY`, `422 EFFECTIVE_DATE`, `409 UPCOMING_EXISTS` (`number`, `effectiveAt`),
+`409 CONCURRENT`, `409 CANCEL_NOT_ALLOWED` (`reason` : `ALREADY_CANCELLED`, `IN_FORCE` ou `HAS_ACCEPTANCES`).
+
+**Audits** : `LEGAL_DRAFT_UPDATED`, `LEGAL_VERSION_PUBLISHED` (clé, numéro, type, entrée en vigueur, e-mail, nombre de
+destinataires), `LEGAL_VERSION_CANCELLED`.
 
 ## Panel
 
