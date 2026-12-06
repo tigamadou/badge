@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import {
   EMPTY_STATUS,
+  acceptanceUrl,
+  sanitizeReturnPath,
   LegalAcceptanceError,
   getAcceptanceStatus,
   getPendingAcceptances,
@@ -334,5 +336,34 @@ describe("getAcceptanceStatus", () => {
     const s = await getAcceptanceStatus(owner.id, now);
     expect(s.blocking).toEqual([]);
     expect(s.upcoming.map((p) => [p.versionId, p.orgId, p.orgName])).toEqual([[v.id, org.id, "Delta"]]);
+  });
+});
+
+describe("sanitizeReturnPath / acceptanceUrl", () => {
+  it.each([
+    "//evil.com",
+    "https://evil.com",
+    "/\\evil",
+    "javascript:alert(1)",
+    "",
+    null,
+    undefined,
+    "/conditions/accepter?retour=%2Fselect",
+    "/conditions",
+    "/api/x",
+    "/login",
+    "/login?callbackUrl=/x",
+  ])("%s retombe sur /select", (value) => {
+    expect(sanitizeReturnPath(value)).toBe("/select");
+  });
+
+  it("conserve un chemin interne, y compris /conditions-de-service", () => {
+    expect(sanitizeReturnPath("/org/abc/events?page=2")).toBe("/org/abc/events?page=2");
+    expect(sanitizeReturnPath("/conditions-de-service")).toBe("/conditions-de-service");
+  });
+
+  it("encode le retour", () => {
+    expect(acceptanceUrl("/a?x=1&y=2")).toBe("/conditions/accepter?retour=%2Fa%3Fx%3D1%26y%3D2");
+    expect(acceptanceUrl("//evil")).toBe("/conditions/accepter?retour=%2Fselect");
   });
 });

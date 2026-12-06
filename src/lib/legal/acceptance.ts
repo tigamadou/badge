@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { safeInternalPath } from "@/lib/safe-path";
 import { getLegalDocument, isLegalDocumentKey } from "./registry";
 import { legalTextHash, renderLegal } from "./render";
 import { getRequiredVersion } from "./versions-read";
@@ -238,4 +239,20 @@ export async function getPendingAcceptances(
   options?: StatusOptions,
 ): Promise<PendingAcceptance[]> {
   return (await getAcceptanceStatus(userId, now, options)).blocking;
+}
+
+export const ACCEPTANCE_PATH = "/conditions/accepter";
+export const ACCEPTANCE_FALLBACK = "/select";
+
+const FORBIDDEN_RETURN = /^\/(conditions|api|login)(?:[/?#]|$)/;
+
+/** Chemin relatif sûr à reprendre après acceptation (jamais d'URL externe ni de cible qui ferait une boucle). */
+export function sanitizeReturnPath(value: string | null | undefined): string {
+  const path = safeInternalPath(value);
+  if (!path || FORBIDDEN_RETURN.test(path)) return ACCEPTANCE_FALLBACK;
+  return path;
+}
+
+export function acceptanceUrl(retour: string | null | undefined): string {
+  return `${ACCEPTANCE_PATH}?retour=${encodeURIComponent(sanitizeReturnPath(retour))}`;
 }
