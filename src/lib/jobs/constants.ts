@@ -12,7 +12,11 @@ export const SEND_TIMEOUT_MS = 120_000;
 export const LAST_ERROR_MAX_LENGTH = 2000;
 export const DEFAULT_POLL_INTERVAL_MS = 2000;
 export const DEFAULT_EMAIL_CONCURRENCY = 5;
-export const EMAIL_PRIORITY_VALUE: Record<"high" | "normal", number> = { high: 10, normal: 0 };
+export const EMAIL_PRIORITY_VALUE: Record<"high" | "normal" | "low", number> = {
+  high: 10,
+  normal: 0,
+  low: -10,
+};
 
 // attempts = nombre de tentatives APRES l'echec courant (1 pour le premier echec).
 export function computeRetryDelayMs(attempts: number): number {

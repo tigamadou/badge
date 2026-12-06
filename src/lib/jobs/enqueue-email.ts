@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import type { TransportContext } from "@/lib/mail";
 import { EMAIL_PRIORITY_VALUE } from "./constants";
 
-export type EmailPriority = "high" | "normal";
+export type EmailPriority = "high" | "normal" | "low";
 
 export interface EmailMessage {
   to: string;
