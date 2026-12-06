@@ -239,8 +239,8 @@ export async function publishVersion(
       { timeout: 60_000 },
     );
   } catch (err) {
-    // P2002 : numéro déjà pris par une publication concurrente ; P2034 : conflit ou interblocage de transaction.
-    if (err instanceof Prisma.PrismaClientKnownRequestError && (err.code === "P2002" || err.code === "P2034")) {
+    // P2002 : numéro déjà pris par une publication concurrente.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       throw new LegalPublishError("CONCURRENT");
     }
     throw err;
