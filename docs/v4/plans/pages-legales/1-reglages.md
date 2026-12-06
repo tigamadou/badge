@@ -34,7 +34,7 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 1 sur
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 3
+Statut : ⬜ à faire · Prochaine tâche : 4
 
 - [x] **Tâche 1** Lib `settings.ts` : champs, validation, lecture, écriture, règle « champ utilisé » · `feature/pages-legales-reglages`
   - [x] Tests de `src/lib/legal/__tests__/settings.test.ts` écrits et rouges
@@ -42,9 +42,9 @@ Statut : ⬜ à faire · Prochaine tâche : 3
 - [x] **Tâche 2** Route API `/api/platform/settings/legal`
   - [x] Tests de route écrits et rouges
   - [x] Route implémentée, tests verts
-- [ ] **Tâche 3** Onglet et formulaire `LegalSettingsForm`
-  - [ ] Onglet `legal` dans `platform-settings-tabs.ts` (test mis à jour)
-  - [ ] `LegalSettingsForm` + branchement dans `page.tsx`
+- [x] **Tâche 3** Onglet et formulaire `LegalSettingsForm`
+  - [x] Onglet `legal` dans `platform-settings-tabs.ts` (test mis à jour)
+  - [x] `LegalSettingsForm` + branchement dans `page.tsx`
 - [ ] **Tâche 4** Pied de page public et page `/contact`
   - [ ] `PublicSiteFooter` (vue pure + Server Component) et son test
   - [ ] Page `/contact` lue en base

@@ -15,7 +15,7 @@ const PR = systemRolePermissions("STAFF_PRINTER");
 describe("visibleSettingsTabs", () => {
   it("masque Badge et Impression sur place à l'Observateur et au Support", () => {
     for (const perms of [OB, SU]) {
-      expect(visibleSettingsTabs(perms).map((t) => t.value)).toEqual(["email", "security", "subscriptions", "reasons"]);
+      expect(visibleSettingsTabs(perms).map((t) => t.value)).toEqual(["email", "security", "subscriptions", "legal", "reasons"]);
     }
   });
 
@@ -27,6 +27,14 @@ describe("visibleSettingsTabs", () => {
     expect(ad[ad.length - 1].value).toBe("onsite-print");
     const sa = visibleSettingsTabs(SA);
     expect(sa[sa.length - 1].value).toBe("maintenance");
+  });
+
+  it("place Informations légales après Abonnements, visible avec settings.read", () => {
+    for (const perms of [SA, AD, SU, OB]) {
+      const values = visibleSettingsTabs(perms).map((t) => t.value);
+      expect(values.indexOf("legal")).toBe(values.indexOf("subscriptions") + 1);
+    }
+    expect(visibleSettingsTabs(PR).map((t) => t.value)).not.toContain("legal");
   });
 
   it("réserve Maintenance au Super admin", () => {
@@ -51,6 +59,7 @@ describe("resolveSettingsTab", () => {
   it("retient un onglet connu et visible", () => {
     expect(resolveSettingsTab("reasons", OB)).toBe("reasons");
     expect(resolveSettingsTab("badge", AD)).toBe("badge");
+    expect(resolveSettingsTab("legal", OB)).toBe("legal");
   });
 
   it("retombe sur le premier onglet si absent, inconnu ou non autorisé", () => {

@@ -51,10 +51,7 @@ const fieldSchema = (kind: "text" | "email", maxLength: number) => {
 
 export const legalSettingsPatchSchema = z
   .object(
-    Object.fromEntries(LEGAL_VARIABLES.map((v) => [v.key, fieldSchema(v.kind, v.maxLength).optional()])) as Record<
-      LegalVariableKey,
-      z.ZodOptional<z.ZodType<string>>
-    >,
+    Object.fromEntries(LEGAL_VARIABLES.map((v) => [v.key, fieldSchema(v.kind, v.maxLength).optional()])) as unknown as Record<LegalVariableKey, z.ZodOptional<z.ZodType<string>>>,
   )
   .strict()
   .refine((p) => Object.keys(p).length > 0, "Aucune modification");
