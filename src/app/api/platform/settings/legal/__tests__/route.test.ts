@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { LEGAL_VARIABLES } from "@/lib/legal/variables";
 import { fillLegalSettings, makeLegalVersion, makeStaff } from "@/test/factories";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
@@ -28,7 +29,8 @@ async function as(role: Parameters<typeof makeStaff>[0]) {
 describe("/api/platform/settings/legal", () => {
   beforeEach(async () => {
     vi.mocked(getServerSession).mockReset();
-    await prisma.platformSettings.deleteMany({ where: { id: "singleton" } });
+    const empty = Object.fromEntries(LEGAL_VARIABLES.map((v) => [v.field, ""]));
+    await prisma.platformSettings.upsert({ where: { id: "singleton" }, create: { id: "singleton", ...empty }, update: empty });
   });
 
   it("401 sans session", async () => {

@@ -16,8 +16,10 @@ import { fillLegalSettings, makeLegalVersion, makeStaff } from "@/test/factories
 const past = new Date(Date.now() - 86_400_000);
 const future = new Date(Date.now() + 10 * 86_400_000);
 
+// La ligne singleton doit survivre aux tests (les autres fichiers la supposent présente) : champs légaux remis à vide.
 async function resetSettings() {
-  await prisma.platformSettings.deleteMany({ where: { id: "singleton" } });
+  const empty = Object.fromEntries(LEGAL_VARIABLES.map((v) => [v.field, ""]));
+  await prisma.platformSettings.upsert({ where: { id: "singleton" }, create: { id: "singleton", ...empty }, update: empty });
 }
 
 describe("legalSettingsPatchSchema", () => {
@@ -89,8 +91,9 @@ describe("lecture", () => {
 describe("updateLegalSettings", () => {
   beforeEach(resetSettings);
 
-  it("crée la ligne singleton, écrit les colonnes liées, audite", async () => {
+  it("crée la ligne singleton si absente, écrit les colonnes liées, audite", async () => {
     const u = await makeStaff("SUPER_ADMIN");
+    await prisma.platformSettings.deleteMany({ where: { id: "singleton" } });
     const r = await updateLegalSettings(
       { "editeur.denomination": "Acme", "hebergeur.pays": "Bénin" },
       { userId: u.id },
