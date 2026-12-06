@@ -4,7 +4,8 @@ import { getServerSession } from "next-auth";
 import { makeCustomRole, makeStaff, makeUser } from "@/test/factories";
 import type { Permission } from "@/lib/permissions";
 
-export const ctx = (params: Record<string, string>) => ({ params: Promise.resolve(params) });
+// Les gestionnaires typent leurs segments d'URL ; le test fournit simplement ceux de la route visée.
+export const ctx = (params: Record<string, string>) => ({ params: Promise.resolve(params) }) as never;
 
 export const req = (method: string, body?: unknown, raw?: string) =>
   new NextRequest("http://localhost/api/platform/legal/x", {
