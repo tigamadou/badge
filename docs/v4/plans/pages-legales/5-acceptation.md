@@ -63,11 +63,11 @@ Contrats du socle confirmés par le plan 0 (les hypothèses de la première réd
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Contrat amont, rendu du texte et `recordAcceptance` · `feature/pages-legales-acceptation`
-  - [ ] Vérifier les contrats du socle contre le code fusionné (schéma, `versions-read`, `variables`, `render`, fabriques)
-  - [ ] Critère de propriété, `computeRenderedText`, `recordAcceptance` (tests d'abord)
+- [x] **Tâche 1** Contrat amont, rendu du texte et `recordAcceptance` · `feature/pages-legales-acceptation`
+  - [x] Vérifier les contrats du socle contre le code fusionné (schéma, `versions-read`, `variables`, `render`, fabriques)
+  - [x] Critère de propriété, `computeRenderedText`, `recordAcceptance` (tests d'abord)
 - [ ] **Tâche 2** `getAcceptanceStatus` / `getPendingAcceptances`
 - [ ] **Tâche 3** Garde `requireLegalAcceptance` et URL de retour
 - [ ] **Tâche 4** Route `POST /api/legal/accept`
