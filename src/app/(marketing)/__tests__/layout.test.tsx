@@ -5,6 +5,9 @@ const getServerSession = vi.fn();
 vi.mock("next-auth", () => ({ getServerSession: (...a: unknown[]) => getServerSession(...a) }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
+// Le pied de page est asynchrone (lecture des réglages) : couvert par son propre test.
+vi.mock("@/components/marketing/PublicSiteFooter", () => ({ PublicSiteFooter: () => <footer>pied</footer> }));
+
 import MarketingLayout from "../layout";
 
 async function render() {
