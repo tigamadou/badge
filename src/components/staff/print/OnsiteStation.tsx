@@ -5,7 +5,6 @@ import { useState } from "react";
 import { BadgeDocumentView } from "@/components/badge/BadgeDocumentView";
 import { OnsiteCounterCard } from "@/components/print/OnsiteCounterCard";
 import { QrCamera } from "@/components/event/QrCamera";
-import { ScannerFrame } from "@/components/event/ScannerFrame";
 import { Button } from "@/components/ui/Button";
 import { DocumentPreview } from "@/components/ui/DocumentPreview";
 import { Alert } from "@/components/ui/Feedback";
@@ -174,13 +173,7 @@ export function OnsiteStation(props: OnsiteStationProps) {
             </Button>
           </div>
           {cameraOn ? (
-            <ScannerFrame>
-              <QrCamera
-                elementId="onsite-qr-camera"
-                onDecode={(text) => void lookup(text)}
-                className="absolute inset-0 overflow-hidden"
-              />
-            </ScannerFrame>
+            <QrCamera elementId="onsite-qr-camera" onDecode={(text) => void lookup(text)} />
           ) : null}
 
           <form onSubmit={submitSearch} className="flex items-start gap-2">

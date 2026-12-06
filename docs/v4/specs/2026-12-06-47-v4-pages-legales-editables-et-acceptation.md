@@ -427,3 +427,5 @@ Ces arbitrages priment sur les plans ; les plans sont amendés en conséquence.
   données personnelles. ») et met à jour le test qui la cite.
 
 - **A12 (2026-12-06) — Seed de démo.** `prisma/seed/demo/notifications/activity.ts` entre dans le périmètre exclusif du socle (qui introduit les 5 `ActivityType`) : ajouter `PLATFORM_LEGAL_SETTINGS_UPDATED`, `LEGAL_DRAFT_UPDATED`, `LEGAL_VERSION_PUBLISHED`, `LEGAL_VERSION_CANCELLED`, `LEGAL_TERMS_ACCEPTED` à `ACTIVITY_NOT_SEEDED` (test `activity.test.ts`). Aucun autre lot n'y touche.
+
+- **A16 (2026-12-06) — Réglages légaux vides à l'inscription.** `recordAcceptance` lève `TEXT_UNRESOLVED` si une variable de la version requise est vide : `POST /api/auth/register` et `POST /api/auth/setup-password` interceptent `LegalAcceptanceError` `TEXT_UNRESOLVED` et répondent 503 `{ code: "LEGAL_SETTINGS_INCOMPLETE" }` (jamais 500), sans créer de compte (transaction annulée) ; la page affiche « Inscription momentanément indisponible : les informations légales de la plateforme ne sont pas renseignées. » La preuve reste obligatoire.

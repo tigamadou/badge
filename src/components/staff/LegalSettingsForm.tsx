@@ -138,7 +138,7 @@ export function LegalSettingsForm({
                     </p>
                     {invalid && <p className="mt-1 text-xs text-rose-600">Adresse e-mail invalide.</p>}
                     {inUse && (
-                      <p className="mt-1 text-xs text-amber-700">
+                      <p className="mt-1 text-xs text-gold-strong">
                         Vide, mais cité par : {inUse.pages.map((p) => p.label).join(", ")}.
                       </p>
                     )}
