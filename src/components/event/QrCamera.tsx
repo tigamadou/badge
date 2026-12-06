@@ -83,6 +83,8 @@ export function QrCamera({ elementId, onDecode }: { elementId: string; onDecode:
           await startOn({ facingMode: "environment" });
         }
       } catch (err) {
+        // Le message affiché est générique : l'erreur brute du navigateur sert au diagnostic.
+        console.warn("Caméra : démarrage impossible.", err);
         if (!cancelled) setState({ kind: "error", error: classifyCameraError(err) });
         return;
       }

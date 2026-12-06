@@ -20,7 +20,7 @@ sources:
   - src/components/ui/Icon.tsx
   - src/components/ui/Input.tsx
   - src/components/ui/Labels.tsx
-sourceHash: sha256:199eaad56480d9e4d04c9f76defb8499b4cf2c3981ec13dec49c81ee5af5d8fa
+sourceHash: sha256:6df5eca162c79413d034b78fdf68a140b53fc1ebd7600b866fc81a53a484b20d
 updatedAt: 2026-12-06
 ---
 

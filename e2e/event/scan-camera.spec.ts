@@ -4,7 +4,10 @@ import { loginAndEnter } from "../helpers/nav";
 
 // Caméra du scanner — /event/[eventId]/scan, avec la caméra simulée de Chromium
 // (--use-fake-device-for-media-stream). La permission est accordée ou non par test.
+// Hors conteneur (CI), le Chromium complet (`channel: "chromium"`) : le chromium-headless-shell
+// utilisé par défaut ne gère pas la capture (getUserMedia rejette en NotSupportedError).
 test.use({
+  ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? {} : { channel: "chromium" }),
   launchOptions: {
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
