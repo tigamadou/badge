@@ -7,11 +7,15 @@ vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_
 import CguPage from "@/app/(marketing)/cgu/page";
 import ConfidentialitePage from "@/app/(marketing)/confidentialite/page";
 import MentionsLegalesPage from "@/app/(marketing)/mentions-legales/page";
+import CookiesPage from "@/app/(marketing)/cookies/page";
+import ConditionsDeServicePage from "@/app/(marketing)/conditions-de-service/page";
 
 const PAGES = [
   { name: "cgu", Page: CguPage, key: "terms", h1: "Conditions générales d&#x27;utilisation" },
   { name: "confidentialite", Page: ConfidentialitePage, key: "privacy", h1: "Politique de confidentialité" },
   { name: "mentions-legales", Page: MentionsLegalesPage, key: "legal-notice", h1: "Mentions légales" },
+  { name: "cookies", Page: CookiesPage, key: "cookies", h1: "Politique relative aux cookies" },
+  { name: "conditions-de-service", Page: ConditionsDeServicePage, key: "service-terms", h1: "Conditions de service" },
 ] as const;
 
 beforeEach(() => seedFactories(47));
