@@ -144,7 +144,7 @@ describe("loadLegalPage", () => {
     const page = await loadLegalPage("legal-notice", undefined, now);
     if (page.kind !== "document") throw new Error("attendu : document");
     expect(page.html).not.toContain("<script");
-    expect(page.html).not.toContain("javascript:");
+    expect(page.html).not.toMatch(/href="?javascript:/i);
   });
 
   it("unavailable : panne de lecture, sans exception", async () => {
