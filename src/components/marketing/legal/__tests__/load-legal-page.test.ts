@@ -1,8 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fillLegalSettings, makeLegalVersion, seedFactories } from "@/test/factories";
-import { prisma } from "@/lib/prisma";
 
-const failure = vi.hoisted(() => ({ current: false }));
+const failure = vi.hoisted(() => ({ current: false, values: false }));
+vi.mock("@/lib/legal/variables", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/legal/variables")>();
+  return {
+    ...original,
+    loadLegalValues: () => {
+      if (failure.values) throw new Error("réglages illisibles");
+      return original.loadLegalValues();
+    },
+  };
+});
 vi.mock("@/lib/legal/versions-read", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/legal/versions-read")>();
   return {
@@ -24,6 +33,7 @@ const future = new Date("2026-12-20T00:00:00Z");
 beforeEach(() => {
   seedFactories(47);
   failure.current = false;
+  failure.values = false;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -155,7 +165,7 @@ describe("loadLegalPage", () => {
 
   it("unavailable : réglages illisibles", async () => {
     await makeLegalVersion("privacy", { effectiveAt: past });
-    vi.spyOn(prisma.platformSettings, "findUnique").mockRejectedValueOnce(new Error("boom"));
+    failure.values = true;
     expect(await loadLegalPage("privacy", undefined, now)).toEqual({ kind: "unavailable" });
   });
 });
