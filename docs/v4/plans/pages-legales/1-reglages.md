@@ -34,7 +34,7 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 1 sur
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 7
+Statut : ✅ terminé
 
 - [x] **Tâche 1** Lib `settings.ts` : champs, validation, lecture, écriture, règle « champ utilisé » · `feature/pages-legales-reglages`
   - [x] Tests de `src/lib/legal/__tests__/settings.test.ts` écrits et rouges
@@ -50,8 +50,8 @@ Statut : ⬜ à faire · Prochaine tâche : 7
   - [x] Page `/contact` lue en base
 - [x] **Tâche 5** Pied des e-mails plateforme (`mail.ts`)
 - [x] **Tâche 6** Documentation : doc de page `platform/settings.md` et section de la doc feature
-- [ ] **Tâche 7** e2e et contrôle visuel 360/1024/1280
-- [ ] **Tâche 8** Vérification du lot
+- [x] **Tâche 7** e2e et contrôle visuel 360/1024/1280
+- [x] **Tâche 8** Vérification du lot
 
 > Reprise : (vide)
 
