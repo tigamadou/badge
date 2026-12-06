@@ -1,6 +1,8 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { getLegalDocument, isLegalDocumentKey } from "./registry";
 import { legalTextHash, renderLegal } from "./render";
+import { getRequiredVersion } from "./versions-read";
 import { toLegalValues, type LegalValues } from "./variables";
 
 export type AcceptableKey = "terms" | "service-terms";
@@ -112,4 +114,128 @@ export async function recordAcceptance(db: Db, input: RecordAcceptanceInput): Pr
   }
 
   return { acceptanceId: row.id, renderedTextHash: row.renderedTextHash, created };
+}
+
+export type PendingAcceptance = {
+  documentKey: AcceptableKey;
+  versionId: string;
+  versionNumber: number;
+  change: "INITIAL" | "MAJOR" | "MINOR";
+  effectiveAt: Date;
+  orgId: string | null;
+  orgName: string | null;
+};
+
+export type WaitingOrg = { orgId: string; orgName: string };
+
+export type AcceptanceStatus = {
+  blocking: PendingAcceptance[];
+  upcoming: PendingAcceptance[];
+  waitingOrgs: WaitingOrg[];
+};
+
+export type StatusOptions = { includeInitial?: boolean };
+
+export const EMPTY_STATUS: AcceptanceStatus = { blocking: [], upcoming: [], waitingOrgs: [] };
+
+type Version = { id: string; number: number; change: "INITIAL" | "MAJOR" | "MINOR"; effectiveAt: Date };
+
+function pending(key: AcceptableKey, v: Version, org?: { id: string; name: string }): PendingAcceptance {
+  return {
+    documentKey: key,
+    versionId: v.id,
+    versionNumber: v.number,
+    change: v.change,
+    effectiveAt: v.effectiveAt,
+    orgId: org?.id ?? null,
+    orgName: org?.name ?? null,
+  };
+}
+
+// Dernière version MAJOR à venir : `getUpcomingVersion` renverrait une correction MINOR postérieure et la masquerait.
+function getUpcomingMajor(key: AcceptableKey, now: Date) {
+  return prisma.legalDocumentVersion.findFirst({
+    where: { documentKey: key, cancelledAt: null, effectiveAt: { gt: now }, change: "MAJOR" },
+    orderBy: { number: "desc" },
+  });
+}
+
+export async function getAcceptanceStatus(
+  userId: string,
+  now: Date = new Date(),
+  options: StatusOptions = {},
+): Promise<AcceptanceStatus> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { isStaff: true } });
+  if (!user || user.isStaff) return EMPTY_STATUS;
+
+  const [termsRequiredRaw, serviceRequiredRaw, termsNext, serviceNext] = await Promise.all([
+    getRequiredVersion("terms", now),
+    getRequiredVersion("service-terms", now),
+    getUpcomingMajor("terms", now),
+    getUpcomingMajor("service-terms", now),
+  ]);
+  const keep = (v: Version | null) => (v && (options.includeInitial || v.change !== "INITIAL") ? v : null);
+  const termsRequired = keep(termsRequiredRaw);
+  const serviceRequired = keep(serviceRequiredRaw);
+
+  const memberships =
+    serviceRequired || serviceNext
+      ? await prisma.orgMembership.findMany({
+          where: { userId, organization: { archived: false } },
+          select: {
+            role: true,
+            roleId: true,
+            roleRef: { select: { systemKey: true } },
+            organization: { select: { id: true, name: true } },
+          },
+        })
+      : [];
+  // Même critère que `assertNotLastOwner` (auth-guards) : rôle système OWNER, ou forme héritée sans roleId.
+  const isOwner = (m: (typeof memberships)[number]) =>
+    m.roleRef?.systemKey === "OWNER" || (m.roleId === null && m.role === "OWNER");
+  const owned = memberships.filter(isOwner).map((m) => m.organization).sort((a, b) => a.name.localeCompare(b.name));
+  const others = memberships.filter((m) => !isOwner(m)).map((m) => m.organization).sort((a, b) => a.name.localeCompare(b.name));
+
+  const termsFloor = Math.min(termsRequired?.number ?? Infinity, termsNext?.number ?? Infinity);
+  const serviceFloor = Math.min(serviceRequired?.number ?? Infinity, serviceNext?.number ?? Infinity);
+  const orgIds = [...owned, ...others].map((o) => o.id);
+
+  const accepted = await prisma.legalAcceptance.findMany({
+    where: {
+      OR: [
+        ...(Number.isFinite(termsFloor)
+          ? [{ userId, orgId: null, version: { documentKey: "terms", number: { gte: termsFloor } } }]
+          : []),
+        ...(Number.isFinite(serviceFloor) && orgIds.length > 0
+          ? [{ orgId: { in: orgIds }, version: { documentKey: "service-terms", number: { gte: serviceFloor } } }]
+          : []),
+      ],
+    },
+    select: { orgId: true, version: { select: { number: true } } },
+  });
+  const best = (orgId: string | null) =>
+    accepted.filter((a) => a.orgId === orgId).reduce((max, a) => Math.max(max, a.version.number), 0);
+  const satisfied = (orgId: string | null, v: Version) => best(orgId) >= v.number;
+
+  const status: AcceptanceStatus = { blocking: [], upcoming: [], waitingOrgs: [] };
+  if (termsRequired && !satisfied(null, termsRequired)) status.blocking.push(pending("terms", termsRequired));
+  if (termsNext && !satisfied(null, termsNext)) status.upcoming.push(pending("terms", termsNext));
+  for (const org of owned) {
+    if (serviceRequired && !satisfied(org.id, serviceRequired)) status.blocking.push(pending("service-terms", serviceRequired, org));
+    if (serviceNext && !satisfied(org.id, serviceNext)) status.upcoming.push(pending("service-terms", serviceNext, org));
+  }
+  if (serviceRequired && !options.includeInitial) {
+    for (const org of others) {
+      if (!satisfied(org.id, serviceRequired)) status.waitingOrgs.push({ orgId: org.id, orgName: org.name });
+    }
+  }
+  return status;
+}
+
+export async function getPendingAcceptances(
+  userId: string,
+  now?: Date,
+  options?: StatusOptions,
+): Promise<PendingAcceptance[]> {
+  return (await getAcceptanceStatus(userId, now, options)).blocking;
 }

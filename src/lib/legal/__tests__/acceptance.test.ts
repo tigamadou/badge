@@ -1,14 +1,26 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import {
+  EMPTY_STATUS,
   LegalAcceptanceError,
+  getAcceptanceStatus,
+  getPendingAcceptances,
   acceptanceMetaFromRequest,
   computeRenderedText,
   recordAcceptance,
 } from "@/lib/legal/acceptance";
 import { legalTextHash, renderLegal } from "@/lib/legal/render";
+import { systemRoleId } from "@/lib/permissions/db";
 import { toLegalValues } from "@/lib/legal/variables";
-import { fillLegalSettings, makeLegalVersion, makeOrg, makeUser, seedFactories } from "@/test/factories";
+import {
+  fillLegalSettings,
+  makeLegalAcceptance,
+  makeLegalVersion,
+  makeOrg,
+  makeStaff,
+  makeUser,
+  seedFactories,
+} from "@/test/factories";
 
 beforeEach(() => seedFactories(4701));
 
@@ -159,5 +171,168 @@ describe("recordAcceptance", () => {
     expect(await prisma.legalAcceptance.count()).toBe(0);
     expect(await prisma.legalRenderedText.count()).toBe(0);
     expect(await prisma.activityLog.count({ where: { type: "LEGAL_TERMS_ACCEPTED" } })).toBe(0);
+  });
+});
+
+describe("getAcceptanceStatus", () => {
+  const now = new Date("2026-12-06T12:00:00Z");
+  const past = new Date("2026-12-01T00:00:00Z");
+  const future = new Date("2026-12-20T00:00:00Z");
+
+  it("staff exempté, utilisateur introuvable : statut vide", async () => {
+    await makeLegalVersion("terms", { effectiveAt: past });
+    const staff = await makeStaff("SUPER_ADMIN");
+    expect(await getAcceptanceStatus(staff.id, now)).toEqual(EMPTY_STATUS);
+    expect(await getAcceptanceStatus("inconnu", now)).toEqual(EMPTY_STATUS);
+  });
+
+  it("rien d'exigé sans version ; now par défaut", async () => {
+    const user = await makeUser();
+    expect(await getAcceptanceStatus(user.id)).toEqual(EMPTY_STATUS);
+    expect(await getPendingAcceptances(user.id, now)).toEqual([]);
+  });
+
+  it("INITIAL ignorée par défaut, comptée avec includeInitial", async () => {
+    const user = await makeUser();
+    const v = await makeLegalVersion("terms", { change: "INITIAL", effectiveAt: past });
+    expect((await getAcceptanceStatus(user.id, now)).blocking).toEqual([]);
+    const pending = await getPendingAcceptances(user.id, now, { includeInitial: true });
+    expect(pending).toEqual([
+      { documentKey: "terms", versionId: v.id, versionNumber: 1, change: "INITIAL", effectiveAt: past, orgId: null, orgName: null },
+    ]);
+  });
+
+  it("MAJOR non acceptée bloque ; acceptée, ou version supérieure acceptée, non", async () => {
+    const user = await makeUser();
+    const v1 = await makeLegalVersion("terms", { effectiveAt: past });
+    expect((await getAcceptanceStatus(user.id, now)).blocking.map((p) => p.versionId)).toEqual([v1.id]);
+    await makeLegalAcceptance({ userId: user.id, versionId: v1.id });
+    expect((await getAcceptanceStatus(user.id, now)).blocking).toEqual([]);
+  });
+
+  it("acceptation d'un numéro supérieur (anticipée) satisfait la version exigée", async () => {
+    const user = await makeUser();
+    await makeLegalVersion("terms", { effectiveAt: past });
+    const next = await makeLegalVersion("terms", { effectiveAt: future });
+    await makeLegalAcceptance({ userId: user.id, versionId: next.id });
+    const s = await getAcceptanceStatus(user.id, now);
+    expect(s.blocking).toEqual([]);
+    expect(s.upcoming).toEqual([]);
+  });
+
+  it("une correction MINOR après un MAJOR accepté ne redemande rien", async () => {
+    const user = await makeUser();
+    const v1 = await makeLegalVersion("terms", { effectiveAt: past });
+    await makeLegalAcceptance({ userId: user.id, versionId: v1.id });
+    await makeLegalVersion("terms", { change: "MINOR", effectiveAt: past });
+    expect((await getAcceptanceStatus(user.id, now)).blocking).toEqual([]);
+  });
+
+  it("version à venir : upcoming puis blocking à l'entrée en vigueur ; MINOR à venir ignorée", async () => {
+    const user = await makeUser();
+    const v1 = await makeLegalVersion("terms", { effectiveAt: past });
+    await makeLegalAcceptance({ userId: user.id, versionId: v1.id });
+    const v2 = await makeLegalVersion("terms", { effectiveAt: future });
+    const before = await getAcceptanceStatus(user.id, now);
+    expect(before.blocking).toEqual([]);
+    expect(before.upcoming.map((p) => p.versionId)).toEqual([v2.id]);
+    const after = await getAcceptanceStatus(user.id, new Date("2026-12-21T00:00:00Z"));
+    expect(after.blocking.map((p) => p.versionId)).toEqual([v2.id]);
+    expect(after.upcoming).toEqual([]);
+
+    const minorUser = await makeUser();
+    await makeLegalVersion("terms", { change: "MINOR", effectiveAt: new Date("2027-01-01T00:00:00Z") });
+    expect((await getAcceptanceStatus(minorUser.id, now)).upcoming.map((p) => p.versionId)).toEqual([v2.id]);
+  });
+
+  async function join(userId: string, orgId: string, kind: "OWNER" | "MANAGER" | "LEGACY_OWNER") {
+    if (kind === "LEGACY_OWNER") {
+      await prisma.orgMembership.create({ data: { userId, orgId, roleId: null, role: "OWNER" } });
+      return;
+    }
+    const roleId = await systemRoleId(prisma, kind);
+    await prisma.orgMembership.create({ data: { userId, orgId, roleId, role: kind } });
+  }
+
+  it("propriétaire de deux organisations : une entrée par organisation, triées par nom", async () => {
+    const owner = await makeUser();
+    const orgB = await makeOrg({ name: "Beta" });
+    const orgA = await makeOrg({ name: "Alpha" });
+    await join(owner.id, orgB.id, "OWNER");
+    await join(owner.id, orgA.id, "LEGACY_OWNER");
+    const terms = await makeLegalVersion("terms", { effectiveAt: past });
+    const v = await makeLegalVersion("service-terms", { effectiveAt: past });
+    const s = await getAcceptanceStatus(owner.id, now);
+    expect(s.blocking.map((p) => [p.documentKey, p.orgName, p.orgId])).toEqual([
+      ["terms", null, null],
+      ["service-terms", "Alpha", orgA.id],
+      ["service-terms", "Beta", orgB.id],
+    ]);
+    expect(s.blocking[0]!.versionId).toBe(terms.id);
+    expect(s.blocking[1]!.versionId).toBe(v.id);
+    expect(s.waitingOrgs).toEqual([]);
+  });
+
+  it("l'acceptation d'un autre propriétaire lève l'exigence pour tous ; un propriétaire ajouté ensuite n'est pas bloqué", async () => {
+    const org = await makeOrg();
+    const first = await makeUser();
+    const second = await makeUser();
+    await join(first.id, org.id, "OWNER");
+    await join(second.id, org.id, "OWNER");
+    const v = await makeLegalVersion("service-terms", { effectiveAt: past });
+    expect((await getAcceptanceStatus(second.id, now)).blocking).toHaveLength(1);
+    await makeLegalAcceptance({ userId: first.id, versionId: v.id, orgId: org.id });
+    expect((await getAcceptanceStatus(second.id, now)).blocking).toEqual([]);
+    const late = await makeUser();
+    await join(late.id, org.id, "OWNER");
+    expect((await getAcceptanceStatus(late.id, now)).blocking).toEqual([]);
+  });
+
+  it("organisation archivée ignorée", async () => {
+    const org = await makeOrg({ archived: true });
+    const owner = await makeUser();
+    await join(owner.id, org.id, "OWNER");
+    await makeLegalVersion("service-terms", { effectiveAt: past });
+    expect(await getAcceptanceStatus(owner.id, now)).toEqual(EMPTY_STATUS);
+  });
+
+  it("membre non propriétaire : waitingOrgs, rien en blocking ; vide une fois acceptée ; vide avec includeInitial", async () => {
+    const org = await makeOrg({ name: "Gamma" });
+    const member = await makeUser();
+    await join(member.id, org.id, "MANAGER");
+    const v = await makeLegalVersion("service-terms", { effectiveAt: past });
+    const s = await getAcceptanceStatus(member.id, now);
+    expect(s.blocking).toEqual([]);
+    expect(s.waitingOrgs).toEqual([{ orgId: org.id, orgName: "Gamma" }]);
+    expect((await getAcceptanceStatus(member.id, now, { includeInitial: true })).waitingOrgs).toEqual([]);
+    const owner = await makeUser();
+    await makeLegalAcceptance({ userId: owner.id, versionId: v.id, orgId: org.id });
+    expect((await getAcceptanceStatus(member.id, now)).waitingOrgs).toEqual([]);
+  });
+
+  it("plusieurs organisations en attente : triées par nom", async () => {
+    const member = await makeUser();
+    const orgB = await makeOrg({ name: "Zeta" });
+    const orgA = await makeOrg({ name: "Eta" });
+    await join(member.id, orgB.id, "MANAGER");
+    await join(member.id, orgA.id, "MANAGER");
+    await makeLegalVersion("service-terms", { effectiveAt: past });
+    expect((await getAcceptanceStatus(member.id, now)).waitingOrgs.map((o) => o.orgName)).toEqual(["Eta", "Zeta"]);
+  });
+
+  it("version annulée ignorée", async () => {
+    const user = await makeUser();
+    await makeLegalVersion("terms", { effectiveAt: past, cancelledAt: past });
+    expect(await getAcceptanceStatus(user.id, now)).toEqual(EMPTY_STATUS);
+  });
+
+  it("conditions de service à venir pour un propriétaire : upcoming", async () => {
+    const org = await makeOrg({ name: "Delta" });
+    const owner = await makeUser();
+    await join(owner.id, org.id, "OWNER");
+    const v = await makeLegalVersion("service-terms", { effectiveAt: future });
+    const s = await getAcceptanceStatus(owner.id, now);
+    expect(s.blocking).toEqual([]);
+    expect(s.upcoming.map((p) => [p.versionId, p.orgId, p.orgName])).toEqual([[v.id, org.id, "Delta"]]);
   });
 });
