@@ -55,7 +55,30 @@ masse.
 
 ## Informations légales et contact
 
-_À rédiger par le lot `reglages`._
+Le super-admin saisit ces informations dans `/platform/settings`, onglet « Informations légales ». Les clés sont les
+variables du socle (`LEGAL_VARIABLES`) ; chaque clé est stockée dans la colonne de `PlatformSettings` qui lui est liée.
+
+| Variable | Usage |
+| --- | --- |
+| `editeur.*` (dénomination, forme, capital, RCCM, IFU, adresse, directeur de la publication) | Pages légales ; la dénomination suit « © année » dans le pied de page public |
+| `hebergeur.*` (nom, adresse, pays) | Pages légales |
+| `donnees.contact_email`, `donnees.apdp_reference` | Pages légales ; le contact figure aussi sur `/contact` (« Données personnelles ») |
+| `contact.email`, `contact.support_email`, `contact.telephone`, `contact.adresse`, `contact.horaires` | Pied de page public, page `/contact` ; `contact.email` et `contact.telephone` servent aussi de repli au pied des e-mails de la plateforme |
+
+- **Route** : `GET` (permission `settings.read`) et `PATCH` (permission `settings.legal.update`) sur
+  `/api/platform/settings/legal`. Le corps du `PATCH` ne contient que les champs modifiés (schéma strict, e-mails valides
+  ou vides, longueurs bornées) ; réponses `200 { values, changed }`, `400 INVALID_BODY`, `409 LEGAL_FIELD_IN_USE`.
+- **Règle du 409** : un champ effectivement vidé (non vide avant, vide après `trim`) et cité par la version en vigueur
+  ou à venir d'une des cinq pages est refusé avec la liste des pages ; l'écriture est tout ou rien. Les versions annulées
+  et les brouillons sont ignorés ; vider un champ déjà vide n'est jamais un conflit.
+- **Signalement** : le formulaire avertit des champs vides cités par une version en vigueur ou à venir ; la page publique
+  affiche `[non renseigné]` en attendant.
+- **Audit** : `PLATFORM_LEGAL_SETTINGS_UPDATED`, avec les seuls champs modifiés et leurs nouvelles valeurs ; aucune
+  écriture ni audit si rien ne change.
+- **Repli** : champ vide = ligne absente du pied de page et de `/contact` ; base illisible = valeurs vides
+  (`loadLegalSettingsSafe`), jamais d'erreur 500.
+- **E-mails** : le contact Événement puis Organisation garde la priorité ; le contact plateforme ne sert que de repli, et
+  une lecture plateforme en échec n'empêche jamais l'envoi.
 
 ## Publication
 
