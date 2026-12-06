@@ -7,12 +7,15 @@ import { logActivity } from "@/lib/activity-log";
 import { getPlatformRecaptcha } from "@/lib/settings";
 import { verifyRecaptcha } from "@/lib/recaptcha";
 import { extractClientIp } from "@/lib/rate-limit";
+import { acceptanceMetaFromRequest, getPendingAcceptances, recordAcceptance } from "@/lib/legal/acceptance";
 
 // Schema Zod : token + password (min 6 caracteres, regle metier projet)
 const bodySchema = z.object({
   token: z.string().min(1),
   password: z.string().min(6),
   recaptchaToken: z.string().optional(),
+  acceptTerms: z.boolean().optional(),
+  acceptServiceTermsOrgIds: z.array(z.string()).max(500).optional(),
 });
 
 // Reponse uniforme pour token invalide / expire / user archive : evite l'enumeration.
@@ -31,7 +34,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { token, password, recaptchaToken } = parsed.data;
+  const { token, password, recaptchaToken, acceptTerms, acceptServiceTermsOrgIds } = parsed.data;
 
   // Avant de consulter l'invitation : un refus ne dit rien sur la validite du lien.
   const recaptcha = await getPlatformRecaptcha();
@@ -64,19 +67,44 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(INVALID_OR_EXPIRED, { status: 400 });
   }
 
-  const hashed = await bcrypt.hash(password, 12);
+  // Les cases exigees sont recalculees ici : le serveur ne se fie jamais a la liste du client.
+  const now = new Date();
+  const pending = await getPendingAcceptances(user.id, now, { includeInitial: true });
+  const accepted = new Set(acceptServiceTermsOrgIds ?? []);
+  const missing = pending
+    .filter((p) => (p.documentKey === "terms" ? acceptTerms !== true : !accepted.has(p.orgId ?? "")))
+    .map((p) => ({ documentKey: p.documentKey, orgId: p.orgId }));
+  if (missing.length > 0) {
+    return NextResponse.json(
+      {
+        code: "ACCEPTANCE_REQUIRED",
+        error: "Vous devez accepter les conditions pour activer votre compte.",
+        missing,
+      },
+      { status: 422 },
+    );
+  }
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      password: hashed,
-      inviteToken: null,
-      inviteTokenExpiry: null,
-      // v2-11 : finaliser l'invitation vaut preuve de possession de l'email.
-      // authorize NextAuth refuse les comptes sans emailVerifiedAt -- on le pose ici
-      // si pas deja fait pour ne pas bloquer le login des staff invites.
-      emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
-    },
+  const hashed = await bcrypt.hash(password, 12);
+  const meta = acceptanceMetaFromRequest(req);
+
+  // Mot de passe et preuves d'acceptation (audit compris) dans la meme transaction.
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: {
+        password: hashed,
+        inviteToken: null,
+        inviteTokenExpiry: null,
+        // v2-11 : finaliser l'invitation vaut preuve de possession de l'email.
+        // authorize NextAuth refuse les comptes sans emailVerifiedAt -- on le pose ici
+        // si pas deja fait pour ne pas bloquer le login des staff invites.
+        emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+      },
+    });
+    for (const p of pending) {
+      await recordAcceptance(tx, { userId: user.id, versionId: p.versionId, orgId: p.orgId, meta });
+    }
   });
 
   // Ne jamais inclure le mot de passe (clair ou hash) dans le log
