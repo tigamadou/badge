@@ -199,4 +199,36 @@ pas de middleware ; pas de nouvelle permission (l'acceptation est l'acte de l'ut
 
 ## Inscription
 
-_À rédiger par le lot `inscription`._
+**Cases exigées par écran.**
+- `/register` : une case « J'accepte les CGU » (le mot « CGU » ouvre `/cgu` dans un nouvel onglet, la saisie n'est pas
+  perdue). Sans case cochée, le formulaire affiche « Vous devez accepter les CGU pour créer un compte. » sous la case et
+  n'envoie rien.
+- `/setup-password` (activation d'une invitation) : le serveur calcule ce qu'il reste à accepter pour le compte invité
+  (`getPendingAcceptances` avec `includeInitial: true`). Une case « J'accepte les CGU » si elles ne sont pas acceptées,
+  et une case « J'accepte les conditions de service pour <organisation> » par organisation dont le compte est
+  propriétaire et dont les conditions ne sont pas déjà acceptées (lien vers `/conditions-de-service`). Un membre simple
+  n'a que la case CGU ; un staff plateforme n'en a aucune ; un compte déjà à jour garde le formulaire inchangé.
+
+**Version enregistrée.** À `/register`, la version exigée à l'instant de l'inscription (`getRequiredVersion("terms")`,
+version `INITIAL` comprise), jamais une version à venir. Le compte et la preuve (texte rendu, hash, IP, agent, audit
+`LEGAL_TERMS_ACCEPTED`) sont écrits dans **une seule transaction** : si la preuve échoue, aucun compte n'est créé et
+aucun e-mail de vérification n'est envoyé. À `/setup-password`, mot de passe et preuves sont de même dans une seule
+transaction. Les comptes antérieurs ne sont pas concernés à l'inscription : ils sont traités par la garde des layouts.
+
+**API.** `POST /api/auth/register` gagne `acceptTerms: boolean` ; `POST /api/auth/setup-password` gagne
+`acceptTerms?: boolean` et `acceptServiceTermsOrgIds?: string[]`. Réponse 422
+`{ code: "ACCEPTANCE_REQUIRED", error, missing: [{ documentKey, orgId }] }` quand une case manque. Ordre des contrôles :
+à `/register`, limitation de débit, corps, reCAPTCHA, acceptation, puis e-mail déjà pris (un 422 ne révèle rien sur
+l'existence d'un compte) ; à `/setup-password`, un jeton invalide reste `400 INVALID_OR_EXPIRED_TOKEN` avant tout
+contrôle d'acceptation. Le serveur ignore la liste du client : une organisation dont l'utilisateur n'est pas
+propriétaire est ignorée. La case reste obligatoire à `/register` même si aucune version des CGU n'est publiée ; aucune
+preuve n'est alors écrite.
+
+**Inégalité de preuve assumée (§ 5.5).** À l'inscription, la preuve des conditions de service n'est pas exigée d'un
+compte qui crée seul son organisation plus tard : cette acceptation passe par la garde des layouts. Seul un propriétaire
+invité accepte les conditions de service à l'activation, case par organisation.
+
+**Limite connue.** `recordAcceptance` refuse un texte dont les variables légales ne sont pas résolues
+(`TEXT_UNRESOLVED`) : tant que les réglages légaux de la plateforme (éditeur, contact) ne sont pas renseignés, une
+version publiée qui les utilise fait échouer l'inscription en 500. Les parcours e2e posent donc une version sans
+variable.
