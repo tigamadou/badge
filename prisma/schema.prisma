@@ -76,6 +76,10 @@ model User {
   permissionOverrides   UserPermissionOverride[]
   backups               Backup[]
   sitePagesUpdated      SitePage[]
+  // spec 47 : pages legales
+  legalAcceptances      LegalAcceptance[]       @relation("LegalAcceptances")
+  legalDraftsUpdated    LegalDocumentDraft[]    @relation("LegalDraftUpdatedBy")
+  legalVersionsPublished LegalDocumentVersion[] @relation("LegalVersionPublishedBy")
 
   @@index([platformRoleId])
 }
@@ -135,6 +139,7 @@ model Organization {
   printCredits      OrgPrintCredit[]
   roles             Role[]
   permissionOverrides UserPermissionOverride[]
+  legalAcceptances    LegalAcceptance[] @relation("LegalAcceptances")
 }
 
 model OrgMembership {
@@ -509,6 +514,24 @@ model PlatformSettings {
   // v4 spec 46 : mode maintenance (message facultatif affiche aux visiteurs).
   maintenanceEnabled Boolean @default(false)
   maintenanceMessage String? @db.Text
+  // spec 47 : informations legales et de contact (variables {{groupe.champ}} des documents legaux)
+  editeurDenomination          String  @default("") @db.VarChar(255)
+  editeurForme                 String  @default("") @db.VarChar(255)
+  editeurCapital               String  @default("") @db.VarChar(255)
+  editeurRccm                  String  @default("") @db.VarChar(255)
+  editeurIfu                   String  @default("") @db.VarChar(255)
+  editeurAdresse               String  @default("") @db.VarChar(500)
+  editeurDirecteurPublication  String  @default("") @db.VarChar(255)
+  hebergeurNom                 String  @default("") @db.VarChar(255)
+  hebergeurAdresse             String  @default("") @db.VarChar(500)
+  hebergeurPays                String  @default("") @db.VarChar(255)
+  donneesContactEmail          String  @default("") @db.VarChar(255)
+  donneesApdpReference         String  @default("") @db.VarChar(500)
+  contactEmail                 String  @default("") @db.VarChar(255)
+  contactSupportEmail          String  @default("") @db.VarChar(255)
+  contactTelephone             String  @default("") @db.VarChar(50)
+  contactAdresse               String  @default("") @db.VarChar(500)
+  contactHoraires              String  @default("") @db.VarChar(255)
 }
 
 // Note (2026-05-31) : le modele OrgSettings a ete supprime. Ses champs
@@ -679,6 +702,13 @@ enum ActivityType {
   BACKUP_FAILED
   SITE_PAGE_UPDATED
   MAINTENANCE_UPDATED
+
+  // v4 : pages legales
+  PLATFORM_LEGAL_SETTINGS_UPDATED
+  LEGAL_DRAFT_UPDATED
+  LEGAL_VERSION_PUBLISHED
+  LEGAL_VERSION_CANCELLED
+  LEGAL_TERMS_ACCEPTED
 }
 
 // =====================================================
@@ -1462,4 +1492,74 @@ model SitePage {
   updatedAt   DateTime @updatedAt
   updatedById String?
   updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+// =====================================================
+//  Pages legales (spec 47) : brouillons, versions immuables, acceptations
+// =====================================================
+
+enum LegalChangeType {
+  INITIAL
+  MAJOR
+  MINOR
+}
+
+model LegalDocumentDraft {
+  documentKey String   @id @db.VarChar(40)
+  body        String   @db.Text
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+  updatedBy   User?    @relation("LegalDraftUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+}
+
+// Immuable : jamais modifiee ni supprimee par le code (hors annulation : cancelledAt).
+model LegalDocumentVersion {
+  id               String            @id @default(cuid())
+  documentKey      String            @db.VarChar(40)
+  number           Int
+  body             String            @db.Text
+  change           LegalChangeType
+  publishedAt      DateTime          @default(now())
+  effectiveAt      DateTime
+  publishedById    String?
+  publishedBy      User?             @relation("LegalVersionPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  notifyByEmail    Boolean           @default(false)
+  emailsEnqueuedAt DateTime?
+  cancelledAt      DateTime?
+  acceptances      LegalAcceptance[]
+
+  @@unique([documentKey, number])
+  @@index([documentKey, effectiveAt])
+  @@index([publishedById])
+}
+
+model LegalRenderedText {
+  sha256      String            @id @db.Char(64)
+  content     String            @db.LongText
+  createdAt   DateTime          @default(now())
+  acceptances LegalAcceptance[]
+}
+
+model LegalAcceptance {
+  id               String               @id @default(cuid())
+  userId           String
+  user             User                 @relation("LegalAcceptances", fields: [userId], references: [id], onDelete: Cascade)
+  versionId        String
+  version          LegalDocumentVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  orgId            String?
+  organization     Organization?        @relation("LegalAcceptances", fields: [orgId], references: [id], onDelete: SetNull)
+  // "" (utilisateur) ou orgId (au nom d'une organisation) : MySQL accepte plusieurs NULL dans un index unique.
+  scopeKey         String               @default("") @db.VarChar(40)
+  renderedTextHash String               @db.Char(64)
+  renderedText     LegalRenderedText    @relation(fields: [renderedTextHash], references: [sha256], onDelete: Restrict)
+  acceptedAt       DateTime             @default(now())
+  ipAddress        String?              @db.VarChar(45)
+  userAgent        String?              @db.VarChar(512)
+
+  @@unique([userId, versionId, scopeKey])
+  @@index([versionId])
+  @@index([orgId])
+  @@index([renderedTextHash])
 }

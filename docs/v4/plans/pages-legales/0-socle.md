@@ -33,13 +33,13 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 0 (`s
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Schéma Prisma, migration, reset de test · `feature/pages-legales-socle`
-  - [ ] Test de contraintes du schéma (écrit d'abord, rouge)
-  - [ ] Modèles, enum, champs `PlatformSettings`, `ActivityType`
-  - [ ] `make migration NOM=legal_schema`, relecture, `make migrations-check`
-  - [ ] Reset des nouvelles tables dans `src/test-setup.ts`
+- [x] **Tâche 1** Schéma Prisma, migration, reset de test · `feature/pages-legales-socle`
+  - [x] Test de contraintes du schéma (écrit d'abord, rouge)
+  - [x] Modèles, enum, champs `PlatformSettings`, `ActivityType`
+  - [x] `make migration NOM=legal_schema`, relecture, `make migrations-check`
+  - [x] Reset des nouvelles tables dans `src/test-setup.ts`
 - [ ] **Tâche 2** Permissions (catalogue, rôles système, tests)
 - [ ] **Tâche 3** Priorité d'e-mail `low`
 - [ ] **Tâche 4** Rendu Markdown sûr partagé

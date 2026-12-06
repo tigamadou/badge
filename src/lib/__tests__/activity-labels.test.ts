@@ -78,6 +78,11 @@ const ALL_ACTIVITY_TYPES = [
   "BACKUP_FAILED",
   "SITE_PAGE_UPDATED",
   "MAINTENANCE_UPDATED",
+  "PLATFORM_LEGAL_SETTINGS_UPDATED",
+  "LEGAL_DRAFT_UPDATED",
+  "LEGAL_VERSION_PUBLISHED",
+  "LEGAL_VERSION_CANCELLED",
+  "LEGAL_TERMS_ACCEPTED",
 ] as const;
 
 const as = (s: string) => s as ActivityType;
@@ -105,6 +110,19 @@ describe("sauvegardes, pages publiques, maintenance", () => {
       expect(logKind(as(t))).toBe("modification");
     }
     for (const t of ["BACKUP_FTP_TESTED", "BACKUP_FAILED"]) expect(logKind(as(t))).toBe("systeme");
+  });
+});
+
+describe("pages légales", () => {
+  it("libelle les cinq types", () => {
+    const labels: Record<string, string> = {
+      PLATFORM_LEGAL_SETTINGS_UPDATED: "Informations légales et de contact modifiées",
+      LEGAL_DRAFT_UPDATED: "Brouillon de document légal modifié",
+      LEGAL_VERSION_PUBLISHED: "Version de document légal publiée",
+      LEGAL_VERSION_CANCELLED: "Version de document légal annulée",
+      LEGAL_TERMS_ACCEPTED: "Conditions légales acceptées",
+    };
+    for (const [type, label] of Object.entries(labels)) expect(describeActivity(as(type))).toBe(label);
   });
 });
 
