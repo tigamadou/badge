@@ -229,6 +229,8 @@ compte qui crée seul son organisation plus tard : cette acceptation passe par l
 invité accepte les conditions de service à l'activation, case par organisation.
 
 **Limite connue.** `recordAcceptance` refuse un texte dont les variables légales ne sont pas résolues
-(`TEXT_UNRESOLVED`) : tant que les réglages légaux de la plateforme (éditeur, contact) ne sont pas renseignés, une
-version publiée qui les utilise fait échouer l'inscription en 500. Les parcours e2e posent donc une version sans
-variable.
+(`TEXT_UNRESOLVED`). Tant que les réglages légaux de la plateforme (éditeur, contact) ne sont pas renseignés, une
+version publiée qui les utilise ne peut pas être acceptée : `/api/auth/register` et `/api/auth/setup-password`
+répondent alors `503 LEGAL_SETTINGS_INCOMPLETE` (arbitrage A16), sans créer de compte ni modifier l'invitation, et
+`/register` comme l'écran d'activation affichent « Inscription momentanément indisponible : les informations légales de
+la plateforme ne sont pas renseignées. ». Les parcours e2e qui créent un compte posent une version sans variable.
