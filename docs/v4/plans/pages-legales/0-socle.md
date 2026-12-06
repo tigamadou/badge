@@ -33,7 +33,7 @@ travail » ; elle fait autorité). Plan de la mission `pages-legales`, lot 0 (`s
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 4
+Statut : ⬜ à faire · Prochaine tâche : 5
 
 - [x] **Tâche 1** Schéma Prisma, migration, reset de test · `feature/pages-legales-socle`
   - [x] Test de contraintes du schéma (écrit d'abord, rouge)
@@ -42,7 +42,7 @@ Statut : ⬜ à faire · Prochaine tâche : 4
   - [x] Reset des nouvelles tables dans `src/test-setup.ts`
 - [x] **Tâche 2** Permissions (catalogue, rôles système, tests)
 - [x] **Tâche 3** Priorité d'e-mail `low`
-- [ ] **Tâche 4** Rendu Markdown sûr partagé
+- [x] **Tâche 4** Rendu Markdown sûr partagé
 - [ ] **Tâche 5** Registre, variables, rendu légal, dates
 - [ ] **Tâche 6** Fabriques de test
 - [ ] **Tâche 7** Lecture des versions
