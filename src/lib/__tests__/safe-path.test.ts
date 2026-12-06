@@ -35,4 +35,11 @@ describe("safeInternalPath", () => {
     expect(safeInternalPath("\\evil.example")).toBeNull();
     expect(safeInternalPath("/\\evil.example")).toBeNull();
   });
+
+  it.each(["/\t/evil.com", "/\n/evil.com", "/\r/evil.com", "/a\u0000b", "/a\u007fb", "/a\\evil.com", "/a/b\\c"])(
+    "refuse caractere de controle ou backslash (%j)",
+    (value) => {
+      expect(safeInternalPath(value)).toBeNull();
+    },
+  );
 });
