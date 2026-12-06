@@ -149,7 +149,53 @@ _À rédiger par le lot `pages-publiques`._
 
 ## Acceptation
 
-_À rédiger par le lot `acceptation`._
+**Qui doit accepter quoi.** Les CGU (`terms`) sont acceptées par chaque utilisateur ; les conditions de service
+(`service-terms`) par un propriétaire de chaque organisation, au nom de celle-ci. Un propriétaire d'une organisation en
+attente est redirigé ; les autres membres voient un bandeau « Les conditions de service doivent être acceptées par un
+propriétaire de … ». Un seul propriétaire suffit pour tous, et un propriétaire ajouté ensuite n'est pas bloqué. Un
+propriétaire de plusieurs organisations coche une case par organisation. Les organisations archivées sont ignorées.
+
+**Version exigée.** C'est la dernière version `MAJOR` en vigueur (`getRequiredVersion`). Elle est satisfaite par une
+acceptation de numéro supérieur ou égal : une correction `MINOR` ne redemande rien, et accepter en avance une version à
+venir couvre son entrée en vigueur. La version `INITIAL` ne bloque jamais la garde (comptes antérieurs sans
+acceptation) ; elle n'est exigée qu'à l'inscription.
+
+**Garde.** `requireLegalAcceptance` est appelée par les layouts `/account`, `/org/[orgId]` et `/event/[eventId]` et
+redirige vers `/conditions/accepter?retour=<chemin>`. Ne sont jamais bloqués : `/e/[slug]`, le scan, la vérification
+d'un badge, les routes API. Le staff plateforme est exempté.
+
+**Écran `/conditions/accepter`.** Un bloc par document et par organisation : texte rendu dans une zone défilante, case
+« J'ai lu et j'accepte… » non cochée par défaut ; « Accepter et continuer » reste désactivé tant que toutes les cases
+bloquantes ne sont pas cochées. Une version à venir apparaît avec « Entre en vigueur le JJ/MM/AAAA » et une case
+facultative. Liens : « Se déconnecter » et « Demander la fermeture de mon compte » (`mailto:` vers
+`donnees.contact_email`, sinon `contact.email`, sinon masqué). Si le texte est irrésoluble ou la base illisible, l'écran
+affiche « Document momentanément indisponible » et l'adresse de secours, sans formulaire. Après acceptation, retour
+sur la page d'origine, ou `/select` si le chemin de retour est invalide.
+
+**Bandeaux.** Une version `MAJOR` à venir non acceptée affiche « Les CGU changent le JJ/MM/AAAA — Consulter et
+accepter » (ou la variante conditions de service d'une organisation) ; masquable, mémorisé pour la session du
+navigateur (`sessionStorage`, par version et organisation).
+
+**Preuve conservée.** Le texte rendu exact (dédoublonné par son sha256 dans `LegalRenderedText`), son hash, l'adresse IP,
+l'agent utilisateur, la version, l'utilisateur et l'organisation éventuelle, plus l'audit `LEGAL_TERMS_ACCEPTED`. La
+route refuse (409 `TEXT_CHANGED`) un hash qui ne correspond plus au rendu courant.
+
+**API** : `POST /api/legal/accept`, corps `{ items: [{ versionId, orgId?, renderedTextHash }], retour? }`, réponse
+`{ ok, redirectTo }`. Codes : 400 `INVALID_BODY`, 401 `NOT_AUTHENTICATED`, 409 `TEXT_CHANGED`, 422 `NOTHING_TO_ACCEPT` |
+`INVALID_ITEM` | `MISSING_ITEMS`, 429 `RATE_LIMITED` (20 par minute et par utilisateur). Le statut est recalculé côté
+serveur : aucune confiance dans `orgId` ni dans les versions envoyées. Un rejeu identique répond 200 sans doublon.
+
+**Contrat pour le lot `inscription`** (`src/lib/legal/acceptance.ts`) :
+- `getPendingAcceptances(userId, now?, { includeInitial })` : acceptations bloquantes (`PendingAcceptance[]`) ;
+  `includeInitial: true` compte aussi la version `INITIAL`.
+- `recordAcceptance(db, { userId, versionId, orgId?, expectedHash?, meta? })` : utilisable avec `prisma` ou le `tx`
+  d'une transaction ; écrit texte rendu, acceptation et audit `LEGAL_TERMS_ACCEPTED` (par `db.activityLog.create`, donc
+  dans la transaction) ; idempotent (`created: false`, rien d'écrit) ; refuse une version annulée
+  (`VERSION_NOT_FOUND`). L'appelant ne journalise pas une seconde fois. `acceptanceMetaFromRequest(req)` fournit
+  `meta`.
+
+**Hors périmètre volontaire** : aucun blocage des routes API, du scan, de `/e/[slug]` ni de la vérification de badge ;
+pas de middleware ; pas de nouvelle permission (l'acceptation est l'acte de l'utilisateur sur son compte).
 
 ## Inscription
 
