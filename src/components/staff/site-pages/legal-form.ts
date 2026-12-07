@@ -1,0 +1,95 @@
+// Logique pure de l'onglet « Contenu » (testable sans DOM). Aucune dépendance Prisma : types seulement.
+import { defaultEffectiveAt, formatLegalDate, minEffectiveAt, startOfLegalDay } from "@/lib/legal/dates";
+import { LEGAL_VARIABLES, type LegalVariableGroup, type LegalVariableKey } from "@/lib/legal/variables";
+import type { LegalVersionDto } from "@/lib/legal/publish";
+
+export type LegalVersionRow = LegalVersionDto & { acceptanceCount: number | null };
+export type LegalChange = LegalVersionDto["change"];
+export type LegalStatus = LegalVersionDto["status"];
+
+export const STATUS_LABEL: Record<LegalStatus, string> = {
+  CURRENT: "En vigueur",
+  UPCOMING: "À venir",
+  CANCELLED: "Annulée",
+  PAST: "Remplacée",
+};
+
+export const CHANGE_LABEL: Record<LegalChange, string> = {
+  INITIAL: "Version initiale",
+  MINOR: "Correction mineure",
+  MAJOR: "Modification substantielle",
+};
+
+/** Le serveur tranche (acceptations, version échue) : l'interface propose l'annulation de toute version à venir. */
+export function canCancel(row: Pick<LegalVersionRow, "status">, canPublish: boolean): boolean {
+  return canPublish && row.status === "UPCOMING";
+}
+
+const GROUPS: { group: LegalVariableGroup; title: string }[] = [
+  { group: "editeur", title: "Éditeur" },
+  { group: "hebergeur", title: "Hébergeur" },
+  { group: "donnees", title: "Données personnelles" },
+  { group: "contact", title: "Contact" },
+];
+
+export type VariableGroupView = {
+  group: LegalVariableGroup;
+  title: string;
+  variables: { key: LegalVariableKey; label: string; value: string; empty: boolean }[];
+};
+
+export function groupVariables(values: Partial<Record<LegalVariableKey, string>>): VariableGroupView[] {
+  return GROUPS.map(({ group, title }) => ({
+    group,
+    title,
+    variables: LEGAL_VARIABLES.filter((v) => v.group === group).map((v) => {
+      const value = values[v.key] ?? "";
+      return { key: v.key, label: v.label, value, empty: value.trim() === "" };
+    }),
+  }));
+}
+
+/** Remplace la sélection (ou insère au curseur) ; `caret` est la position après l'insertion. */
+export function insertAtCursor(text: string, selectionStart: number, selectionEnd: number, insertion: string) {
+  const start = Math.max(0, Math.min(selectionStart, text.length));
+  const end = Math.max(start, Math.min(selectionEnd, text.length));
+  return { text: text.slice(0, start) + insertion + text.slice(end), caret: start + insertion.length };
+}
+
+// Jour local (fuseau du chantier) au format de <input type="date"> : formatLegalDate donne JJ/MM/AAAA.
+function dayValue(date: Date): string {
+  const [dd, mm, yyyy] = formatLegalDate(date).split("/");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export const minDay = (now: Date) => dayValue(minEffectiveAt(now));
+export const defaultDay = (now: Date) => dayValue(defaultEffectiveAt(now));
+
+/** Jour saisi -> minuit local en ISO ; `null` si le format est invalide. */
+export function effectiveAtFromDay(day: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const noon = new Date(`${day}T12:00:00Z`);
+  if (Number.isNaN(noon.getTime()) || noon.toISOString().slice(0, 10) !== day) return null;
+  return startOfLegalDay(noon).toISOString();
+}
+
+/** Les jours `YYYY-MM-DD` se comparent comme des chaînes. */
+export function isDayAllowed(day: string, now: Date): boolean {
+  return effectiveAtFromDay(day) !== null && day >= minDay(now);
+}
+
+export type PublishPayload = { change: "MAJOR" | "MINOR"; effectiveAt?: string; notifyByEmail?: boolean };
+
+export function buildPublishBody(input: {
+  change: "MAJOR" | "MINOR";
+  day: string;
+  notifyByEmail: boolean;
+  requiresAcceptance: boolean;
+}): PublishPayload {
+  if (input.change === "MINOR") return { change: "MINOR" };
+  if (input.requiresAcceptance) {
+    const effectiveAt = effectiveAtFromDay(input.day);
+    return { change: "MAJOR", ...(effectiveAt ? { effectiveAt } : {}), notifyByEmail: true };
+  }
+  return { change: "MAJOR", notifyByEmail: input.notifyByEmail };
+}

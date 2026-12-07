@@ -84,11 +84,11 @@ Erreurs métier : `422 VARIABLES { unknown, empty }` ; `422 EMPTY_BODY` ; `422 E
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 2
 
-- [ ] **Tâche 1** Contrat confronté au code, helpers purs et appels réseau · `feature/pages-legales-panel`
-  - [ ] Relever le code réel (socle, publication) et noter les écarts
-  - [ ] `legal-form.ts` (pur) et `legal-actions.ts` (fetch injecté) avec leurs tests
+- [x] **Tâche 1** Contrat confronté au code, helpers purs et appels réseau · `feature/pages-legales-panel`
+  - [x] Relever le code réel (socle, publication) et noter les écarts
+  - [x] `legal-form.ts` (pur) et `legal-actions.ts` (fetch injecté) avec leurs tests
 - [ ] **Tâche 2** Chargeur serveur
   - [ ] `legal-data.ts` (intégration, vraie base)
 - [ ] **Tâche 3** Éditeur du brouillon : zone Markdown, aperçu, variables, enregistrement
