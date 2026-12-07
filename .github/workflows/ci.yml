@@ -10,14 +10,16 @@ on:
   push:
     branches: [development]
   # Toute PR, quelle que soit sa cible (dont les PR de lot vers feature/<slug>).
-  # labeled/unlabeled : poser ou retirer le label `ci:complet` relance la CI.
+  # labeled/unlabeled : poser ou retirer le label `ci:complet` relance la CI. Tout autre label
+  # (etat:*, revue:ok...) ne relance rien : ci-ok reprend le dernier resultat du meme commit.
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 # Annule les runs precedents encore en cours sur la meme ref (economie de minutes CI).
+# Un changement d'un autre label que `ci:complet` a son propre groupe : il n'annule pas le run en cours.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'ci:complet' && format('-label-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 env:
@@ -35,6 +37,8 @@ jobs:
   # Decide ce que lancent les autres jobs. Le script lit le diff contre la branche cible ; les
   # declencheurs qu'un diff ne montre pas (push, PR vers main, label, lancement manuel) passent --complet.
   selection:
+    # Saute sur un changement d'un autre label que `ci:complet` : tous les jobs qui en dependent sautent aussi.
+    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'ci:complet') }}
     runs-on: ubuntu-latest
     outputs:
       complet: ${{ steps.sel.outputs.complet }}
@@ -359,12 +363,36 @@ jobs:
     if: always()
     needs: [selection, lint, typecheck, migrations-check, unit-integration, e2e]
     runs-on: ubuntu-latest
+    permissions:
+      checks: read
     steps:
       - env:
+          LABEL_IGNORE: ${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'ci:complet' }}
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           SELECTION: ${{ needs.selection.result }}
           COMPLET: ${{ needs.selection.outputs.complet }}
           RESULTATS: ${{ needs.lint.result }} ${{ needs.typecheck.result }} ${{ needs.migrations-check.result }} ${{ needs.unit-integration.result }} ${{ needs.e2e.result }}
         run: |
+          # Changement d'un autre label que `ci:complet` : rien n'a ete relance, ci-ok reprend le
+          # resultat du dernier vrai run du meme commit. Vrai run = run dont la selection n'a pas
+          # saute (les runs de label comme celui-ci, eux, ne comptent jamais : deux labels changes
+          # d'un coup ne doivent pas se valider l'un l'autre). Si ce vrai run est encore en cours,
+          # son ci-ok sera publie apres celui-ci et fera foi.
+          if [ "$LABEL_IGNORE" = true ]; then
+            api="repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?per_page=100"
+            vrai=$(gh api "$api&check_name=selection" --jq '[.check_runs[] | select(.conclusion != "skipped")]
+              | sort_by(.started_at) | last | if . == null then "" else (.details_url | capture("/runs/(?<id>[0-9]+)/").id) end')
+            [ -n "$vrai" ] || { echo "::error::aucun run de CI sur le commit $HEAD_SHA"; exit 1; }
+            etat=$(gh api "$api&check_name=ci-ok" --jq "[.check_runs[] | select(.details_url | contains(\"/runs/$vrai/\"))]
+              | sort_by(.started_at) | last | if . == null then \"en cours\" else \"\(.status) \(.conclusion)\" end")
+            echo "dernier vrai run du commit $HEAD_SHA : $vrai, ci-ok : $etat"
+            case "$etat" in
+              "completed success") exit 0 ;;
+              completed*) echo "::error::le dernier run de ce commit n'est pas vert ($etat)"; exit 1 ;;
+              *) echo "::notice::run $vrai encore en cours, son ci-ok fera foi"; exit 0 ;;
+            esac
+          fi
           [ "$SELECTION" = success ] || { echo "::error::la selection des tests a echoue ($SELECTION)"; exit 1; }
           # Sorties vides ou invalides = selection cassee, meme si le job est vert.
           case "$COMPLET" in
