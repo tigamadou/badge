@@ -5,6 +5,7 @@ import {
   getDb,
   disconnectDb,
 } from "../helpers/db";
+import { acceptTermsOnRegister, cleanupInscriptionLegal, seedInscriptionTerms } from "../helpers/inscription-cgu";
 
 // La route /api/auth/setup-password et /setup-password recherchent l'utilisateur
 // via `inviteToken` (comparaison de la valeur en clair, cf
@@ -28,8 +29,11 @@ async function seedPlainInviteToken(
 }
 
 test.describe("Auth setup-password (invite token)", () => {
+  test.beforeAll(seedInscriptionTerms);
+
   test.afterAll(async () => {
     await cleanupE2ETestData();
+    await cleanupInscriptionLegal();
     await disconnectDb();
   });
 
@@ -43,6 +47,7 @@ test.describe("Auth setup-password (invite token)", () => {
 
     await page.getByLabel("Nouveau mot de passe").fill(newPassword);
     await page.getByLabel("Confirmer le mot de passe").fill(newPassword);
+    await acceptTermsOnRegister(page);
     await page.getByRole("button", { name: /activer mon compte/i }).click();
 
     // Apres succes, le form redirige vers /login?email=...

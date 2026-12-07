@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/FormControls";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { useRecaptcha } from "@/components/auth/Recaptcha";
 import { safeInternalPath } from "@/lib/safe-path";
@@ -19,6 +20,8 @@ export default function RegisterPage() {
   );
 }
 
+const TERMS_ERROR = "Vous devez accepter les CGU pour créer un compte.";
+
 function RegisterForm() {
   // v4 (plan 09) : la page publique d'un evenement passe `next`. On le porte jusqu'a
   // l'API, qui l'inscrit dans le lien de verification.
@@ -28,7 +31,8 @@ function RegisterForm() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<{ password?: string; confirm?: string }>({});
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ password?: string; confirm?: string; terms?: string }>({});
   const [done, setDone] = useState(false);
 
   const register = useAsyncAction(
@@ -41,12 +45,20 @@ function RegisterForm() {
         method: "POST",
         headers: { "content-type": "application/json" },
         // null (reCAPTCHA desactive) -> champ omis : le serveur n'accepte qu'une chaine.
-        body: JSON.stringify({ email, password, name, next, recaptchaToken: recaptchaToken ?? undefined }),
+        body: JSON.stringify({ email, password, name, next, recaptchaToken: recaptchaToken ?? undefined, acceptTerms }),
       });
+      if (res.status === 422 && (await res.clone().json().catch(() => null))?.code === "ACCEPTANCE_REQUIRED") {
+        setFieldErrors({ terms: TERMS_ERROR });
+        return false;
+      }
+      if (res.status === 503 && (await res.clone().json().catch(() => null))?.code === "LEGAL_SETTINGS_INCOMPLETE") {
+        throw new ActionError("Inscription momentanément indisponible : les informations légales de la plateforme ne sont pas renseignées.");
+      }
       if (!res.ok) throw res;
+      return true;
     },
     // Succès : l'écran « Compte créé » tient lieu de retour.
-    { error: "Inscription impossible.", onSuccess: () => setDone(true) },
+    { error: "Inscription impossible.", onSuccess: (created) => { if (created) setDone(true); } },
   );
   const loading = register.pending;
 
@@ -59,6 +71,10 @@ function RegisterForm() {
     }
     if (password !== confirm) {
       setFieldErrors({ confirm: "Les mots de passe ne correspondent pas." });
+      return;
+    }
+    if (!acceptTerms) {
+      setFieldErrors({ terms: TERMS_ERROR });
       return;
     }
     setFieldErrors({});
@@ -118,6 +134,32 @@ function RegisterForm() {
             required
             autoComplete="new-password"
           />
+          <div>
+            <Checkbox
+              checked={acceptTerms}
+              onChange={(v) => {
+                if (!loading) setAcceptTerms(v);
+              }}
+              label={
+                <span className="min-h-6 py-0.5">
+                  J&apos;accepte les{" "}
+                  <Link
+                    href="/cgu"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-navy underline hover:no-underline"
+                  >
+                    CGU
+                  </Link>
+                </span>
+              }
+            />
+            {fieldErrors.terms && (
+              <p role="alert" className="mt-1 text-sm text-rose-600">
+                {fieldErrors.terms}
+              </p>
+            )}
+          </div>
           <Button type="submit" className="w-full" loading={loading}>
             Créer mon compte
           </Button>

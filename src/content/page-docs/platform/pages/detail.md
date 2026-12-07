@@ -5,26 +5,44 @@ audience: staff
 access: site_pages.read
 sources:
   - src/app/platform/page-guard.ts
+  - src/app/platform/pages/[key]/legal-data.ts
   - src/app/platform/pages/[key]/page.tsx
+  - src/app/platform/pages/[key]/tabs.ts
+  - src/components/page-docs/DocBody.tsx
   - src/components/staff/site-pages/CharCounter.tsx
+  - src/components/staff/site-pages/LegalContentTab.tsx
+  - src/components/staff/site-pages/LegalEditor.tsx
+  - src/components/staff/site-pages/LegalHistory.tsx
+  - src/components/staff/site-pages/LegalPreview.tsx
+  - src/components/staff/site-pages/LegalPublishForm.tsx
+  - src/components/staff/site-pages/LegalVariables.tsx
   - src/components/staff/site-pages/OgImageField.tsx
   - src/components/staff/site-pages/SearchPreview.tsx
   - src/components/staff/site-pages/SitePageForm.tsx
   - src/components/staff/site-pages/actions.ts
+  - src/components/staff/site-pages/legal-actions.ts
+  - src/components/staff/site-pages/legal-form.ts
   - src/components/ui/Button.tsx
   - src/components/ui/Card.tsx
+  - src/components/ui/Dialog.tsx
   - src/components/ui/Feedback.tsx
   - src/components/ui/FormControls.tsx
   - src/components/ui/Icon.tsx
-sourceHash: sha256:10c882d0b6059438873c222d7fe94141c8b790d4e7495fec82b6222b31932ba3
-updatedAt: 2026-12-05
+  - src/components/ui/RadioCards.tsx
+  - src/components/ui/TabLinks.tsx
+sourceHash: sha256:e2c1c6fe019410ce2e8519a85777d103bcbf32114f9e1b56bed91c029b0d1320
+updatedAt: 2026-12-07
 ---
 
 ## À quoi sert cet écran
 
-Cet écran règle ce que les moteurs de recherche et les réseaux sociaux affichent pour une page du site public : titre, description, image de partage et indexation. Le lien « ← Pages publiques » ramène à la liste. Sans le droit de modifier les pages publiques, vous voyez l'écran en lecture seule : les champs sont désactivés et les boutons d'action n'apparaissent pas.
+Cet écran règle une page du site public. L'onglet « Référencement » règle ce que les moteurs de recherche et les réseaux sociaux affichent : titre, description, image de partage et indexation. Pour les cinq pages légales (Mentions légales, Confidentialité, Cookies, Conditions générales et Conditions de service), un second onglet, « Contenu », sert à rédiger, publier et suivre les versions du texte ; les autres pages n'ont pas d'onglets. L'onglet ouvert par défaut est « Référencement ». Le lien « ← Pages publiques » ramène à la liste. Sans le droit de modifier les pages publiques, vous voyez l'écran en lecture seule : les champs sont désactivés et les boutons d'action n'apparaissent pas.
 
 Sur un environnement qui n'est pas la production, un message rappelle que l'indexation est fermée quels que soient ces réglages.
+
+## Onglet « Référencement »
+
+Les sections suivantes (aperçu, titre, description, image de partage, indexation, enregistrer et rétablir) décrivent cet onglet.
 
 ## L'aperçu
 
@@ -56,6 +74,50 @@ Case désactivée par défaut. Activée, elle demande aux moteurs de recherche d
 - **Rétablir les valeurs par défaut** : après confirmation, efface le titre, la description, l'image de partage et la case d'indexation de la page. Message : « Valeurs par défaut rétablies. »
 
 Chaque modification est inscrite au journal d'activité.
+
+## Onglet « Contenu » (pages légales)
+
+### Brouillon
+
+La zone de texte accepte du Markdown (titres, listes, liens `http`, `https` et `mailto`) ; le HTML brut n'est pas pris en charge. Un compteur indique le nombre de caractères utilisés sur 200 000. Sans le droit de modifier les pages publiques, la zone est désactivée et aucun bouton n'apparaît.
+
+### Aperçu
+
+L'aperçu montre le texte rendu avec les valeurs actuelles des variables. Il se met à jour environ 0,4 seconde après votre dernière frappe. Sous l'aperçu, « Variables inconnues » liste les variables qui n'existent pas et « Variables vides » celles dont la valeur n'est pas renseignée.
+
+### Variables
+
+Les variables s'écrivent `{{groupe.champ}}`, par exemple `{{editeur.denomination}}`. Elles sont regroupées en Éditeur, Hébergeur, Données personnelles et Contact, avec leur valeur actuelle. Une valeur vide est signalée « vide — bloque la publication ». Le bouton **Insérer** place la variable à l'emplacement du curseur (ou remplace le texte sélectionné). Les valeurs se modifient dans les réglages de la plateforme.
+
+### Enregistrer le brouillon
+
+**Enregistrer le brouillon** est actif seulement quand le texte diffère du dernier enregistrement ; « Modifications non enregistrées » s'affiche tant que c'est le cas. Message : « Brouillon enregistré. » Enregistrer ne publie rien : les visiteurs voient toujours la version en vigueur.
+
+:::permission legal.publish
+### Publier une version
+
+Le formulaire publie le brouillon **enregistré** ; le bouton **Publier** reste désactivé tant que des modifications ne sont pas enregistrées. Choisissez le type :
+- **Correction mineure** : aucune nouvelle acceptation, entrée en vigueur immédiate, pas d'e-mail.
+- **Modification substantielle** : pour un document à accepter (Conditions générales, Conditions de service), choisissez une **date d'entrée en vigueur** (par défaut dans 30 jours, au plus tôt demain) ; un e-mail est obligatoirement envoyé aux personnes concernées et l'acceptation leur est redemandée à la connexion à partir de cette date. Pour un document informatif, l'entrée en vigueur est immédiate et la case **Informer par e-mail** (décochée par défaut) permet d'avertir les utilisateurs.
+
+Il ne peut exister qu'une seule version à venir : tant qu'elle n'est pas entrée en vigueur ou annulée, **Publier** est désactivé. Une boîte de confirmation rappelle le type, la date d'entrée en vigueur et l'envoi d'e-mails ; **Confirmer la publication** publie, message « Version n publiée. »
+
+Si la publication est refusée, l'erreur s'affiche dans le formulaire : variables inconnues ou vides (avec leur liste), texte vide, date refusée ou version à venir déjà existante.
+
+### Annuler une version à venir
+
+Dans l'en-tête, le bouton **Annuler la version n** apparaît quand une version est programmée. Après confirmation, elle n'entre pas en vigueur ; message « Version annulée. » Elle ne peut plus être annulée si elle est déjà en vigueur, déjà annulée ou déjà acceptée par au moins une personne. Les e-mails déjà envoyés ne sont pas rappelés.
+:::
+
+### Historique des versions
+
+Le tableau (cartes sur un écran étroit) liste chaque version : numéro, type (« Version initiale », « Correction mineure », « Modification substantielle »), date de publication, date d'entrée en vigueur et état (« En vigueur », « À venir », « Remplacée », « Annulée »). **Lire** ouvre le texte de la version, rendu avec les valeurs actuelles des variables.
+
+:::permission legal.acceptances.read
+### Nombre d'acceptations
+
+Pour les documents à accepter, la colonne « Acceptations » donne le nombre de personnes ou d'organisations ayant accepté chaque version. Elle n'existe pas pour les documents informatifs.
+:::
 
 ## Questions fréquentes
 

@@ -7,10 +7,14 @@ import {
   getDb,
   disconnectDb,
 } from "../helpers/db";
+import { acceptTermsOnRegister, cleanupInscriptionLegal, seedInscriptionTerms } from "../helpers/inscription-cgu";
 
 test.describe("Account register & verify email", () => {
+  test.beforeAll(seedInscriptionTerms);
+
   test.afterAll(async () => {
     await cleanupE2ETestData();
+    await cleanupInscriptionLegal();
     await disconnectDb();
   });
 
@@ -21,6 +25,7 @@ test.describe("Account register & verify email", () => {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel(/^Mot de passe \(min/i).fill("Test1234!");
     await page.getByLabel("Confirmer le mot de passe").fill("Test1234!");
+    await acceptTermsOnRegister(page);
     await page.getByRole("button", { name: /créer mon compte/i }).click();
 
     await expect(page.getByText(/compte créé/i)).toBeVisible();
@@ -71,6 +76,7 @@ test.describe("Account register & verify email", () => {
     await page.getByLabel("Email").fill(existing.email);
     await page.getByLabel(/^Mot de passe \(min/i).fill("Test1234!");
     await page.getByLabel("Confirmer le mot de passe").fill("Test1234!");
+    await acceptTermsOnRegister(page);
     await page.getByRole("button", { name: /créer mon compte/i }).click();
 
     // L'API renvoie 409 avec error="Un compte avec cet email existe déjà.".
