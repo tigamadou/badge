@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { cleanupE2ETestData, createTestEvent, createTestUser, getDb, disconnectDb } from "../helpers/db";
 import { loginAs } from "../helpers/auth";
+import { acceptTermsOnRegister } from "../helpers/inscription-cgu";
 
 // reCAPTCHA v3 sur l'inscription et le mot de passe oublie. Google est simule : le script est
 // remplace par un stub qui renvoie un jeton reconnaissable, et le test verifie ce que le
@@ -71,6 +72,7 @@ test.describe("Public — reCAPTCHA v3", () => {
     await page.getByLabel("Email").fill("recaptcha-register@e2e.test");
     await page.getByLabel(/^mot de passe/i).fill("Secret123!");
     await page.getByLabel(/confirmer/i).fill("Secret123!");
+    await acceptTermsOnRegister(page);
     const [request] = await Promise.all([
       page.waitForRequest((r) => r.url().includes("/api/auth/register") && r.method() === "POST"),
       page.getByRole("button", { name: /créer mon compte/i }).click(),
@@ -93,6 +95,7 @@ test.describe("Public — reCAPTCHA v3", () => {
     await page.goto(`/setup-password?token=${encodeURIComponent(invite)}`);
     await page.getByLabel("Nouveau mot de passe").fill("InvitePass1234!");
     await page.getByLabel("Confirmer le mot de passe").fill("InvitePass1234!");
+    await acceptTermsOnRegister(page);
     const [request] = await Promise.all([
       page.waitForRequest((r) => r.url().includes("/api/auth/setup-password") && r.method() === "POST"),
       page.getByRole("button", { name: /activer mon compte/i }).click(),

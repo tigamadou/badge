@@ -37,7 +37,8 @@ function citedKeys(): Map<string, string> {
 }
 
 // Clés non réservées volontairement absentes de toute vérification littérale (évaluées dynamiquement) : à justifier.
-const DYNAMIC_KEYS: readonly string[] = [];
+const DYNAMIC_KEYS: readonly string[] = [
+];
 
 describe("catalogue de permissions", () => {
   it("toute clé citée dans le code existe au catalogue", () => {

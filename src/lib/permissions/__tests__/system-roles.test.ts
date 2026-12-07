@@ -22,6 +22,12 @@ describe("permissions de la mission sauvegardes-site-public", () => {
   );
 });
 
+describe("permissions de la mission pages-legales", () => {
+  it.each(["settings.legal.update", "legal.publish", "legal.acceptances.read"])("%s : SUPER_ADMIN seul", (key) => {
+    expect(KEYS.filter((k) => perms(k).has(key))).toEqual(["SUPER_ADMIN"]);
+  });
+});
+
 describe("invariants des rôles système", () => {
   it("définit les 14 rôles avec un nom et une description", () => {
     expect(KEYS).toHaveLength(14);
@@ -147,6 +153,9 @@ describe("valeurs exactes", () => {
       "site_pages.read",
       "site_pages.update",
       "settings.maintenance.update",
+      "settings.legal.update",
+      "legal.publish",
+      "legal.acceptances.read",
     ];
     const expected = [...perms("SUPER_ADMIN")].filter((p) => !missing.includes(p));
     expect(sorted("STAFF_ADMIN")).toEqual(exact(expected));

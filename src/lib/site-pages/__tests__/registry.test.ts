@@ -9,15 +9,17 @@ const EXPECTED: Record<string, [string, string, string]> = {
   about: ["/a-propos", "Badge — À propos", "Badge est née d'un constat simple : gérer les inscriptions, imprimer des badges et contrôler les accès ne devrait pas être un patchwork d'outils."],
   contact: ["/contact", "Badge — Contact", "Demandez une démonstration ou posez-nous vos questions. Notre équipe vous répond sous un jour ouvré."],
   "legal-notice": ["/mentions-legales", "Badge — Mentions légales", "Mentions légales de la plateforme Badge."],
-  privacy: ["/confidentialite", "Badge — Politique de confidentialité", "Comment Badge protège et traite les données personnelles, conformément au RGPD."],
+  privacy: ["/confidentialite", "Badge — Politique de confidentialité", "Comment Badge collecte, utilise et protège les données personnelles."],
+  cookies: ["/cookies", "Badge — Politique relative aux cookies", "Les cookies et traceurs utilisés par la plateforme Badge."],
   terms: ["/cgu", "Badge — Conditions générales d'utilisation", "Conditions générales d'utilisation de la plateforme Badge."],
+  "service-terms": ["/conditions-de-service", "Badge — Conditions de service", "Conditions de service applicables aux organisations clientes de la plateforme Badge."],
 };
 
 describe("registre des pages publiques", () => {
-  it("porte huit pages à clés et chemins uniques", () => {
-    expect(SITE_PAGES).toHaveLength(8);
-    expect(new Set(SITE_PAGES.map((p) => p.key)).size).toBe(8);
-    expect(new Set(SITE_PAGES.map((p) => p.path)).size).toBe(8);
+  it("porte dix pages à clés et chemins uniques", () => {
+    expect(SITE_PAGES).toHaveLength(10);
+    expect(new Set(SITE_PAGES.map((p) => p.key)).size).toBe(10);
+    expect(new Set(SITE_PAGES.map((p) => p.path)).size).toBe(10);
     for (const page of SITE_PAGES) expect(page.path.startsWith("/")).toBe(true);
   });
 

@@ -9,6 +9,8 @@ import { getOrgAccess } from "@/lib/org-access";
 import { can } from "@/lib/subscription-rights";
 import { OrgShell } from "@/components/admin/OrgShell";
 import { OrgAccessGate } from "@/components/admin/OrgAccessGate";
+import { requireLegalAcceptance } from "@/components/legal/require-legal-acceptance";
+import { LegalBanners } from "@/components/legal/LegalBanners";
 
 export default async function OrgLayout({
   params,
@@ -40,6 +42,7 @@ export default async function OrgLayout({
     redirect("/select");
   }
 
+  const legalStatus = await requireLegalAcceptance({ userId: ctx.user.id, fallbackPath: `/org/${orgId}` });
   const photoUrl = await getApprovedPhotoUrl(ctx.user.id);
 
   const readableOrgIds = ctx.orgMemberships
@@ -69,6 +72,7 @@ export default async function OrgLayout({
       photoUrl={photoUrl}
     >
       <OrgAccessGate orgId={orgId} canAccessOrgSpace={canAccessOrgSpace}>
+        <LegalBanners status={legalStatus} orgId={orgId} />
         {children}
       </OrgAccessGate>
     </OrgShell>

@@ -12,14 +12,18 @@ import {
 import { loginAs, loginAsEventMember } from "../helpers/auth";
 import { mailpit } from "../helpers/mailpit";
 import { ensureFixtures } from "../fixtures";
+import { acceptTermsOnRegister, cleanupInscriptionLegal, seedInscriptionTerms } from "../helpers/inscription-cgu";
 
 // v4 (plan 09) : parcours complet d'un visiteur qui n'a pas encore de compte.
 // Les autres specs creent l'utilisateur directement en base (createTestUser force
 // profileStatus=APPROVED des que profile:true) et ne traversent donc jamais la
 // creation de compte, la verification e-mail, ni l'etat PENDING.
 test.describe("Parcours complet d'un nouvel arrivant", () => {
+  test.beforeAll(seedInscriptionTerms);
+
   test.afterAll(async () => {
     await cleanupE2ETestData();
+    await cleanupInscriptionLegal();
     await disconnectDb();
   });
 
@@ -39,6 +43,7 @@ test.describe("Parcours complet d'un nouvel arrivant", () => {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel(/^Mot de passe/).fill(password);
     await page.getByLabel(/confirmer le mot de passe/i).fill(password);
+    await acceptTermsOnRegister(page);
     await page.getByRole("button", { name: /créer mon compte/i }).click();
     await expect(page.getByText(/reprendre votre inscription/i)).toBeVisible({ timeout: 10_000 });
 

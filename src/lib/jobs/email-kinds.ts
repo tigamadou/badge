@@ -11,3 +11,6 @@ export const SENSITIVE_EMAIL_KINDS: readonly string[] = [
 export function isSensitiveEmailKind(kind: string): boolean {
   return SENSITIVE_EMAIL_KINDS.includes(kind);
 }
+
+// `EMAIL_KIND` (enqueue-email.ts) appartient au socle des files : le kind des pages légales est défini ici.
+export const LEGAL_EMAIL_KIND = { VERSION_PUBLISHED: "legal.version-published" } as const;

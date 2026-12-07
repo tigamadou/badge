@@ -577,7 +577,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Pages publiques",
     "audience": "staff",
     "access": "site_pages.read",
-    "updatedAt": "2026-12-04"
+    "updatedAt": "2026-12-07"
   },
   {
     "id": "platform/pages/detail",
@@ -586,7 +586,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Détail d'une page publique",
     "audience": "staff",
     "access": "site_pages.read",
-    "updatedAt": "2026-12-05"
+    "updatedAt": "2026-12-07"
   },
   {
     "id": "platform/payments",
@@ -775,7 +775,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Paramètres de la plateforme",
     "audience": "staff",
     "access": "platform.access",
-    "updatedAt": "2026-12-05"
+    "updatedAt": "2026-12-06"
   },
   {
     "id": "platform/settings/badge",
