@@ -84,7 +84,7 @@ Erreurs métier : `422 VARIABLES { unknown, empty }` ; `422 EMPTY_BODY` ; `422 E
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 9
+Statut : ✅ terminé
 
 - [x] **Tâche 1** Contrat confronté au code, helpers purs et appels réseau · `feature/pages-legales-panel`
   - [x] Relever le code réel (socle, publication) et noter les écarts
@@ -97,7 +97,7 @@ Statut : ⬜ à faire · Prochaine tâche : 9
 - [x] **Tâche 6** Assemblage des pages : onglets, liste des cinq documents, colonne « Contenu »
 - [x] **Tâche 7** Docs de page, section « Panel » de la doc feature, `make generate`
 - [x] **Tâche 8** e2e et contrôle visuel 360 / 1024 / 1280
-- [ ] **Tâche 9** Vérification du lot
+- [x] **Tâche 9** Vérification du lot
 
 > Reprise : (vide)
 
