@@ -115,7 +115,7 @@ de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours,
 - `docs/v4/features/pages-legales-et-acceptation.md` (section « Panel » seulement)
 - `e2e/platform/panel-contenu-legal.spec.ts` [nouveau ; A11 : le nom évite le glob `e2e/**/pages-legales*` de
   `pages-publiques`]
-- `e2e/platform/site-pages.spec.ts` (compteurs de lignes et de liens : 8 → 10 pages ; A6, A11)
+- ~~`e2e/platform/site-pages.spec.ts`~~ : retiré du périmètre (A17) ; compteurs déjà mis à jour par `pages-publiques`
 - `src/content/page-docs/index.generated.ts` et `src/content/page-docs/manifest.generated.ts` (fichiers générés,
   `make generate PAGES="…"`, jamais à la main)
 - `docs/v4/plans/pages-legales/3-panel.md` (ce plan : Avancement)
@@ -385,8 +385,8 @@ Pour toute UI : un test e2e **et** un contrôle visuel à 360, 1024 et 1280 px.
 
 **Fichiers :**
 - Créer : `e2e/platform/panel-contenu-legal.spec.ts`
-- Modifier : `e2e/platform/site-pages.spec.ts` (10 lignes de tableau + en-tête = 11 ; 10 liens « Modifier » ; aucun
-  autre changement ; A6)
+- Note (A17) : `e2e/platform/site-pages.spec.ts` n'est plus touché par ce lot ; compteurs (11 lignes, 10 liens)
+  déjà mis à jour par `pages-publiques`
 
 **Interfaces :**
 - Consomme : `loginAndEnter`, `createTestStaff` (SUPER_ADMIN), `expectLastActivity`, `getDb()` ; contenus initiaux
@@ -414,7 +414,7 @@ initiale, jobs d'e-mail créés), `disconnectDb()`. Attendre l'hydratation avant
   `site_pages.read` seul voit l'éditeur en lecture seule sans bouton de publication ni d'acceptations ; sinon ce cas
   reste couvert par les tests de rendu (tâches 3 à 5) et le signaler dans le rapport.
 - [ ] **Étape 6** : `/platform/pages` : dix lignes (cookies et conditions de service comprises), colonne « Contenu » ;
-  `site-pages.spec.ts` adapté et vert.
+  `site-pages.spec.ts` (mis à jour par `pages-publiques`, A17) vert.
 - [ ] **Étape 7** : contrôle visuel à 360, 1024 et 1280 px (boucle de largeurs comme dans `site-pages.spec.ts`) sur la
   liste, l'onglet « Contenu » (éditeur, aperçu, variables), le formulaire de publication, la boîte de confirmation,
   l'historique (tableau dès 1280, cartes dessous) : aucun défilement horizontal, contrôles visibles, utilisables et

@@ -72,6 +72,7 @@ de tâche : cocher ce qui est fini et noter ici `> Reprise :` l'étape en cours,
 - `src/lib/site-pages/registry.ts`
 - `src/lib/site-pages/__tests__/**`
 - `src/app/api/platform/pages/__tests__/route.test.ts` (8 → 10 pages ; A6, A11)
+- `e2e/platform/site-pages.spec.ts` (compteurs : 9 → 11 lignes, 8 → 10 liens ; A17)
 - `docs/v4/features/pages-publiques.md`
 - `docs/v4/features/pages-legales-et-acceptation.md` (section « Pages publiques » seulement ; squelette créé par le socle)
 - `e2e/**/pages-legales*` [nouveau : `e2e/public/pages-legales.spec.ts`, `e2e/helpers/pages-legales.ts` (A11)]
@@ -236,7 +237,7 @@ Pour toute UI : un test e2e **et** un contrôle visuel à 360, 1024 et 1280 px.
 
 ## Points à arbitrer / signalements
 
-- ~~`route.test.ts` (8 → 10) sans propriétaire~~ : **résolu : A6, A11** (à ce lot ; `panel` met à jour `e2e/platform/site-pages.spec.ts`).
+- ~~`route.test.ts` (8 → 10) sans propriétaire~~ : **résolu : A6, A11** (à ce lot, y compris `e2e/platform/site-pages.spec.ts` : A17).
 - ~~Variable vide dans un document en vigueur~~ : **résolu : A10** (`[non renseigné]`, `reglages` signale côté formulaire).
 - ~~Constante locale du fuseau et de l'adresse de secours~~ : **résolu : A8, A9** (helpers et constante du socle).
 - ~~Description SEO de `privacy`~~ : arbitrage à poser dans l'issue (hors A1 à A14).

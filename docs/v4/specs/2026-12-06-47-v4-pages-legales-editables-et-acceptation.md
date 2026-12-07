@@ -409,8 +409,8 @@ Ces arbitrages priment sur les plans ; les plans sont amendés en conséquence.
     `e2e/public/contact-footer.spec.ts` ;
   - publication : `src/lib/jobs/__tests__/email-kinds.test.ts`, `src/app/api/platform/legal/**` (déjà),
     `src/lib/legal/__tests__/initial-content.test.ts` ;
-  - panel : `e2e/platform/panel-contenu-legal.spec.ts`, `e2e/platform/site-pages.spec.ts` ;
-  - pages-publiques : `src/app/api/platform/pages/__tests__/route.test.ts`, `e2e/helpers/pages-legales.ts` ;
+  - panel : `e2e/platform/panel-contenu-legal.spec.ts` ;
+  - pages-publiques : `src/app/api/platform/pages/__tests__/route.test.ts`, `e2e/platform/site-pages.spec.ts`, `e2e/helpers/pages-legales.ts` ;
   - inscription : `src/app/api/auth/__tests__/register.test.ts`, `src/lib/__tests__/api-auth-setup-password.test.ts`,
     `e2e/public/register.spec.ts`, `e2e/public/setup-password.spec.ts`, `e2e/public/recaptcha.spec.ts`,
     `e2e/public/event-register-newcomer.spec.ts`, `e2e/helpers/inscription-cgu.ts`.
@@ -429,3 +429,4 @@ Ces arbitrages priment sur les plans ; les plans sont amendés en conséquence.
 - **A12 (2026-12-06) — Seed de démo.** `prisma/seed/demo/notifications/activity.ts` entre dans le périmètre exclusif du socle (qui introduit les 5 `ActivityType`) : ajouter `PLATFORM_LEGAL_SETTINGS_UPDATED`, `LEGAL_DRAFT_UPDATED`, `LEGAL_VERSION_PUBLISHED`, `LEGAL_VERSION_CANCELLED`, `LEGAL_TERMS_ACCEPTED` à `ACTIVITY_NOT_SEEDED` (test `activity.test.ts`). Aucun autre lot n'y touche.
 
 - **A16 (2026-12-06) — Réglages légaux vides à l'inscription.** `recordAcceptance` lève `TEXT_UNRESOLVED` si une variable de la version requise est vide : `POST /api/auth/register` et `POST /api/auth/setup-password` interceptent `LegalAcceptanceError` `TEXT_UNRESOLVED` et répondent 503 `{ code: "LEGAL_SETTINGS_INCOMPLETE" }` (jamais 500), sans créer de compte (transaction annulée) ; la page affiche « Inscription momentanément indisponible : les informations légales de la plateforme ne sont pas renseignées. » La preuve reste obligatoire.
+- **A17 (2026-12-07) — `e2e/platform/site-pages.spec.ts`.** Le fichier appartient à `pages-publiques` (qui agrandit le registre SEO et met à jour les compteurs, 9 → 11 lignes, 8 → 10 liens, exigés par le e2e CI) ; `panel` ne le touche plus. Remplace la répartition de A6 sur ce seul fichier.
