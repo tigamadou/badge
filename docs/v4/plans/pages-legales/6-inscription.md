@@ -1,7 +1,7 @@
 # Inscription : cases d'acceptation des CGU et des conditions de service — Plan d'implémentation
 
 > **Pour les agents d'exécution** : exécuter tâche par tâche, tests d'abord. Les étapes utilisent la syntaxe à cases
-> `- [ ]`.
+> `- [x]`.
 
 **Objectif** : exiger l'acceptation des CGU à la création d'un compte (`/register`, `/setup-password`), et celle des
 conditions de service par organisation dont le nouveau compte est propriétaire, en enregistrant la preuve dans la
@@ -34,22 +34,22 @@ travail » ; elle fait autorité ; § 5.5 « À l'inscription »). Plan de la mi
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ⬜ à faire · Prochaine tâche : 6
 
-- [ ] **Tâche 1** `/api/auth/register` : refus sans acceptation, preuve dans la transaction · `feature/pages-legales-inscription`
-  - [ ] tests d'abord (422, transaction, IP / agent, aucune version publiée)
-  - [ ] route
-  - [ ] mise à jour de `src/app/api/auth/__tests__/register.test.ts`
-- [ ] **Tâche 2** Page `/register` : case « J'accepte les CGU » + adaptation des e2e existants
-  - [ ] helper e2e `inscription-cgu`
-  - [ ] page
-  - [ ] specs e2e existantes qui créent un compte via `/register`
-- [ ] **Tâche 3** `/api/auth/setup-password` : CGU et conditions de service par organisation
-  - [ ] tests d'abord
-  - [ ] route
-  - [ ] mise à jour de `src/lib/__tests__/api-auth-setup-password.test.ts`
-- [ ] **Tâche 4** Page et formulaire `setup-password` : cases dynamiques + adaptation des e2e existants
-- [ ] **Tâche 5** e2e `inscription-cgu`, section « Inscription » de la doc feature, contrôle visuel 360/1024/1280
+- [x] **Tâche 1** `/api/auth/register` : refus sans acceptation, preuve dans la transaction · `feature/pages-legales-inscription`
+  - [x] tests d'abord (422, transaction, IP / agent, aucune version publiée)
+  - [x] route
+  - [x] mise à jour de `src/app/api/auth/__tests__/register.test.ts`
+- [x] **Tâche 2** Page `/register` : case « J'accepte les CGU » + adaptation des e2e existants
+  - [x] helper e2e `inscription-cgu`
+  - [x] page
+  - [x] specs e2e existantes qui créent un compte via `/register`
+- [x] **Tâche 3** `/api/auth/setup-password` : CGU et conditions de service par organisation
+  - [x] tests d'abord
+  - [x] route
+  - [x] mise à jour de `src/lib/__tests__/api-auth-setup-password.test.ts`
+- [x] **Tâche 4** Page et formulaire `setup-password` : cases dynamiques + adaptation des e2e existants
+- [x] **Tâche 5** e2e `inscription-cgu`, section « Inscription » de la doc feature, contrôle visuel 360/1024/1280
 - [ ] **Tâche 6** Vérification du lot
 
 > Reprise : (vide)

@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashToken, EMAIL_VERIFY_TTL_MS } from "@/lib/auth-tokens";
 import { resetRateLimitForTests } from "@/lib/rate-limit";
+import { makeLegalVersion, seedFactories } from "@/test/factories";
 
 vi.mock("@/lib/mail", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/mail")>();
@@ -18,12 +19,18 @@ vi.mock("@/lib/mail", async (importOriginal) => {
   };
 });
 
+vi.mock("@/lib/legal/acceptance", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/legal/acceptance")>();
+  return { ...actual, recordAcceptance: vi.fn(actual.recordAcceptance) };
+});
+
 vi.mock("@/lib/recaptcha", () => ({
   verifyRecaptcha: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
 import { sendAccountVerifyEmail } from "@/lib/mail";
 import { verifyRecaptcha } from "@/lib/recaptcha";
+import { LegalAcceptanceError, recordAcceptance } from "@/lib/legal/acceptance";
 
 function makeRawReq(rawBody: string): NextRequest {
   return new NextRequest("http://localhost/api/auth/register", {
@@ -52,18 +59,21 @@ async function seedPlatform() {
   });
 }
 
-function makeReq(body: unknown): NextRequest {
+// Les cas hors acceptation cochent la case par defaut ; `acceptTerms` explicite l'emporte.
+function makeReq(body: Record<string, unknown>, headers: Record<string, string> = {}): NextRequest {
   return new NextRequest("http://localhost/api/auth/register", {
     method: "POST",
-    body: JSON.stringify(body),
-    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ acceptTerms: true, ...body }),
+    headers: { "content-type": "application/json", ...headers },
   });
 }
 
 describe("POST /api/auth/register", () => {
   beforeEach(async () => {
     resetRateLimitForTests();
+    seedFactories(4801);
     vi.mocked(sendAccountVerifyEmail).mockClear();
+    vi.mocked(recordAcceptance).mockClear();
     await seedPlatform();
   });
 
@@ -279,5 +289,102 @@ describe("POST /api/auth/register", () => {
     );
     expect(res.status).toBe(201);
     expect(sendAccountVerifyEmail).toHaveBeenCalledWith(expect.any(String), expect.any(String), null);
+  });
+
+  describe("acceptation des CGU", () => {
+    const body = { email: "cgu@v2-11-register.test", password: "password123", name: "Cgu" };
+
+    it.each([
+      ["absent", undefined],
+      ["false", false],
+    ])("renvoie 422 ACCEPTANCE_REQUIRED quand acceptTerms est %s", async (_label, value) => {
+      await makeLegalVersion("terms", { change: "INITIAL" });
+      const { POST } = await import("@/app/api/auth/register/route");
+      const res = await POST(makeReq({ ...body, acceptTerms: value }));
+      expect(res.status).toBe(422);
+      const json = await res.json();
+      expect(json.code).toBe("ACCEPTANCE_REQUIRED");
+      expect(json.missing).toEqual([{ documentKey: "terms", orgId: null }]);
+      expect(await prisma.user.findUnique({ where: { email: body.email } })).toBeNull();
+      expect(sendAccountVerifyEmail).not.toHaveBeenCalled();
+    });
+
+    it("enregistre la preuve avec IP et agent, une seule fois dans le journal", async () => {
+      const version = await makeLegalVersion("terms", { change: "INITIAL" });
+      const { POST } = await import("@/app/api/auth/register/route");
+      const res = await POST(makeReq(body, { "x-forwarded-for": "203.0.113.7", "user-agent": "vitest-agent" }));
+      expect(res.status).toBe(201);
+      const { userId } = await res.json();
+      const rows = await prisma.legalAcceptance.findMany({ where: { userId } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        versionId: version.id,
+        scopeKey: "",
+        orgId: null,
+        ipAddress: "203.0.113.7",
+        userAgent: "vitest-agent",
+      });
+      expect(rows[0]!.renderedTextHash.length).toBeGreaterThan(0);
+      expect(await prisma.activityLog.count({ where: { type: "LEGAL_TERMS_ACCEPTED", userId } })).toBe(1);
+    });
+
+    it("vise la version exigee, pas une version a venir", async () => {
+      await makeLegalVersion("terms", { change: "INITIAL" });
+      const major = await makeLegalVersion("terms", { change: "MAJOR" });
+      await makeLegalVersion("terms", {
+        change: "MAJOR",
+        effectiveAt: new Date(Date.now() + 30 * 86_400_000),
+      });
+      const { POST } = await import("@/app/api/auth/register/route");
+      const res = await POST(makeReq(body));
+      expect(res.status).toBe(201);
+      const { userId } = await res.json();
+      const rows = await prisma.legalAcceptance.findMany({ where: { userId } });
+      expect(rows.map((r) => r.versionId)).toEqual([major.id]);
+    });
+
+    it("exige la case meme sans version publiee, puis inscrit sans preuve", async () => {
+      const { POST } = await import("@/app/api/auth/register/route");
+      const refused = await POST(makeReq({ ...body, acceptTerms: undefined }));
+      expect(refused.status).toBe(422);
+      const ok = await POST(makeReq(body));
+      expect(ok.status).toBe(201);
+      expect(await prisma.legalAcceptance.count()).toBe(0);
+      expect(recordAcceptance).not.toHaveBeenCalled();
+    });
+
+    it("annule tout si l'enregistrement de la preuve echoue (aucun compte, aucun e-mail)", async () => {
+      await makeLegalVersion("terms", { change: "INITIAL" });
+      vi.mocked(recordAcceptance).mockRejectedValueOnce(new Error("boom"));
+      const { POST } = await import("@/app/api/auth/register/route");
+      await expect(POST(makeReq(body))).rejects.toThrow("boom");
+      expect(await prisma.user.findUnique({ where: { email: body.email } })).toBeNull();
+      expect(sendAccountVerifyEmail).not.toHaveBeenCalled();
+    });
+
+    it("repond 503 LEGAL_SETTINGS_INCOMPLETE sans creer de compte quand les reglages legaux sont vides (A16)", async () => {
+      await makeLegalVersion("terms", { change: "INITIAL" });
+      vi.mocked(recordAcceptance).mockRejectedValueOnce(new LegalAcceptanceError("TEXT_UNRESOLVED"));
+      const { POST } = await import("@/app/api/auth/register/route");
+      const res = await POST(makeReq(body));
+      expect(res.status).toBe(503);
+      expect((await res.json()).code).toBe("LEGAL_SETTINGS_INCOMPLETE");
+      expect(await prisma.user.findUnique({ where: { email: body.email } })).toBeNull();
+      expect(sendAccountVerifyEmail).not.toHaveBeenCalled();
+    });
+
+    it("propage une autre LegalAcceptanceError", async () => {
+      await makeLegalVersion("terms", { change: "INITIAL" });
+      vi.mocked(recordAcceptance).mockRejectedValueOnce(new LegalAcceptanceError("TEXT_CHANGED"));
+      const { POST } = await import("@/app/api/auth/register/route");
+      await expect(POST(makeReq(body))).rejects.toThrow("TEXT_CHANGED");
+    });
+
+    it("repond 422 avant 409 : un refus ne revele pas l'existence d'un compte", async () => {
+      await prisma.user.create({ data: { email: body.email, password: "h", name: "Existing" } });
+      const { POST } = await import("@/app/api/auth/register/route");
+      const res = await POST(makeReq({ ...body, acceptTerms: undefined }));
+      expect(res.status).toBe(422);
+    });
   });
 });
