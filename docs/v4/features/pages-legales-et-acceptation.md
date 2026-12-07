@@ -141,7 +141,30 @@ destinataires), `LEGAL_VERSION_CANCELLED`.
 
 ## Panel
 
-_À rédiger par le lot `panel`._
+Dans `/platform/pages/[key]`, les cinq documents légaux ont deux onglets pilotés par l'URL : « Référencement »
+(`?onglet=referencement`, défaut) et « Contenu » (`?onglet=contenu`). Les autres pages restent sans onglets. La liste
+`/platform/pages` affiche les dix pages de `SITE_PAGES` (sans fusion avec le registre légal) et une colonne
+« Contenu » (« Version n », « Version m à venir »).
+
+**Parcours** : la page serveur charge le brouillon, les valeurs des variables, les versions et, si utile, les comptes
+d'acceptation (`legal-data.ts`, lecture seule, une requête de comptage) ; le client (`LegalContentTab`) n'appelle que
+les routes `/api/platform/legal/**` : enregistrement du brouillon, publication, annulation, lecture d'une version et
+**aperçu** (route de `publication`, rien n'est écrit ; aucun HTML brut ni Prisma côté client). Après chaque action
+réussie : `router.refresh()`. La logique pure (statuts, dates via `src/lib/legal/dates.ts`, regroupement des
+variables, corps de requête, messages d'erreur en français) est dans `legal-form.ts` et `legal-actions.ts`.
+
+**Permissions par bloc** (les routes restent l'autorité) :
+
+| Bloc | Visible / actif avec |
+|---|---|
+| Éditeur, aperçu, variables, historique | `site_pages.read` ; sans `site_pages.update`, zone désactivée et aucun bouton |
+| Formulaire « Publier une version », bouton « Annuler la version n » | `legal.publish` (absents du DOM sinon) |
+| Colonne et nombre d'acceptations | `legal.acceptances.read` et document à accepter (aucune requête de comptage sinon) |
+
+« Publier » est désactivé tant que le brouillon a des modifications non enregistrées (le serveur publie le brouillon
+enregistré), si la date d'une substantielle à accepter est vide ou antérieure au lendemain, ou si une version à venir
+existe ; une confirmation rappelle type, date et envoi d'e-mails. Les erreurs `409` et `422` (avec les listes de
+variables inconnues et vides) s'affichent dans le formulaire. Aucun contrat de données n'est ajouté.
 
 ## Pages publiques
 
