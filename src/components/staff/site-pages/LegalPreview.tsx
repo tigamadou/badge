@@ -39,22 +39,24 @@ export function LegalPreview({ documentKey, text }: { documentKey: string; text:
     <Card className="min-w-0">
       <CardHead title="Aperçu" subtitle="Rendu avec les valeurs actuelles des variables." />
       <CardBody className="space-y-3">
-        {failed && <Alert tone="err">L&apos;aperçu n&apos;a pas pu être calculé. Il se mettra à jour à la prochaine modification.</Alert>}
-        {preview ? <DocBody html={preview.html} /> : <p className="text-sm text-slate-400">Aperçu en cours de chargement…</p>}
-        {preview && preview.unknown.length > 0 && (
-          <Alert tone="err">
-            <span>
-              Variables inconnues : <strong>{preview.unknown.join(", ")}</strong>
-            </span>
-          </Alert>
-        )}
-        {preview && preview.empty.length > 0 && (
-          <Alert tone="warn">
-            <span>
-              Variables vides : <strong>{preview.empty.join(", ")}</strong>
-            </span>
-          </Alert>
-        )}
+        <div data-testid="legal-preview" className="space-y-3">
+          {failed && <Alert tone="err">L&apos;aperçu n&apos;a pas pu être calculé. Il se mettra à jour à la prochaine modification.</Alert>}
+          {preview ? <DocBody html={preview.html} /> : <p className="text-sm text-slate-400">Aperçu en cours de chargement…</p>}
+          {preview && preview.unknown.length > 0 && (
+            <Alert tone="err">
+              <span>
+                Variables inconnues : <strong>{preview.unknown.join(", ")}</strong>
+              </span>
+            </Alert>
+          )}
+          {preview && preview.empty.length > 0 && (
+            <Alert tone="warn">
+              <span>
+                Variables vides : <strong>{preview.empty.join(", ")}</strong>
+              </span>
+            </Alert>
+          )}
+        </div>
       </CardBody>
     </Card>
   );
