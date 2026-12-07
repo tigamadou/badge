@@ -9,13 +9,13 @@ sources:
   - src/components/staff/site-pages/SitePagesTable.tsx
   - src/components/ui/Feedback.tsx
   - src/components/ui/Icon.tsx
-sourceHash: sha256:6549f2993dae2e877498ddf216d9adce395752050ab8ec96e9a92d1e260b3f38
-updatedAt: 2026-12-04
+sourceHash: sha256:e88733a1af9b35cf48f8858b8d587d7484a6daeec894ed3ebd65fddcd2c72150
+updatedAt: 2026-12-07
 ---
 
 ## À quoi sert cet écran
 
-Cet écran liste les huit pages du site public (Accueil, Fonctionnalités, Tarifs, À propos, Contact, Mentions légales, Confidentialité et Conditions générales) et montre comment chacune apparaît dans les moteurs de recherche et lors d'un partage de lien. Pour changer le titre, la description, l'image de partage ou l'indexation d'une page, utilisez le lien **Modifier** de sa ligne.
+Cet écran liste les dix pages du site public (Accueil, Fonctionnalités, Tarifs, À propos, Contact, Mentions légales, Confidentialité, Cookies, Conditions générales et Conditions de service) et montre comment chacune apparaît dans les moteurs de recherche et lors d'un partage de lien. Pour changer le titre, la description, l'image de partage ou l'indexation d'une page, utilisez le lien **Modifier** de sa ligne. Les cinq pages légales (Mentions légales, Confidentialité, Cookies, Conditions générales et Conditions de service) ont en plus un onglet « Contenu » dans leur détail, pour rédiger et publier leur texte.
 
 ## Le tableau
 
@@ -23,8 +23,9 @@ Colonnes :
 - **Page** et **Chemin** : le nom de la page et son adresse sur le site.
 - **Titre** : le titre effectivement utilisé. Tant que vous n'avez rien saisi, c'est le titre par défaut de la page.
 - **Indexation** : « Indexée » ou « Non indexée » selon la case « Ne pas indexer cette page » de la page. Sur un environnement qui n'est pas la production, toutes les pages affichent « Fermée hors production ».
+- **Contenu** : pour une page légale, la version en vigueur (« Version 2 ») et, s'il y en a une, la version programmée (« Version 3 à venir ») ; « — » pour les autres pages.
 - **Dernière modification** : date et heure de la dernière modification, ou « Jamais » si la page n'a pas été personnalisée.
-- **Modifier** : ouvre le détail de la page.
+- **Modifier** : ouvre le détail de la page (onglet « Référencement » ; les pages légales ont aussi l'onglet « Contenu »).
 
 Sur un écran étroit, chaque page s'affiche sous forme de carte avec les mêmes informations.
 

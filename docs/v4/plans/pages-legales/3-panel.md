@@ -84,20 +84,20 @@ Erreurs métier : `422 VARIABLES { unknown, empty }` ; `422 EMPTY_BODY` ; `422 E
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 1
+Statut : ✅ terminé
 
-- [ ] **Tâche 1** Contrat confronté au code, helpers purs et appels réseau · `feature/pages-legales-panel`
-  - [ ] Relever le code réel (socle, publication) et noter les écarts
-  - [ ] `legal-form.ts` (pur) et `legal-actions.ts` (fetch injecté) avec leurs tests
-- [ ] **Tâche 2** Chargeur serveur
-  - [ ] `legal-data.ts` (intégration, vraie base)
-- [ ] **Tâche 3** Éditeur du brouillon : zone Markdown, aperçu, variables, enregistrement
-- [ ] **Tâche 4** Publication : formulaire, confirmation, erreurs 409/422, annulation d'une version à venir
-- [ ] **Tâche 5** Historique : statuts, lecture d'une version, nombre d'acceptations
-- [ ] **Tâche 6** Assemblage des pages : onglets, liste des cinq documents, colonne « Contenu »
-- [ ] **Tâche 7** Docs de page, section « Panel » de la doc feature, `make generate`
-- [ ] **Tâche 8** e2e et contrôle visuel 360 / 1024 / 1280
-- [ ] **Tâche 9** Vérification du lot
+- [x] **Tâche 1** Contrat confronté au code, helpers purs et appels réseau · `feature/pages-legales-panel`
+  - [x] Relever le code réel (socle, publication) et noter les écarts
+  - [x] `legal-form.ts` (pur) et `legal-actions.ts` (fetch injecté) avec leurs tests
+- [x] **Tâche 2** Chargeur serveur
+  - [x] `legal-data.ts` (intégration, vraie base)
+- [x] **Tâche 3** Éditeur du brouillon : zone Markdown, aperçu, variables, enregistrement
+- [x] **Tâche 4** Publication : formulaire, confirmation, erreurs 409/422, annulation d'une version à venir
+- [x] **Tâche 5** Historique : statuts, lecture d'une version, nombre d'acceptations
+- [x] **Tâche 6** Assemblage des pages : onglets, liste des cinq documents, colonne « Contenu »
+- [x] **Tâche 7** Docs de page, section « Panel » de la doc feature, `make generate`
+- [x] **Tâche 8** e2e et contrôle visuel 360 / 1024 / 1280
+- [x] **Tâche 9** Vérification du lot
 
 > Reprise : (vide)
 
