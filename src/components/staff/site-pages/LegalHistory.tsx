@@ -93,14 +93,21 @@ export function LegalHistory(props: LegalHistoryProps) {
 }
 
 function VersionReader({ documentKey, number, onClose }: { documentKey: string; number: number | null; onClose: () => void }) {
+  return (
+    <Dialog open={number !== null} title={`Version ${number ?? ""}`} onClose={onClose}>
+      <p className="mb-3 text-xs text-slate-400">Variables affichées avec leurs valeurs actuelles.</p>
+      {number !== null && <VersionBody key={number} documentKey={documentKey} number={number} />}
+    </Dialog>
+  );
+}
+
+// Remonté à chaque version (key) : l'état de chargement repart de zéro sans setState dans l'effet.
+function VersionBody({ documentKey, number }: { documentKey: string; number: number }) {
   const [html, setHtml] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (number === null) return;
     let live = true;
-    setHtml(null);
-    setFailed(false);
     fetchVersion(documentKey, number)
       .then((version) => fetchPreview(documentKey, version.body))
       .then((preview) => live && setHtml(preview.html))
@@ -110,12 +117,7 @@ function VersionReader({ documentKey, number, onClose }: { documentKey: string; 
     };
   }, [documentKey, number]);
 
-  return (
-    <Dialog open={number !== null} title={`Version ${number ?? ""}`} onClose={onClose}>
-      <p className="mb-3 text-xs text-slate-400">Variables affichées avec leurs valeurs actuelles.</p>
-      {failed && <Alert tone="err">Impossible de charger cette version. Réessayez.</Alert>}
-      {!failed && html === null && <Spinner />}
-      {html !== null && <DocBody html={html} />}
-    </Dialog>
-  );
+  if (failed) return <Alert tone="err">Impossible de charger cette version. Réessayez.</Alert>;
+  if (html === null) return <Spinner />;
+  return <DocBody html={html} />;
 }

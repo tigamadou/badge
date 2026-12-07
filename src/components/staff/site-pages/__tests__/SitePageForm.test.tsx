@@ -5,7 +5,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { SitePageForm, type SitePageFormProps } from "../SitePageForm";
 import { buildPatch, removeOgImage, resetPage, savePage, uploadOgImage } from "../actions";
-import { indexingLabel, SitePagesTable } from "../SitePagesTable";
+import { contentLabel, indexingLabel, SitePagesTable } from "../SitePagesTable";
 import type { ResolvedSitePage } from "@/lib/site-pages/resolve";
 
 const props: SitePageFormProps = {
@@ -124,5 +124,29 @@ describe("SitePagesTable", () => {
     expect(html).toContain('href="/platform/pages/about"');
     expect(html).toContain("Jamais");
     expect(html).toContain("4 déc. 2026, 11:00");
+  });
+
+  it("colonne « Contenu » : versions des documents légaux, tiret sinon", () => {
+    expect(contentLabel(undefined)).toBe("—");
+    expect(contentLabel({ currentNumber: 2, upcomingNumber: null })).toBe("Version 2");
+    expect(contentLabel({ currentNumber: 2, upcomingNumber: 3 })).toBe("Version 2 · Version 3 à venir");
+    expect(contentLabel({ currentNumber: null, upcomingNumber: null })).toBe("Aucune version");
+    const html = renderToStaticMarkup(
+      <SitePagesTable
+        indexingAllowed
+        pages={[page({}), page({ key: "terms", label: "Conditions générales", path: "/cgu" })]}
+        legal={{ terms: { currentNumber: 2, upcomingNumber: 3 } }}
+      />,
+    );
+    expect(html).toContain("Contenu");
+    expect(html).toContain("Version 2 · Version 3 à venir");
+    expect(html).toContain("Contenu : Version 2");
+  });
+
+  it("dix pages sans doublon (liste de la plateforme)", () => {
+    const keys: ResolvedSitePage["key"][] = ["home", "features", "pricing", "about", "contact", "legal-notice", "privacy", "cookies", "terms", "service-terms"];
+    const html = renderToStaticMarkup(<SitePagesTable indexingAllowed pages={keys.map((k) => page({ key: k, label: k }))} />);
+    expect(html.match(/<tr /g)?.length).toBe(11);
+    expect(html.match(/<li /g)?.length).toBe(10);
   });
 });
