@@ -36,11 +36,11 @@ beforeEach(async () => {
 });
 
 describe("GET /api/platform/pages", () => {
-  it("liste les huit pages sans clé de stockage", async () => {
+  it("liste les dix pages sans clé de stockage", async () => {
     await makeSitePage("about", { ogImageKey: "site-pages/about/secret.png" });
     const res = await listGET(plain("GET"), { params: Promise.resolve({}) });
     const body = await res.json();
-    expect(body.pages).toHaveLength(8);
+    expect(body.pages).toHaveLength(10);
     expect(JSON.stringify(body)).not.toContain("secret.png");
   });
 });

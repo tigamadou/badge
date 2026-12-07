@@ -55,7 +55,7 @@ test.describe("Platform — Pages publiques (SEO)", () => {
     await page.locator("#app-shell-nav").getByRole("link", { name: "Pages" }).click();
     await expect(page).toHaveURL(/\/platform\/pages$/);
     await expect(page.getByRole("heading", { name: "Pages publiques" })).toBeVisible();
-    await expect(page.getByRole("row")).toHaveCount(9);
+    await expect(page.getByRole("row")).toHaveCount(11);
 
     // (b) titre et description
     await page.getByRole("link", { name: "Modifier À propos" }).first().click();
@@ -138,8 +138,8 @@ test.describe("Platform — Pages publiques (SEO)", () => {
       await page.goto("/platform/pages");
       await expect(page.getByRole("heading", { name: "Pages publiques" })).toBeVisible();
       // Tableau dès 1280 px (xl), cartes en dessous : huit pages dans les deux cas.
-      if (width >= 1280) await expect(page.getByRole("row")).toHaveCount(9);
-      await expect(page.getByRole("link", { name: /^Modifier/ })).toHaveCount(8);
+      if (width >= 1280) await expect(page.getByRole("row")).toHaveCount(11);
+      await expect(page.getByRole("link", { name: /^Modifier/ })).toHaveCount(10);
       await expectNoHorizontalScroll(page);
       await expectUsable(page, page.getByRole("link", { name: "Modifier À propos" }).first(), width);
       await testInfo.attach(`liste-${width}`, { body: await page.screenshot(), contentType: "image/png" });

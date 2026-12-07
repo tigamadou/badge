@@ -58,7 +58,14 @@ export const SITE_PAGES = [
     path: "/confidentialite",
     label: "Confidentialité",
     defaultTitle: "Badge — Politique de confidentialité",
-    defaultDescription: "Comment Badge protège et traite les données personnelles, conformément au RGPD.",
+    defaultDescription: "Comment Badge collecte, utilise et protège les données personnelles.",
+  },
+  {
+    key: "cookies",
+    path: "/cookies",
+    label: "Cookies",
+    defaultTitle: "Badge — Politique relative aux cookies",
+    defaultDescription: "Les cookies et traceurs utilisés par la plateforme Badge.",
   },
   {
     key: "terms",
@@ -66,6 +73,13 @@ export const SITE_PAGES = [
     label: "Conditions générales",
     defaultTitle: "Badge — Conditions générales d'utilisation",
     defaultDescription: "Conditions générales d'utilisation de la plateforme Badge.",
+  },
+  {
+    key: "service-terms",
+    path: "/conditions-de-service",
+    label: "Conditions de service",
+    defaultTitle: "Badge — Conditions de service",
+    defaultDescription: "Conditions de service applicables aux organisations clientes de la plateforme Badge.",
   },
 ] as const satisfies readonly SitePageDefinition[];
 

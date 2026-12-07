@@ -145,7 +145,42 @@ _À rédiger par le lot `panel`._
 
 ## Pages publiques
 
-_À rédiger par le lot `pages-publiques`._
+Cinq pages publiques, une par document légal (`LegalDocumentPage`, `src/components/marketing/legal/`) :
+
+| URL | Clé légale |
+|-----|-----------|
+| `/mentions-legales` | `legal-notice` |
+| `/confidentialite` | `privacy` |
+| `/cookies` | `cookies` |
+| `/cgu` | `terms` |
+| `/conditions-de-service` | `service-terms` |
+
+Chaque `page.tsx` est dynamique (`force-dynamic`), garde `generateMetadata` (registre SEO, voir
+`pages-publiques.md`) et rend `LegalDocumentPage`. Aucun texte juridique n'est codé en dur ; les titres h1 sont fixes
+(`TITLES`) pour rester valides sans version en base.
+
+**Chargement** : `loadLegalPage(key, ?version, now?)` lit uniquement via le socle (`versions-read`, `loadLegalValues`,
+`renderLegal`), jamais Prisma directement. Chaîne de rendu : variables résolues, puis Markdown sûr (aucun HTML brut, liens
+filtrés), HTML injecté dans le conteneur `legal-prose`. Résultat : `document`, `unavailable` ou `not-found`.
+
+**Affichage** :
+- version en vigueur (`getCurrentVersion`, annulées exclues par le socle) : « Version n — en vigueur depuis le
+  JJ/MM/AAAA » ;
+- version à venir plus récente que celle affichée : encart « Une nouvelle version entre en vigueur le … » avec lien
+  `?version=n` ;
+- `?version=n` (entier strict positif) : une version inexistante ou mal formée répond 404 ; une version annulée est
+  affichée, marquée « jamais entrée en vigueur » ; une ancienne version porte un bandeau « n'est plus en vigueur » ; une
+  version à venir est affichée avec sa date ;
+- « Historique des versions » : numéro (lien), type, publiée le, en vigueur le, statut ; la version affichée est repérée.
+
+**Variable vide** : remplacée par `[non renseigné]` (jamais d'erreur ni de ligne vide). Une variable **inconnue** bascule
+sur le repli.
+
+**Repli** : base illisible, aucune version en vigueur, variable inconnue ou rendu en erreur → « Document momentanément
+indisponible » avec l'adresse de secours (`LEGAL_FALLBACK_CONTACT_EMAIL`), statut 200, h1 conservé ; l'erreur est
+journalisée (clé, jamais le corps).
+
+**Dates** : `formatLegalDate` du socle (`JJ/MM/AAAA`, fuseau `Africa/Porto-Novo`) ; `now` est injectable.
 
 ## Acceptation
 
