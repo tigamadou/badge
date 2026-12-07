@@ -384,13 +384,18 @@ cinq jobs paralleles bloquants :
   vers `main`, lancement manuel, PR portant le label **`ci:complet`**, ou PR qui touche un fichier transversal
   (`prisma/schema.prisma`, `prisma/seed/**`, `package.json`, `yarn.lock`, configs Vitest/Playwright/TypeScript/Next,
   `src/test-setup.ts`, `src/test/**`, `e2e/helpers/**`, `e2e/fixtures/**`, `.github/workflows/**`, `Dockerfile*`,
-  `docker-compose*.yml`, `docker/**`, ou une page hors de la table du script). Poser ou retirer le label relance la CI.
+  `docker-compose*.yml`, `docker/**`, ou une page hors de la table du script). Poser ou retirer le label relance la CI. Les autres labels
+  (`etat:*`, `revue:ok`...) ne relancent rien : `ci-ok` reprend le dernier resultat du meme commit.
 - **Cible** (les autres PR, vers `development` ou `feature/<slug>`) : `yarn vitest related --run <fichiers modifies>`,
   avec couverture a 100 % mesuree sur les seuls fichiers modifies de `src/lib/**` et `src/app/api/**` ; e2e limite aux
   dossiers de la zone touchee (`e2e/event/`, `e2e/org/`, `e2e/platform/`, `e2e/public/`, plus `e2e/transverse/` des
   qu'une page change), a la spec `page-docs` pour une doc de page, aux specs modifiees pour un changement d'e2e, et
   complet si `src/components/**`, le layout, le middleware ou `globals.css` changent. Une PR de documentation seule
   ne lance rien (lint, Vitest et e2e sautes).
+- **Reprise** : une PR dont le code a deja passe un run complet vert ne relance aucun job (cas type : la PR
+  `development` -> `main` d'une release, dont le commit de tete a deja ete teste au push sur `development`). Il faut
+  que l'arbre de fusion de la PR soit identique a celui de son commit de tete, et que ce commit ait un run vert lance
+  par un push ou a la main. Le label **`ci:complet`** force un vrai passage.
 - Un job saute par la selection compte comme reussi ; le job agregateur **`ci-ok`** echoue si `selection` ou un
   autre job echoue ou est annule.
 

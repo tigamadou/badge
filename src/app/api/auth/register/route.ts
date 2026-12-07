@@ -15,18 +15,31 @@ import {
 import { sendAccountVerifyEmail } from "@/lib/mail";
 import { safeInternalPath } from "@/lib/safe-path";
 import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
+import { LegalAcceptanceError, acceptanceMetaFromRequest, recordAcceptance } from "@/lib/legal/acceptance";
+import { getRequiredVersion } from "@/lib/legal/versions-read";
 
 const bodySchema = z.object({
   email: z.string().email().max(254),
   password: z.string().min(6).max(200),
   name: z.string().trim().min(1).max(120),
   recaptchaToken: z.string().optional(),
+  acceptTerms: z.boolean().optional(),
   // v4 (plan 09) : destination a reprendre apres verification de l'email. Validee
   // par safeInternalPath ; une valeur externe est ignoree silencieusement.
   // `nullish` et non `optional` : le formulaire poste explicitement `next: null`
   // quand la page n'a pas de destination.
   next: z.string().max(512).nullish(),
 });
+
+function legalSettingsIncomplete() {
+  return NextResponse.json(
+    {
+      code: "LEGAL_SETTINGS_INCOMPLETE",
+      error: "Inscription momentanément indisponible : les informations légales de la plateforme ne sont pas renseignées.",
+    },
+    { status: 503 },
+  );
+}
 
 export async function POST(req: NextRequest) {
   const ip = extractClientIp(req.headers);
@@ -67,6 +80,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Avant le controle d'unicite : un 422 ne revele rien sur l'existence d'un compte.
+  if (parsed.data.acceptTerms !== true) {
+    return NextResponse.json(
+      {
+        code: "ACCEPTANCE_REQUIRED",
+        error: "Vous devez accepter les CGU pour créer un compte.",
+        missing: [{ documentKey: "terms", orgId: null }],
+      },
+      { status: 422 },
+    );
+  }
+
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return NextResponse.json(
@@ -92,16 +117,35 @@ export async function POST(req: NextRequest) {
   const tokenHash = hashToken(plainToken);
   const expiry = computeExpiry(EMAIL_VERIFY_TTL_MS);
 
-  const user = await prisma.user.create({
-    data: {
-      email,
-      password: hashed,
-      name,
-      emailVerifyToken: tokenHash,
-      emailVerifyTokenExpiry: expiry,
-    },
-    select: { id: true },
-  });
+  // Sans version publiee, la case reste obligatoire mais aucune preuve n'est possible.
+  const required = await getRequiredVersion("terms", new Date());
+  const meta = acceptanceMetaFromRequest(req);
+
+  // Compte et preuve d'acceptation (audit compris) dans la meme transaction.
+  let user: { id: string };
+  try {
+    user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email,
+          password: hashed,
+          name,
+          emailVerifyToken: tokenHash,
+          emailVerifyTokenExpiry: expiry,
+        },
+        select: { id: true },
+      });
+      if (required) {
+        await recordAcceptance(tx, { userId: created.id, versionId: required.id, meta });
+      }
+      return created;
+    });
+  } catch (error) {
+    if (error instanceof LegalAcceptanceError && error.code === "TEXT_UNRESOLVED") {
+      return legalSettingsIncomplete();
+    }
+    throw error;
+  }
 
   await sendAccountVerifyEmail(user.id, plainToken, safeInternalPath(parsed.data.next));
 

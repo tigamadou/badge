@@ -211,6 +211,34 @@ bloquant, y compris en navigation douce. Voir [features/abonnements.md](features
 > `make db-push` ; une migration Prisma versionnee est requise avant tout
 > deploiement prod (v1 est en production et partage le schema Prisma).
 
+## Garde d'acceptation des conditions
+
+Un utilisateur qui n'a pas accepte la version exigee des CGU (ou, proprietaire d'une organisation, des conditions de
+service de celle-ci) est renvoye vers `/conditions/accepter` a l'entree de `/account`, `/org/[orgId]` et
+`/event/[eventId]`, puis revient ou il etait.
+
+- **Pas de middleware** : la garde est un appel de Server Component, `requireLegalAcceptance`
+  (`src/components/legal/`), place dans les trois layouts apres le controle de session et d'acces. Le middleware ne
+  porte pas `x-pathname` pour `/account` et un calcul en base y serait couteux ; la garde retombe sur la racine de
+  l'espace sans cet en-tete. Le statut (`getAcceptanceStatus`, `src/lib/legal/acceptance.ts`) est calcule une fois par
+  requete et partage avec les bandeaux (`LegalBanners`).
+- **Jamais bloques** : `/e/[slug]`, le scan, la verification d'un badge et toutes les routes `/api/**` (hors
+  `POST /api/legal/accept`). Le staff plateforme est exempte (statut vide). Seule une version `effectiveAt <= now` est
+  bloquante ; une version a venir ne produit qu'un bandeau masquable pour la session. La version `INITIAL` n'est exigee
+  qu'a l'inscription (option `includeInitial`).
+- **Critere de proprietaire** : recopie de `assertNotLastOwner` (role systeme `OWNER`, ou `roleId` nul et
+  `role = OWNER`), organisations archivees ignorees. Un seul proprietaire accepte au nom de l'organisation ; les autres
+  membres voient un bandeau.
+- **Ecran** : `/conditions/accepter` n'est pas un prefixe protege, la page verifie elle-meme la session. Le retour est
+  toujours un chemin relatif valide par `safeInternalPath`, jamais `/conditions`, `/api` ni `/login` (repli `/select`).
+- **Route** : `POST /api/legal/accept` revalide tout cote serveur (statut recalcule, versions, organisations, hash du
+  texte) et ecrit en une transaction via `recordAcceptance`, seule voie d'ecriture de `LegalAcceptance`.
+- **Permissions** : l'acceptation est l'acte de l'utilisateur sur son compte, sans permission du catalogue. Les
+  permissions de la spec (`settings.legal.update`, `legal.publish`, `legal.acceptances.read`) sont decrites dans la
+  feature.
+
+Detail : [`features/pages-legales-et-acceptation.md`](features/pages-legales-et-acceptation.md).
+
 ## HTTPS local
 
 Caddy sert `*.badge.local` en HTTPS via sa CA interne (`tls internal`, 443 expose,

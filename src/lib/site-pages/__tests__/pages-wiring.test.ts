@@ -18,11 +18,13 @@ const MODULES: Record<string, () => Promise<Record<string, unknown>>> = {
   "/contact": () => import("@/app/(marketing)/contact/page"),
   "/mentions-legales": () => import("@/app/(marketing)/mentions-legales/page"),
   "/confidentialite": () => import("@/app/(marketing)/confidentialite/page"),
+  "/cookies": () => import("@/app/(marketing)/cookies/page"),
   "/cgu": () => import("@/app/(marketing)/cgu/page"),
+  "/conditions-de-service": () => import("@/app/(marketing)/conditions-de-service/page"),
 };
 
 describe("câblage des pages publiques", () => {
-  it("couvre les huit pages du registre", () => {
+  it("couvre les dix pages du registre", () => {
     expect(Object.keys(MODULES).sort()).toEqual(SITE_PAGES.map((p) => p.path).sort());
   });
 

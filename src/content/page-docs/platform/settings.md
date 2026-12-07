@@ -7,6 +7,7 @@ sources:
   - src/app/platform/page-guard.ts
   - src/app/platform/settings/page.tsx
   - src/components/admin/BadgeTemplatePicker.tsx
+  - src/components/staff/LegalSettingsForm.tsx
   - src/components/staff/MaintenanceSettingsForm.tsx
   - src/components/staff/OnsitePrintSettingsForm.tsx
   - src/components/staff/PlatformSettingsForm.tsx
@@ -25,8 +26,8 @@ sources:
   - src/components/ui/TabLinks.tsx
   - src/components/ui/TableFrame.tsx
   - src/components/ui/TemplatePreview.tsx
-sourceHash: sha256:8c3897e7daa35b9118c9cbfcf395beba064af3c500b719a8687beb0edcfd9d13
-updatedAt: 2026-12-05
+sourceHash: sha256:d2242db07573134216947ef0e3b1ba112c370af51424983083cb6acbac872773
+updatedAt: 2026-12-06
 ---
 
 ## À quoi sert cet écran
@@ -64,6 +65,25 @@ Le bloc **Droits selon l'abonnement** précise ce qu'une organisation peut faire
 - **Accéder à l'espace organisation** : membres, réglages, modèles… L'onglet Abonnement et la liste des évènements restent accessibles.
 
 **Enregistrer** (« Droits enregistrés. ») n'est proposé qu'avec le droit de modifier ces droits ; sans lui, les cases sont inactives et l'écran indique « Modification réservée aux administrateurs du staff. »
+## Onglet Informations légales
+
+Le bloc **Informations légales et de contact** regroupe les informations qui alimentent les pages légales publiques (mentions légales, confidentialité, cookies, conditions générales, conditions de service), le pied de page du site public, la page **Contact** et le pied des e-mails envoyés par la plateforme. Aucune valeur n'est préremplie : tant qu'un champ est vide, la ligne correspondante est simplement absente du pied de page et de la page Contact.
+
+Les champs sont répartis en quatre blocs :
+- **Éditeur** : **Dénomination sociale**, **Forme juridique**, **Capital social**, **Numéro RCCM**, **Numéro IFU**, **Adresse du siège** et **Directeur de la publication**.
+- **Hébergeur** : **Nom de l'hébergeur**, **Adresse de l'hébergeur** et **Pays de l'hébergeur**.
+- **Données personnelles** : **Contact données personnelles** (une adresse e-mail) et **Référence APDP**.
+- **Contact** : **E-mail de contact**, **E-mail du support**, **Téléphone**, **Adresse postale** et **Horaires**.
+
+Chaque champ affiche un compteur de caractères (255 au plus, 500 pour les adresses et la référence APDP, 50 pour le téléphone). Les champs d'adresse e-mail doivent être vides ou contenir une adresse valide, sinon « Adresse e-mail invalide. » s'affiche et l'enregistrement est bloqué. Les espaces en début et en fin de saisie sont retirés.
+
+**Enregistrer** n'envoie que les champs que vous avez modifiés et affiche « Informations enregistrées. ». Il reste inactif tant que rien n'a changé. Avec le droit de modifier les informations légales, les champs sont modifiables ; sans lui, l'onglet reste visible mais l'écran indique « Lecture seule : vous n'avez pas le droit de modifier ces informations. » et les champs sont inactifs.
+
+Si des champs vides sont cités par une page légale en vigueur ou à venir, un avertissement les liste avec les pages concernées, et chaque champ concerné porte la mention « Vide, mais cité par : … ». La page publique affiche « [non renseigné] » à la place de la valeur tant que le champ n'est pas rempli.
+
+Un champ cité par une page légale en vigueur ou à venir ne peut pas être vidé : l'enregistrement est refusé avec le message « Ce champ est utilisé par : … (en vigueur ou à venir). Il ne peut pas être vidé. », les champs concernés sont signalés et rien n'est enregistré, même si d'autres champs avaient été modifiés. Pour le vider, publiez d'abord une nouvelle version de la page qui ne le cite plus, puis attendez qu'elle soit en vigueur ; vous pouvez aussi simplement remplacer la valeur par une autre.
+
+Dans les e-mails de la plateforme, le contact de l'évènement ou de l'organisation reste prioritaire ; l'**E-mail de contact** et le **Téléphone** ne servent que lorsque ni l'un ni l'autre n'en a.
 :::
 
 :::permission settings.smtp.test

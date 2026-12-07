@@ -6,13 +6,14 @@
 ## Objectif
 
 Le super-admin règle depuis `/platform/pages` le titre, la description, l'image de partage et l'indexation de chacune
-des huit pages publiques. Ces réglages alimentent les balises de chaque page, `sitemap.xml` et `robots.txt`.
+des dix pages publiques. Ces réglages alimentent les balises de chaque page, `sitemap.xml` et `robots.txt`.
 
 ## Registre
 
-`src/lib/site-pages/registry.ts` porte les huit pages et leurs valeurs par défaut (titres et descriptions d'origine) :
+`src/lib/site-pages/registry.ts` porte les dix pages et leurs valeurs par défaut (titres et descriptions d'origine) :
 `home` (`/`), `features` (`/fonctionnalites`), `pricing` (`/tarifs`), `about` (`/a-propos`), `contact` (`/contact`),
-`legal-notice` (`/mentions-legales`), `privacy` (`/confidentialite`), `terms` (`/cgu`). Une clé hors registre répond 404
+`legal-notice` (`/mentions-legales`), `privacy` (`/confidentialite`), `cookies` (`/cookies`), `terms` (`/cgu`),
+`service-terms` (`/conditions-de-service`). Une clé hors registre répond 404
 partout.
 
 ## Modèle
@@ -33,7 +34,7 @@ moteurs, quels que soient les réglages : `robots.txt` renvoie `Disallow: /`, le
 
 ## Métadonnées
 
-`buildSitePageMetadata(key)` alimente `generateMetadata` des huit pages : titre absolu, description, URL canonique,
+`buildSitePageMetadata(key)` alimente `generateMetadata` des dix pages : titre absolu, description, URL canonique,
 Open Graph (`fr_FR`, image si présente), Twitter (`summary_large_image` avec image, sinon `summary`) et `robots`.
 `metadataBase` vient de `NEXTAUTH_URL` (`siteBaseUrl()`), seule variable d'URL publique du projet ; sans valeur valide :
 `http://localhost:3785`.
@@ -73,5 +74,6 @@ pour `update` seulement, jamais la clé de stockage.
 
 ## Hors périmètre
 
-Pas de CMS (le contenu des pages reste dans le code) ; pas de métadonnées éditables pour `/e/[slug]`, `/login` ni
-`/register`.
+Pas de CMS pour les cinq pages non légales (leur contenu reste dans le code). Le contenu des **cinq pages légales**
+(`/mentions-legales`, `/confidentialite`, `/cookies`, `/cgu`, `/conditions-de-service`) est édité et versionné : voir
+`pages-legales-et-acceptation.md`. Pas de métadonnées éditables pour `/e/[slug]`, `/login` ni `/register`.

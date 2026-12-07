@@ -9,6 +9,8 @@ import { getOnsitePrintSettings } from "@/lib/settings";
 import { pxToMm } from "@/lib/print-sheets/units";
 import { parseRights } from "@/lib/subscription-rights";
 import { resolveSettingsTab, visibleSettingsTabs } from "@/lib/platform-settings-tabs";
+import { LEGAL_SETTINGS_GROUPS, findEmptyFieldsInUse, loadLegalSettings } from "@/lib/legal/settings";
+import { LegalSettingsForm } from "@/components/staff/LegalSettingsForm";
 import { PlatformSettingsForm } from "@/components/staff/PlatformSettingsForm";
 import { TestSmtpForm } from "@/components/staff/TestSmtpForm";
 import { RejectionReasonsManager } from "@/components/staff/RejectionReasonsManager";
@@ -105,6 +107,28 @@ export default async function StaffSettingsPage({
           />
           <CardBody>
             <SubscriptionRightsForm initial={parseRights(s.subscriptionRights)} canManage={permissions.has("settings.subscription_rights.update")} />
+          </CardBody>
+        </Card>
+      )}
+
+      {tab === "legal" && (
+        <Card>
+          <CardHead
+            title="Informations légales et de contact"
+            subtitle="Éditeur, hébergeur, données personnelles et contact : elles alimentent les pages légales, le pied de page, la page Contact et le pied des e-mails de la plateforme."
+          />
+          <CardBody>
+            {await (async () => {
+              const values = await loadLegalSettings();
+              return (
+                <LegalSettingsForm
+                  groups={LEGAL_SETTINGS_GROUPS}
+                  initial={values}
+                  canEdit={permissions.has("settings.legal.update")}
+                  emptyInUse={await findEmptyFieldsInUse(values)}
+                />
+              );
+            })()}
           </CardBody>
         </Card>
       )}

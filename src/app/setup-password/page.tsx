@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import SetupPasswordForm from "@/components/auth/SetupPasswordForm";
+import { getPendingAcceptances } from "@/lib/legal/acceptance";
 import { AuthCard } from "@/components/auth/AuthCard";
 
 type PageProps = {
@@ -42,9 +43,13 @@ export default async function SetupPasswordPage({ searchParams }: PageProps) {
     return <InvalidLink />;
   }
 
+  const pending = (await getPendingAcceptances(user.id, new Date(), { includeInitial: true })).map(
+    ({ documentKey, orgId, orgName }) => ({ documentKey, orgId, orgName }),
+  );
+
   return (
     <AuthCard title="Configurer votre mot de passe">
-      <SetupPasswordForm token={token} />
+      <SetupPasswordForm token={token} pending={pending} />
     </AuthCard>
   );
 }

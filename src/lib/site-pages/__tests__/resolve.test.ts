@@ -82,19 +82,19 @@ describe("resolveSitePage", () => {
 });
 
 describe("listSitePages", () => {
-  it("renvoie les huit pages dans l'ordre du registre, mêlant surcharges et défauts", async () => {
+  it("renvoie les dix pages dans l'ordre du registre, mêlant surcharges et défauts", async () => {
     await makeSitePage("pricing", { title: "Nos prix" });
     const pages = await listSitePages();
-    expect(pages.map((p) => p.key)).toEqual(["home", "features", "pricing", "about", "contact", "legal-notice", "privacy", "terms"]);
+    expect(pages.map((p) => p.key)).toEqual(["home", "features", "pricing", "about", "contact", "legal-notice", "privacy", "cookies", "terms", "service-terms"]);
     expect(pages.find((p) => p.key === "pricing")!.title).toBe("Nos prix");
     expect(pages.find((p) => p.key === "about")!.titleIsDefault).toBe(true);
   });
 
-  it("lecture en panne : huit pages par défaut", async () => {
+  it("lecture en panne : dix pages par défaut", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(prisma.sitePage, "findMany").mockRejectedValue(new Error("down"));
     const pages = await listSitePages();
-    expect(pages).toHaveLength(8);
+    expect(pages).toHaveLength(10);
     expect(pages.every((p) => p.titleIsDefault)).toBe(true);
   });
 });

@@ -14,6 +14,9 @@ import type {
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { Permission } from "@/lib/permissions";
+import { LEGAL_VARIABLES, type LegalSettingsField } from "@/lib/legal/variables";
+import type { LegalDocumentKey } from "@/lib/legal/registry";
+import { legalTextHash } from "@/lib/legal/render";
 import { legacyKeyOf, systemRoleId } from "@/lib/permissions/db";
 import type { SystemRoleKey } from "@/lib/permissions/system-roles";
 
@@ -275,4 +278,71 @@ export function makePrintGeneration(input: {
       ...input.data,
     },
   });
+}
+
+export function makeLegalDraft(
+  documentKey: LegalDocumentKey,
+  data: Partial<Prisma.LegalDocumentDraftUncheckedCreateInput> = {},
+) {
+  return prisma.legalDocumentDraft.create({ data: { documentKey, body: faker.lorem.paragraphs(2), ...data } });
+}
+
+// Défauts : numéro suivant de la clé, type MAJOR, publiée et en vigueur depuis une minute.
+export async function makeLegalVersion(
+  documentKey: LegalDocumentKey,
+  data: Partial<Prisma.LegalDocumentVersionUncheckedCreateInput> = {},
+) {
+  const last = await prisma.legalDocumentVersion.aggregate({ where: { documentKey }, _max: { number: true } });
+  const past = new Date(Date.now() - 60_000);
+  return prisma.legalDocumentVersion.create({
+    data: {
+      documentKey,
+      number: (last._max.number ?? 0) + 1,
+      body: faker.lorem.paragraphs(2),
+      change: "MAJOR",
+      publishedAt: past,
+      effectiveAt: past,
+      ...data,
+    },
+  });
+}
+
+export function makeLegalRenderedText(content: string = faker.lorem.paragraphs(2)) {
+  const sha256 = legalTextHash(content);
+  return prisma.legalRenderedText.upsert({ where: { sha256 }, create: { sha256, content }, update: {} });
+}
+
+export async function makeLegalAcceptance(input: {
+  userId: string;
+  versionId: string;
+  orgId?: string | null;
+  renderedText?: string;
+}) {
+  const version = await prisma.legalDocumentVersion.findUniqueOrThrow({ where: { id: input.versionId } });
+  const text = await makeLegalRenderedText(input.renderedText ?? version.body);
+  return prisma.legalAcceptance.create({
+    data: {
+      userId: input.userId,
+      versionId: input.versionId,
+      orgId: input.orgId ?? null,
+      scopeKey: input.orgId ?? "",
+      renderedTextHash: text.sha256,
+    },
+  });
+}
+
+// Valeurs plausibles et valides (e-mails valides, longueurs sous la colonne) pour les 17 champs légaux.
+export function fillLegalSettings(overrides: Partial<Record<LegalSettingsField, string>> = {}) {
+  const generated = {} as Record<LegalSettingsField, string>;
+  for (const variable of LEGAL_VARIABLES) {
+    const value =
+      variable.kind === "email"
+        ? faker.internet.email()
+        : variable.field === "contactTelephone"
+          ? faker.string.numeric(10)
+          : faker.lorem.words(3);
+    generated[variable.field] = value.slice(0, variable.maxLength);
+  }
+  const data = { ...generated, ...overrides };
+  return prisma.platformSettings.upsert({ where: { id: "singleton" }, create: { id: "singleton", ...data }, update: data });
 }

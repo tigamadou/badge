@@ -52,5 +52,10 @@ beforeEach(async () => {
   await prisma.backup.deleteMany();
   await prisma.backupSettings.deleteMany();
   await prisma.sitePage.deleteMany();
+  // FK Restrict : acceptations, puis versions et textes rendus.
+  await prisma.legalAcceptance.deleteMany();
+  await prisma.legalDocumentVersion.deleteMany();
+  await prisma.legalDocumentDraft.deleteMany();
+  await prisma.legalRenderedText.deleteMany();
   await prisma.user.deleteMany();
 });

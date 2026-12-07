@@ -191,7 +191,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Poste d'impression",
     "audience": "staff",
     "access": "print.onsite.operate",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-06"
   },
   {
     "id": "event/print/return",
@@ -245,7 +245,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Scanner",
     "audience": "staff",
     "access": "scan.check-in",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-06"
   },
   {
     "id": "event/settings",
@@ -577,7 +577,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Pages publiques",
     "audience": "staff",
     "access": "site_pages.read",
-    "updatedAt": "2026-12-04"
+    "updatedAt": "2026-12-07"
   },
   {
     "id": "platform/pages/detail",
@@ -586,7 +586,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Détail d'une page publique",
     "audience": "staff",
     "access": "site_pages.read",
-    "updatedAt": "2026-12-05"
+    "updatedAt": "2026-12-07"
   },
   {
     "id": "platform/payments",
@@ -685,7 +685,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Poste d'impression sur place",
     "audience": "staff",
     "access": "platform.access",
-    "updatedAt": "2026-11-13"
+    "updatedAt": "2026-12-06"
   },
   {
     "id": "platform/print/sheets",
@@ -775,7 +775,7 @@ export const PAGE_DOC_INDEX: PageDocIndexEntry[] = [
     "title": "Paramètres de la plateforme",
     "audience": "staff",
     "access": "platform.access",
-    "updatedAt": "2026-12-05"
+    "updatedAt": "2026-12-06"
   },
   {
     "id": "platform/settings/badge",

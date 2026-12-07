@@ -7,6 +7,7 @@ export const PLATFORM_SETTINGS_TABS = [
   { value: "email", label: "E-mails", permission: "settings.read" },
   { value: "security", label: "Sécurité", permission: "settings.read" },
   { value: "subscriptions", label: "Abonnements", permission: "settings.read" },
+  { value: "legal", label: "Informations légales", permission: "settings.read" },
   { value: "reasons", label: "Motifs de rejet", permission: "rejection_reasons.read" },
   { value: "badge", label: "Badge", permission: "settings.badge_template.update" },
   { value: "onsite-print", label: "Impression sur place", permission: "settings.onsite_print.update" },

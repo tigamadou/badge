@@ -14,7 +14,7 @@ niveau hiérarchique ; le code fait foi.
 
 ### Rôles en base, catalogue en code
 
-- **Catalogue** (`src/lib/permissions/catalog.ts`) : 103 permissions atomiques
+- **Catalogue** (`src/lib/permissions/catalog.ts`) : 106 permissions atomiques
   (61 plateforme, 18 organisation, 20 évènement, 4 participant). Chaque entrée porte
   `{ key, scope, domain, label, description, reserved? }`. Le type `Permission` est dérivé du
   catalogue. Quatre clés sont `reserved` (gestion des droits : `platform.roles.manage`,
@@ -25,6 +25,9 @@ niveau hiérarchique ; le code fait foi.
   `backups.manage`, `site_pages.read`, `site_pages.update`, `settings.maintenance.update`. Aucun
   rôle système ne les porte : `SUPER_ADMIN` seul (calculé), les autres s'obtiennent par un rôle
   personnalisé. Voir la spec 46.
+- **Permissions de la spec 47** (pages légales) : `settings.legal.update` (domaine `settings`),
+  `legal.publish` et `legal.acceptances.read` (domaine `site_pages`). Aucun rôle système ne les
+  porte : `SUPER_ADMIN` seul (calculé).
 - **Rôles** (tables `Role`, `RolePermission`, `UserPermissionOverride`) : un rôle est un
   ensemble de permissions. `User.platformRoleId`, `OrgMembership.roleId` et
   `EventMembership.roleId` le référencent (nullables pendant la transition).

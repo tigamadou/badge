@@ -28,6 +28,8 @@ describe("sitemap", () => {
       "https://badge.example.com/contact",
       "https://badge.example.com/mentions-legales",
       "https://badge.example.com/confidentialite",
+      "https://badge.example.com/cookies",
+      "https://badge.example.com/conditions-de-service",
     ]);
     expect(entries.find((e) => e.url.endsWith("/tarifs"))!.lastModified).toEqual(row.updatedAt);
     expect(entries[0]).not.toHaveProperty("lastModified");
