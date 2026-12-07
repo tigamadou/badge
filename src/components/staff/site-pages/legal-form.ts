@@ -120,3 +120,47 @@ export function createDebouncer(ms: number) {
 }
 
 export const isDraftDirty = (text: string, saved: string) => text !== saved;
+
+export const MSG_SAVE_FIRST = "Enregistrez le brouillon avant de publier.";
+export const MSG_UPCOMING_EXISTS = "Une version à venir existe : annulez-la avant d'en publier une nouvelle.";
+export const MSG_DATE_REQUIRED = "Choisissez une date d'entrée en vigueur à partir de demain.";
+
+/** Pourquoi « Publier » est désactivé (null = possible) ; le serveur reste l'autorité. */
+export function publishBlocker(input: {
+  dirty: boolean;
+  hasUpcoming: boolean;
+  change: "MAJOR" | "MINOR";
+  requiresAcceptance: boolean;
+  day: string;
+  now: Date;
+}): string | null {
+  if (input.dirty) return MSG_SAVE_FIRST;
+  if (input.hasUpcoming) return MSG_UPCOMING_EXISTS;
+  if (input.change === "MAJOR" && input.requiresAcceptance && !isDayAllowed(input.day, input.now)) return MSG_DATE_REQUIRED;
+  return null;
+}
+
+/** Résumé de la confirmation : type, date d'entrée en vigueur, envoi d'e-mails. */
+export function describePublication(input: {
+  change: "MAJOR" | "MINOR";
+  day: string;
+  notifyByEmail: boolean;
+  requiresAcceptance: boolean;
+}): { type: string; effective: string; emails: string } {
+  if (input.change === "MINOR") {
+    return { type: CHANGE_LABEL.MINOR, effective: "immédiate", emails: "aucun e-mail" };
+  }
+  if (input.requiresAcceptance) {
+    const iso = effectiveAtFromDay(input.day);
+    return {
+      type: CHANGE_LABEL.MAJOR,
+      effective: iso ? `le ${formatLegalDate(new Date(iso))}` : "à la date choisie",
+      emails: "e-mail envoyé aux personnes concernées, acceptation redemandée à la connexion",
+    };
+  }
+  return {
+    type: CHANGE_LABEL.MAJOR,
+    effective: "immédiate",
+    emails: input.notifyByEmail ? "e-mail envoyé aux personnes concernées" : "aucun e-mail",
+  };
+}

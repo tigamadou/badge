@@ -84,7 +84,7 @@ Erreurs métier : `422 VARIABLES { unknown, empty }` ; `422 EMPTY_BODY` ; `422 E
 
 ## Avancement
 
-Statut : ⬜ à faire · Prochaine tâche : 4
+Statut : ⬜ à faire · Prochaine tâche : 5
 
 - [x] **Tâche 1** Contrat confronté au code, helpers purs et appels réseau · `feature/pages-legales-panel`
   - [x] Relever le code réel (socle, publication) et noter les écarts
@@ -92,7 +92,7 @@ Statut : ⬜ à faire · Prochaine tâche : 4
 - [x] **Tâche 2** Chargeur serveur
   - [x] `legal-data.ts` (intégration, vraie base)
 - [x] **Tâche 3** Éditeur du brouillon : zone Markdown, aperçu, variables, enregistrement
-- [ ] **Tâche 4** Publication : formulaire, confirmation, erreurs 409/422, annulation d'une version à venir
+- [x] **Tâche 4** Publication : formulaire, confirmation, erreurs 409/422, annulation d'une version à venir
 - [ ] **Tâche 5** Historique : statuts, lecture d'une version, nombre d'acceptations
 - [ ] **Tâche 6** Assemblage des pages : onglets, liste des cinq documents, colonne « Contenu »
 - [ ] **Tâche 7** Docs de page, section « Panel » de la doc feature, `make generate`

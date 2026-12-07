@@ -32,6 +32,7 @@ const props: LegalContentTabProps = {
   canEdit: true,
   canPublish: false,
   canReadAcceptances: false,
+  now: "2026-12-07T10:00:00.000Z",
 };
 
 describe("LegalContentTab (éditeur)", () => {

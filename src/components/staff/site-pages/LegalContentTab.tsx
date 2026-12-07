@@ -6,8 +6,9 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { formatLegalDate } from "@/lib/legal/dates";
 import type { LegalVariableKey } from "@/lib/legal/variables";
 import { saveDraft } from "./legal-actions";
-import { insertAtCursor, isDraftDirty, type LegalVersionRow, type VariableGroupView } from "./legal-form";
+import { canCancel, insertAtCursor, isDraftDirty, type LegalVersionRow, type VariableGroupView } from "./legal-form";
 import { LegalEditor } from "./LegalEditor";
+import { LegalCancelButton, LegalPublishForm } from "./LegalPublishForm";
 import { LegalPreview } from "./LegalPreview";
 import { LegalVariables } from "./LegalVariables";
 
@@ -26,6 +27,8 @@ export type LegalContentTabProps = {
   canEdit: boolean;
   canPublish: boolean;
   canReadAcceptances: boolean;
+  /** Instant du rendu serveur (ISO). */
+  now: string;
 };
 
 export function LegalContentTab(props: LegalContentTabProps) {
@@ -71,9 +74,12 @@ export function LegalContentTab(props: LegalContentTabProps) {
           Version en vigueur : <strong className="text-navy">{content.currentNumber ? `version ${content.currentNumber}` : "aucune"}</strong>
         </p>
         {upcoming && (
-          <p data-testid="legal-upcoming">
-            Version à venir : <strong className="text-navy">version {upcoming.number}</strong> (le {formatLegalDate(new Date(upcoming.effectiveAt))})
-          </p>
+          <div data-testid="legal-upcoming" className="flex flex-wrap items-center gap-3">
+            <p>
+              Version à venir : <strong className="text-navy">version {upcoming.number}</strong> (le {formatLegalDate(new Date(upcoming.effectiveAt))})
+            </p>
+            {canCancel(upcoming, props.canPublish) && <LegalCancelButton documentKey={documentKey} number={upcoming.number} />}
+          </div>
         )}
       </div>
 
@@ -90,6 +96,17 @@ export function LegalContentTab(props: LegalContentTabProps) {
         />
         <LegalPreview documentKey={documentKey} text={text} />
       </div>
+
+      {props.canPublish && (
+        <LegalPublishForm
+          documentKey={documentKey}
+          label={props.label}
+          requiresAcceptance={props.requiresAcceptance}
+          dirty={dirty}
+          hasUpcoming={upcoming !== undefined}
+          now={props.now}
+        />
+      )}
 
       <LegalVariables groups={props.variables} canEdit={props.canEdit} onInsert={insertVariable} />
     </div>

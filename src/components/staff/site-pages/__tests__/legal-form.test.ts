@@ -12,6 +12,11 @@ import {
   isDraftDirty,
   isDayAllowed,
   minDay,
+  describePublication,
+  MSG_DATE_REQUIRED,
+  MSG_SAVE_FIRST,
+  MSG_UPCOMING_EXISTS,
+  publishBlocker,
   STATUS_LABEL,
 } from "../legal-form";
 
@@ -144,5 +149,32 @@ describe("createLatest, createDebouncer, isDraftDirty", () => {
   it("état modifié", () => {
     expect(isDraftDirty("a", "a")).toBe(false);
     expect(isDraftDirty("a", "b")).toBe(true);
+  });
+});
+
+describe("publishBlocker et describePublication", () => {
+  const now = new Date("2026-12-07T10:00:00Z");
+  const base = { dirty: false, hasUpcoming: false, change: "MINOR" as const, requiresAcceptance: true, day: "", now };
+  it("brouillon modifié, puis version à venir, puis date", () => {
+    expect(publishBlocker({ ...base, dirty: true, hasUpcoming: true })).toBe(MSG_SAVE_FIRST);
+    expect(publishBlocker({ ...base, hasUpcoming: true })).toBe(MSG_UPCOMING_EXISTS);
+    expect(publishBlocker({ ...base, change: "MAJOR" })).toBe(MSG_DATE_REQUIRED);
+    expect(publishBlocker({ ...base, change: "MAJOR", day: "2026-12-07" })).toBe(MSG_DATE_REQUIRED);
+  });
+  it("possible : mineure sans date, majeure datée, majeure informative sans date", () => {
+    expect(publishBlocker(base)).toBeNull();
+    expect(publishBlocker({ ...base, change: "MAJOR", day: "2026-12-08" })).toBeNull();
+    expect(publishBlocker({ ...base, change: "MAJOR", requiresAcceptance: false })).toBeNull();
+  });
+  it("résumé de confirmation", () => {
+    expect(describePublication({ change: "MINOR", day: "", notifyByEmail: false, requiresAcceptance: true })).toEqual({
+      type: "Correction mineure", effective: "immédiate", emails: "aucun e-mail",
+    });
+    const major = describePublication({ change: "MAJOR", day: "2027-01-06", notifyByEmail: false, requiresAcceptance: true });
+    expect(major.effective).toBe("le 06/01/2027");
+    expect(major.emails).toContain("acceptation redemandée");
+    expect(describePublication({ change: "MAJOR", day: "", notifyByEmail: false, requiresAcceptance: true }).effective).toBe("à la date choisie");
+    expect(describePublication({ change: "MAJOR", day: "", notifyByEmail: true, requiresAcceptance: false }).emails).toBe("e-mail envoyé aux personnes concernées");
+    expect(describePublication({ change: "MAJOR", day: "", notifyByEmail: false, requiresAcceptance: false }).emails).toBe("aucun e-mail");
   });
 });
