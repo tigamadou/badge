@@ -6,6 +6,7 @@ name: CI
 # agreges par le job `ci-ok`, seul check requis en protection de branche (devteam).
 # Tout lancer : push sur development, PR vers main, lancement manuel, label `ci:complet`, ou fichier
 # transversal modifie. Les autres PR sont ciblees sur les fichiers qu'elles modifient.
+# Exception : une PR dont le code a deja passe un run complet vert (push ou manuel) ne relance rien.
 on:
   push:
     branches: [development]
@@ -40,6 +41,10 @@ jobs:
     # Saute sur un changement d'un autre label que `ci:complet` : tous les jobs qui en dependent sautent aussi.
     if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'ci:complet') }}
     runs-on: ubuntu-latest
+    # actions: read : chercher un run complet deja vert du meme commit (reprise, voir l'etape `sel`).
+    permissions:
+      contents: read
+      actions: read
     outputs:
       complet: ${{ steps.sel.outputs.complet }}
       lint: ${{ steps.sel.outputs.lint }}
@@ -57,7 +62,24 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           LABEL_COMPLET: ${{ contains(github.event.pull_request.labels.*.name, 'ci:complet') }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # Reprise : une PR dont le code a deja passe un run complet vert ne relance rien (ex. PR
+          # development -> main apres le push sur development). Deux conditions : l'arbre de fusion
+          # teste par la PR est identique a celui de son commit de tete (la cible n'apporte aucun
+          # changement de fichier), et ce commit a un run vert lance par un push ou a la main (toujours
+          # complets). Le label `ci:complet` force un vrai passage.
+          if [ "$EVENT_NAME" = pull_request ] && [ "$LABEL_COMPLET" != true ] \
+            && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse "$HEAD_SHA^{tree}")" ]; then
+            reprise=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&status=success&per_page=100" \
+              --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | first | .html_url // ""')
+            if [ -n "$reprise" ]; then
+              echo "::notice::code deja valide par un run complet vert ($reprise) : aucun job relance"
+              printf '%s\n' complet=false lint=false vitest=false couverture= sources= e2e=none >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
           args=()
           base=HEAD
           if [ "$EVENT_NAME" = pull_request ]; then

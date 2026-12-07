@@ -392,6 +392,10 @@ cinq jobs paralleles bloquants :
   qu'une page change), a la spec `page-docs` pour une doc de page, aux specs modifiees pour un changement d'e2e, et
   complet si `src/components/**`, le layout, le middleware ou `globals.css` changent. Une PR de documentation seule
   ne lance rien (lint, Vitest et e2e sautes).
+- **Reprise** : une PR dont le code a deja passe un run complet vert ne relance aucun job (cas type : la PR
+  `development` -> `main` d'une release, dont le commit de tete a deja ete teste au push sur `development`). Il faut
+  que l'arbre de fusion de la PR soit identique a celui de son commit de tete, et que ce commit ait un run vert lance
+  par un push ou a la main. Le label **`ci:complet`** force un vrai passage.
 - Un job saute par la selection compte comme reussi ; le job agregateur **`ci-ok`** echoue si `selection` ou un
   autre job echoue ou est annule.
 
