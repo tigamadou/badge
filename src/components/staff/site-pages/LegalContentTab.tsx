@@ -8,6 +8,7 @@ import type { LegalVariableKey } from "@/lib/legal/variables";
 import { saveDraft } from "./legal-actions";
 import { canCancel, insertAtCursor, isDraftDirty, type LegalVersionRow, type VariableGroupView } from "./legal-form";
 import { LegalEditor } from "./LegalEditor";
+import { LegalHistory } from "./LegalHistory";
 import { LegalCancelButton, LegalPublishForm } from "./LegalPublishForm";
 import { LegalPreview } from "./LegalPreview";
 import { LegalVariables } from "./LegalVariables";
@@ -109,6 +110,13 @@ export function LegalContentTab(props: LegalContentTabProps) {
       )}
 
       <LegalVariables groups={props.variables} canEdit={props.canEdit} onInsert={insertVariable} />
+
+      <LegalHistory
+        documentKey={documentKey}
+        versions={content.versions}
+        requiresAcceptance={props.requiresAcceptance}
+        canReadAcceptances={props.canReadAcceptances}
+      />
     </div>
   );
 }

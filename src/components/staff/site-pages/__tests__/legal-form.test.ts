@@ -17,6 +17,7 @@ import {
   MSG_SAVE_FIRST,
   MSG_UPCOMING_EXISTS,
   publishBlocker,
+  showAcceptances,
   STATUS_LABEL,
 } from "../legal-form";
 
@@ -176,5 +177,13 @@ describe("publishBlocker et describePublication", () => {
     expect(describePublication({ change: "MAJOR", day: "", notifyByEmail: false, requiresAcceptance: true }).effective).toBe("à la date choisie");
     expect(describePublication({ change: "MAJOR", day: "", notifyByEmail: true, requiresAcceptance: false }).emails).toBe("e-mail envoyé aux personnes concernées");
     expect(describePublication({ change: "MAJOR", day: "", notifyByEmail: false, requiresAcceptance: false }).emails).toBe("aucun e-mail");
+  });
+});
+
+describe("showAcceptances", () => {
+  it("exige un document à accepter et la permission", () => {
+    expect(showAcceptances(true, true)).toBe(true);
+    expect(showAcceptances(true, false)).toBe(false);
+    expect(showAcceptances(false, true)).toBe(false);
   });
 });

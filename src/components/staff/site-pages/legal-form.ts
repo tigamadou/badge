@@ -164,3 +164,7 @@ export function describePublication(input: {
     emails: input.notifyByEmail ? "e-mail envoyé aux personnes concernées" : "aucun e-mail",
   };
 }
+
+/** Colonne et valeur des acceptations : document à accepter ET permission de les lire. */
+export const showAcceptances = (requiresAcceptance: boolean, canReadAcceptances: boolean) =>
+  requiresAcceptance && canReadAcceptances;
