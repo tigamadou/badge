@@ -1,12 +1,15 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   buildPublishBody,
   canCancel,
+  createDebouncer,
+  createLatest,
   CHANGE_LABEL,
   defaultDay,
   effectiveAtFromDay,
   groupVariables,
   insertAtCursor,
+  isDraftDirty,
   isDayAllowed,
   minDay,
   STATUS_LABEL,
@@ -105,5 +108,41 @@ describe("buildPublishBody", () => {
   it("substantielle informative : e-mail de la case, pas de date", () => {
     expect(buildPublishBody({ change: "MAJOR", day: "2026-12-08", notifyByEmail: true, requiresAcceptance: false })).toEqual({ change: "MAJOR", notifyByEmail: true });
     expect(buildPublishBody({ change: "MAJOR", day: "2026-12-08", notifyByEmail: false, requiresAcceptance: false })).toEqual({ change: "MAJOR", notifyByEmail: false });
+  });
+});
+
+describe("createLatest, createDebouncer, isDraftDirty", () => {
+  it("seule la dernière requête compte", () => {
+    const latest = createLatest();
+    const a = latest.next();
+    const b = latest.next();
+    expect(latest.isLatest(a)).toBe(false);
+    expect(latest.isLatest(b)).toBe(true);
+  });
+
+  it("anti-rebond : une seule exécution après le délai, annulable", () => {
+    vi.useFakeTimers();
+    try {
+      const debouncer = createDebouncer(400);
+      const task = vi.fn();
+      debouncer.schedule(task);
+      vi.advanceTimersByTime(300);
+      debouncer.schedule(task);
+      vi.advanceTimersByTime(300);
+      expect(task).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(100);
+      expect(task).toHaveBeenCalledTimes(1);
+      debouncer.schedule(task);
+      debouncer.cancel();
+      vi.advanceTimersByTime(1000);
+      expect(task).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("état modifié", () => {
+    expect(isDraftDirty("a", "a")).toBe(false);
+    expect(isDraftDirty("a", "b")).toBe(true);
   });
 });

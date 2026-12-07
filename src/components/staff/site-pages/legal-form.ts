@@ -93,3 +93,30 @@ export function buildPublishBody(input: {
   }
   return { change: "MAJOR", notifyByEmail: input.notifyByEmail };
 }
+
+/** « Dernière réponse gagne » : une réponse n'est retenue que si aucune requête plus récente n'est partie. */
+export function createLatest() {
+  let current = 0;
+  return { next: () => ++current, isLatest: (id: number) => id === current };
+}
+
+/** Anti-rebond : seule la dernière tâche planifiée s'exécute après `ms`. */
+export function createDebouncer(ms: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+  };
+  return {
+    schedule(task: () => void) {
+      cancel();
+      timer = setTimeout(() => {
+        timer = undefined;
+        task();
+      }, ms);
+    },
+    cancel,
+  };
+}
+
+export const isDraftDirty = (text: string, saved: string) => text !== saved;
